@@ -1,29 +1,35 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getPublicCalendarEvents } from '../lib/getPublicCalendarEvents';
+import { cache } from 'react';
+import { getDiscoveryEvents } from '../lib/getPublicCalendarEvents';
 import { DISCIPLINES, REGIONS, eventPath, collectionPath } from '../lib/eventDiscovery';
 import { eventDateDisplay } from '../utils/eventDateDisplay';
 import { lisbonWallClock } from '../utils/planning';
 import { pageMetadata, itemListStructuredData, jsonLd } from '../lib/seo';
 import {monthCollection,availableMonths} from '../lib/calendarMonths';
-import {mergeEvents} from '../utils/mergeEvents';
 
 const PAGE_SIZE = 60;
 export async function loadCollection(kind, params, searchParams) {
     const { slug } = await params;
+    const { modalidade, regiao, mes, pagina } = await searchParams || {};
+    return loadCollectionForRequest(kind, slug, modalidade, regiao, mes, pagina);
+}
+
+// Metadata and the page can receive separate params promises in the same render.
+const loadCollectionForRequest = cache(async (kind, slug, modalidade, regiao, mes, pagina) => {
     const base = kind==='meses'?monthCollection(slug):(kind === 'modalidades' ? DISCIPLINES : REGIONS).find(item => item.slug === slug);
     if(!base)notFound();
-    const query = await searchParams || {};
+    const query = { modalidade, regiao };
     const facets=[];
     for(const [key,choices] of [['modalidade',DISCIPLINES],['regiao',REGIONS]])if(query[key]){const facet=choices.find(item=>item.slug===query[key]);if(!facet)notFound();facets.push([key,facet]);}
-    if(query.mes){const facet=monthCollection(query.mes);if(!facet||kind==='meses')notFound();facets.push(['mes',facet]);}
+    if(mes){const facet=monthCollection(mes);if(!facet||kind==='meses')notFound();facets.push(['mes',facet]);}
     const collection={...base,name:[base.name,...facets.map(([,item])=>item.name)].join(' · '),intro:base.intro+(facets.length?' Seleção adicional: '+facets.map(([key,item])=>key==='regiao'?`classificação regional ${item.label}`:item.name).join('; ')+'.':'')};
     if (!collection) notFound();
-    const raw = query.pagina || '1';
+    const raw = pagina || '1';
     if (typeof raw !== 'string' || !/^[1-9]\d{0,3}$/.test(raw)) notFound();
     const page = Number(raw);
     const today = lisbonWallClock().slice(0, 10);
-    const collectionEvents=mergeEvents(await getPublicCalendarEvents()).filter(base.match);
+    const collectionEvents=(await getDiscoveryEvents()).filter(base.match);
     const matching=collectionEvents.filter(event=>facets.every(([,item])=>item.match(event)));
     const events = matching.map(event => ({ event, dates: eventDateDisplay(event) }));
     // Upcoming first, then the most recent archive. Undated records follow.
@@ -40,7 +46,7 @@ export async function loadCollection(kind, params, searchParams) {
     const months=kind==='meses'?[]:availableMonths(otherMonths,today).map(item=>{const q=new URLSearchParams(facetQuery);q.set('mes',item.slug);return {...item,href:path+'?'+q};});
     return { collection, page, pages, count: events.length, path,suffix,months,
         events: events.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(item => item.event), kind, today };
-}
+});
 export function collectionMetadata(data) {
     const { collection, path, page, count,suffix } = data;
     const title = `${collection.name} — Calendário de provas${page > 1 ? ` · Página ${page}` : ''} | Cycling Calendar`;
