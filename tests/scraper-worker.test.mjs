@@ -12,9 +12,12 @@ async function worker(stages) {
                 assert.equal(active, false);
                 active = true;
                 try {
-                    return await work((triggeredBy, options) => {
+                    return await work(async (triggeredBy, options) => {
                         calls.push({ runId, triggeredBy, ...options });
-                        return stages(calls.at(-1), calls.length);
+                        return {
+                            stats: { pipelineStage: options.pipelineStage || options.scope, sources: {}, steps: {} },
+                            ...await stages(calls.at(-1), calls.length),
+                        };
                     });
                 } finally {
                     active = false;
@@ -76,6 +79,22 @@ test('a Retry-After outside the job budget remains visible and triggers no early
     });
     assert.equal(result.retryAt, retryAt);
     assert.equal(external.calls.length, 1);
+});
+
+test('a refused source remains visible in a partial run without triggering another attempt', async () => {
+    const retryAt = '2026-12-02T15:00:30.437Z';
+    const external = await worker((_options, count) => count === 1 ? {
+        nextStage: 'finalize',
+        stats: {
+            pipelineStage: 'stopandgo',
+            sources: { stopandgo: { status: 'error', httpStatus: 403, retryAt, message: 'Internal details' } },
+            steps: {},
+        },
+    } : { success: false });
+    const result = await external.runScraperJob('stopandgo');
+    assert.deepEqual(result.initial.incompleteStages, [{ stage: 'stopandgo', httpStatus: 403, retryAt }]);
+    assert.equal(result.retries.length, 0);
+    assert.equal(result.retryAt, null);
 });
 
 test('the external scraper records a terminal failure and releases the lease', async () => {

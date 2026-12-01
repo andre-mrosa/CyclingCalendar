@@ -10,11 +10,20 @@ async function collect(scope, triggeredBy, now) {
     return withScraperPipeline(runId, async runStage => {
         let options = { scope, startedAt, durable: true };
         let retryAt = null;
+        const incompleteStages = [];
         try {
             for (let block = 0; block < 36; block++) {
                 const result = await runStage(triggeredBy, options);
                 retryAt = result.sourceRetryAt || retryAt;
-                if (!result.nextStage) return { runId, success: result.success, retryAt };
+                const stage = result.stats.pipelineStage;
+                if (result.nextStage !== stage) {
+                    const stages = [...Object.values(result.stats.sources), ...Object.values(result.stats.steps)];
+                    const incomplete = stages.find(entry => entry.status === 'error');
+                    if (incomplete) {
+                        incompleteStages.push({ stage, httpStatus: incomplete.httpStatus, retryAt: incomplete.retryAt });
+                    }
+                }
+                if (!result.nextStage) return { runId, scope, success: result.success, retryAt, incompleteStages };
                 options = {
                     ...options, startLogged: true, pipelineStage: result.nextStage, years: result.years,
                     attempt: result.nextAttempt, hadErrors: result.hadErrors,

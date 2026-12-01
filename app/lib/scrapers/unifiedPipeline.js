@@ -116,8 +116,10 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
                     }
                 } catch (error) {
                     if (error.retryable === false) target.retryable = false;
-                    if (id==='stopandgo' && error.status===429 && Number.isFinite(Date.parse(error.retryAt))) {
-                        sourceRetryAt=error.retryAt; target.retryAt=error.retryAt;
+                    if ([401, 403, 429].includes(error.status)) target.httpStatus = error.status;
+                    if (id === 'stopandgo' && target.httpStatus && Number.isFinite(Date.parse(error.retryAt))) {
+                        target.retryAt = error.retryAt;
+                        if (error.status === 429) sourceRetryAt = error.retryAt;
                     }
                     await logError('SCRAPER', `${name}: ${error.message}`, error);
                 }

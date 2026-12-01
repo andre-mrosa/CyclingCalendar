@@ -462,6 +462,21 @@ test('access refusal advances past the source without immediately retrying it', 
     assert.equal(calls,1);assert.equal(result.success,false);
 });
 
+test('Stop and Go refusal exposes the cooldown without triggering an automatic retry', async t => {
+    captureLogs(t);
+    const retryAt = '2026-12-02T15:00:30.437Z';
+    const pipeline = await pipelineFixture({
+        scrapeStopAndGo: async () => {
+            throw Object.assign(new Error('HTTP 403'), { retryable: false, status: 403, retryAt });
+        },
+    });
+    const result = await pipeline.runUnifiedScrapingPipeline('TEST', { scope: 'weekly', pipelineStage: 'stopandgo' });
+    assert.equal(result.stats.sources.stopandgo.httpStatus, 403);
+    assert.equal(result.stats.sources.stopandgo.retryAt, retryAt);
+    assert.equal(result.sourceRetryAt, null);
+    assert.equal(result.nextStage, 'recordepessoal');
+});
+
 test('a partial source does not repeat all successful pages after one item fails', async t => {
     captureLogs(t);
     let calls=0;
