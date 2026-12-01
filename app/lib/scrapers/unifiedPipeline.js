@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { revalidateTag } from 'next/cache';
 import { scrapeFPC } from './fpc.js';
 import { scrapeCabreira } from './cabreira.js';
 import { scrapeStopAndGo } from './stopandgo.js';
@@ -25,13 +24,17 @@ export function getPipelineStages(scope, years) {
 }
 
 // Acquire the lease before logging a start. Callback/lock errors reach the route.
-export function runUnifiedScrapingPipeline(triggeredBy = 'CRON', options = {}) {
+export function runUnifiedScrapingPipeline(triggeredBy = 'CRON', options = {}, invalidateCalendar) {
     const runId = options.runId || randomUUID();
-    return withScraperLock(() => withScraperLogContext({ runId },
-        () => runPipeline(triggeredBy, { ...options, runId })));
+    return withScraperPipeline(runId, runStage => runStage(triggeredBy, options), invalidateCalendar);
 }
 
-async function runPipeline(triggeredBy, options) {
+export function withScraperPipeline(runId, work, invalidateCalendar) {
+    return withScraperLock(() => withScraperLogContext({ runId },
+        () => work((triggeredBy, options) => runPipeline(triggeredBy, { ...options, runId }, invalidateCalendar))));
+}
+
+async function runPipeline(triggeredBy, options, invalidateCalendar) {
     const { runId } = options;
     const startTime = Date.now();
     const now = new Date(startTime);
@@ -157,7 +160,7 @@ async function runPipeline(triggeredBy, options) {
                 case 'finalize':
                     await stage('finalize', 'Recolha mínima concluída', false, async () => {
                         if(prisma.organizerSubmission&&prisma.sourceQualitySnapshot&&prisma.searchAlertRun)await cleanTrustData(prisma);
-                        revalidateTag('calendar-events', { expire:0 });
+                        await invalidateCalendar?.();
                         return prisma.event.count();
                     });
                     break;

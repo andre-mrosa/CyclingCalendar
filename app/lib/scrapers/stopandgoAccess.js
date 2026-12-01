@@ -2,6 +2,8 @@ import { assertSourceAccess, SOURCE_USER_AGENT } from './sourceAccess.js';
 
 export const STOPANDGO_ACCESS_ID = 'operational-stopandgo-access';
 export const STOPANDGO_INTERVAL_MS = 2000;
+export const RETRY_DELAY_MS = 60000;
+export const MAX_AUTOMATIC_RETRIES = 3;
 export function retryAt(response, timestamp) {
     const value = response.headers?.get('retry-after')?.trim();
     const parsed = value && /^\d+$/.test(value) ? timestamp + Number(value) * 1000 : Date.parse(value || '');

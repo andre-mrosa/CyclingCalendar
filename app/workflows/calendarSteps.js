@@ -1,10 +1,12 @@
+import { revalidateTag } from 'next/cache';
 import { RetryableError } from 'workflow';
 
 export async function executeCalendarStage(options) {
     'use step';
     const { runUnifiedScrapingPipeline } = await import('../lib/scrapers/unifiedPipeline.js');
     try {
-        return await runUnifiedScrapingPipeline(options.triggeredBy, options);
+        return await runUnifiedScrapingPipeline(options.triggeredBy, options,
+            () => revalidateTag('calendar-events', { expire: 0 }));
     } catch (error) {
         if (error.code === 'SCRAPER_ALREADY_RUNNING') {
             throw new RetryableError('Outra etapa ainda detém a reserva.', { retryAfter: '16m' });

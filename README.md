@@ -28,6 +28,14 @@ MQ Series e Bairrada 150 têm uma recolha separada no dia 1 de cada mês às 05:
 
 A recolha guarda factos mínimos, respeita recusas de acesso e reutiliza páginas já descarregadas. A classificação e as correspondências entre fontes passam por regras partilhadas. Datas, modalidades e escalões sem evidência ficam por confirmar. O painel de qualidade distingue resultados válidos de falhas de leitura; processados não significa provas novas.
 
+### Recolha em GitHub Actions
+
+No GitHub, cria o ambiente `scraper-production` com o segredo `SCRAPER_DATABASE_URL`. Usa a ligação PostgreSQL de produção com TLS. O workflow **Recolha do calendário** está disponível em **Actions** e pode executar `weekly`, `organizers` ou `stopandgo` a partir de `master`. A execução grava provas, estado e registos na base indicada.
+
+A ativação dos horários usa a variável do repositório `SCRAPER_SCHEDULES_ENABLED=true`. Depois de confirmar a primeira recolha em produção pelo GitHub, transfere os dois agendamentos de recolha de `vercel.json` antes de ativar a variável. Os horários no GitHub são quarta-feira às 01:10 UTC e dia 1 às 05:10 UTC. Os agendamentos dos alertas e os comandos manuais do painel continuam na Vercel.
+
+O comando correspondente é `node maintenance/run-scraper.mjs weekly` com `SCRAPER_DATABASE_URL` definido. A retoma do Stop and Go respeita o período de espera persistido. Se a espera ultrapassar o tempo disponível no job, a execução indica quando a fonte permite nova tentativa.
+
 - [Classificação automática](maintenance/SCRAPER-CLASSIFICATION.md)
 - [Auditoria atual dos scrapers](maintenance/SCRAPER-AUDIT-2026-11-02.md)
 - [Favoritos e novas edições](maintenance/FAVORITE-EDITIONS.md)

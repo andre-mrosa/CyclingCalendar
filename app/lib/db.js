@@ -6,7 +6,7 @@ import { databasePoolOptions } from './databaseConnection.js';
 const globalForPrisma = globalThis;
 
 const rawConn = process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL || '';
-const pool = globalForPrisma.pgPool || new Pool(databasePoolOptions(rawConn));
+export const pool = globalForPrisma.pgPool || new Pool(databasePoolOptions(rawConn));
 
 const adapter = globalForPrisma.prismaAdapter || new PrismaPg(pool);
 

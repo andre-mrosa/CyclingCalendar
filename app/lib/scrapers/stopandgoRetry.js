@@ -2,12 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { start, getRun } from 'workflow/api';
 import { prisma } from '../db.js';
 import { withScraperLock } from './runLock.js';
-import { STOPANDGO_ACCESS_ID } from './stopandgoAccess.js';
+import { STOPANDGO_ACCESS_ID, RETRY_DELAY_MS, MAX_AUTOMATIC_RETRIES } from './stopandgoAccess.js';
 import { stopAndGoRetryWorkflow } from '../../workflows/stopAndGoRetry.js';
 
 export const STOPANDGO_RETRY_ID = 'operational-stopandgo-retry';
-export const RETRY_DELAY_MS = 60000;
-export const MAX_AUTOMATIC_RETRIES = 3;
+export { RETRY_DELAY_MS, MAX_AUTOMATIC_RETRIES };
 const parse = row => row?.details ? JSON.parse(row.details) : null;
 const active = value => ['pending','running'].includes(value);
 const busy = () => Object.assign(new Error('Uma sincronização já está em curso.'),{code:'SCRAPER_ALREADY_RUNNING'});
