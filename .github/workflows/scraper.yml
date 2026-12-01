@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   scrape:
-    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || vars.SCRAPER_SCHEDULES_ENABLED == 'true')
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment: scraper-production
     timeout-minutes: 180
