@@ -77,14 +77,16 @@ export async function logSystem({
             });
         }
 
-        // Output no console do servidor para dev/debugging
-        const prefix = `[${new Date().toISOString()}] [${level}] [${upperSource}]`;
-        if (level === 'ERROR') {
-            console.error(`${prefix} ${message}`, detailsString ? `\n${detailsString}` : '');
-        } else if (level === 'WARN') {
-            console.warn(`${prefix} ${message}`);
-        } else {
-            console.log(`${prefix} ${message}`);
+        // The Actions logs are public. Keep detailed diagnostics in PostgreSQL.
+        if (process.env.GITHUB_ACTIONS !== 'true') {
+            const prefix = `[${new Date().toISOString()}] [${level}] [${upperSource}]`;
+            if (level === 'ERROR') {
+                console.error(`${prefix} ${message}`, detailsString ? `\n${detailsString}` : '');
+            } else if (level === 'WARN') {
+                console.warn(`${prefix} ${message}`);
+            } else {
+                console.log(`${prefix} ${message}`);
+            }
         }
 
         // Gravação assíncrona na base de dados
@@ -97,7 +99,7 @@ export async function logSystem({
             }
         });
     } catch (err) {
-        console.error('Falha ao gravar log no sistema:', err);
+        console.error('Falha ao gravar log no sistema:', process.env.GITHUB_ACTIONS === 'true' ? err.code || err.name : err);
     }
 }
 
