@@ -1,0 +1,40 @@
+name: Alertas do calendário
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calendar-alerts-production
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || vars.EXTERNAL_EMAIL_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    environment: alerts-production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Validar configuração ou processar email agendado
+        env:
+          TZ: UTC
+          MODE: ${{ github.event_name == 'workflow_dispatch' && 'check' || 'email' }}
+          EXTERNAL_EMAIL_ENABLED: ${{ vars.EXTERNAL_EMAIL_ENABLED }}
+          ALERTS_DATABASE_URL: ${{ secrets.ALERTS_DATABASE_URL }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          EDITION_ALERTS_FROM_EMAIL: ${{ secrets.EDITION_ALERTS_FROM_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          VAPID_PRIVATE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.VAPID_PRIVATE_KEY || '' }}
+          VAPID_PUBLIC_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.VAPID_PUBLIC_KEY || '' }}
+        run: node maintenance/run-alerts.mjs "$MODE"
