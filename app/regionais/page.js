@@ -1,9 +1,9 @@
 import RegionaisClient from './RegionaisClient';
-import { getPublicCalendarEvents } from '../lib/getPublicCalendarEvents';
+import { getPublicSeason } from '../lib/getPublicCalendarEvents';
 
 export const revalidate = 300;
 
 export default async function RegionaisPage() {
-    const events = await getPublicCalendarEvents();
-    return <RegionaisClient initialEvents={events} />;
+    const {events,availableYears} = await getPublicSeason();
+    return <RegionaisClient initialEvents={events} archiveYears={availableYears} />;
 }

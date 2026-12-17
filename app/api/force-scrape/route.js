@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET(request) {
+    if (process.env.VERCEL === '1') return Response.json({error:'Usa o GitHub Actions para iniciar a recolha.'}, {status:410,headers:{'Cache-Control':'no-store'}});
     const admin = await requireAdmin();
     if (!admin.authorized) return Response.json({ success: false, error: admin.error }, { status: admin.status });
     try {

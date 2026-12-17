@@ -4,7 +4,10 @@ export function createCollectionAudit(source, options = {}, {logInfo,logError}) 
     const outcomes = new Map(options.coverageState || []);
     function counts() {
         const value = {discovered:outcomes.size, saved:0, past:0, nonCycling:0, outsideYears:0, unavailable:0, failed:0, unresolved:0};
-        for (const reason of outcomes.values()) value[reason || 'unresolved']++;
+        for (const reason of outcomes.values()) {
+            const key = reason || 'unresolved';
+            value[key] = (value[key] || 0) + 1;
+        }
         return value;
     }
     return {

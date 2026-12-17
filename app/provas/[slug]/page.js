@@ -1,12 +1,13 @@
 import { notFound, permanentRedirect } from 'next/navigation';
-import { getPublicEvent, getPublicCalendarEvents } from '../../lib/getPublicCalendarEvents';
+import { getPublicEvent, getUpcomingCatalogue } from '../../lib/getPublicCalendarEvents';
 import { eventIdFromSlug, eventPath } from '../../lib/eventDiscovery';
 import { SITE_URL, pageMetadata, eventDescription, eventPageStructuredData, jsonLd } from '../../lib/seo';
 import { eventDateDisplay } from '../../utils/eventDateDisplay';
 import EventDetail from '../../components/EventDetail';
 import { upcomingRelatedEvents } from '../../utils/calendarInterface';
 import { lisbonWallClock } from '../../utils/planning';
-export const dynamic = 'force-dynamic';
+export const revalidate = 900;
+export function generateStaticParams() { return []; }
 async function resolveEvent(params) {
     const { slug } = await params;
     const id = eventIdFromSlug(slug);
@@ -25,7 +26,7 @@ export default async function EventPage({ params }) {
         { '@type': 'ListItem', position: 1, name: 'Calendário', item: SITE_URL + '/' },
         { '@type': 'ListItem', position: 2, name: event.title, item: SITE_URL + eventPath(event) },
     ] };
-    const related = upcomingRelatedEvents(event, await getPublicCalendarEvents(), lisbonWallClock().slice(0, 10));
+    const related = upcomingRelatedEvents(event, await getUpcomingCatalogue(), lisbonWallClock().slice(0, 10));
     return <>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(eventPageStructuredData(event)) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumb) }} />

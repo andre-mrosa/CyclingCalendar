@@ -37,7 +37,7 @@ async function collector(){
  const rows=new Map(),requests=[],saved=[];let clock=Date.parse('2026-11-05T12:00:00Z');
  const db={systemLog:{findUnique:async({where})=>rows.get(where.id),upsert:async({where,create,update})=>{rows.set(where.id,rows.has(where.id)?{...rows.get(where.id),...update}:create);}}};
  const mod=await fixtureModule('../app/lib/scrapers/organizers.js',{'../db.js':{prisma:db},'../logger.js':{logInfo:async()=>{}},'../merging/eventMerger.js':{saveOrMergeEvent:async()=>{}}});
- const html={mq:home,mqRegistration:registration,series,salvador:'old',castelo:'old',terra:'old',bairrada:bairradaHome,bairradaRules};
+ const html={mq:home,mqRegistration:registration,series,salvador:'old',castelo:'old',terra:'old',bairrada:bairradaHome+bairradaRules};
  const deps={db,now:()=>new Date(clock),wait:async ms=>{clock+=ms;},save:async(_db,row)=>saved.push(row),fetcher:async url=>{requests.push(url);return new Response(html[Object.entries(ORGANIZER_PAGES).find(([,value])=>value===url)[0]]);}};
  return {...mod,rows,requests,saved,deps,time:value=>{clock=Date.parse(value);}};
 }
@@ -59,4 +59,20 @@ test('a broken source conserves existing events and does not retry all pages in 
  const f=await collector();f.deps.fetcher=async()=>new Response('<html>changed layout</html>');
  await assert.rejects(f.collectOrganizer('mq',{},f.deps),/não reconhecido/);assert.equal(f.saved.length,0);
  assert.equal((await f.collectOrganizer('mq',{},f.deps)).skipped,true);
+});
+
+test('current organizer pages use visible text confirmed against the other published evidence',()=>{
+ const fallback=home.replace('hub-date','edition');
+ assert.equal(parseMountainQuest(fallback,registration,series)[0].date,'19 JUN 2027');
+ assert.throws(()=>parseMountainQuest(fallback,registration.replace('2027-06-19','2027-06-18'),series),/confirmação/);
+ const combined='<p>Águeda · Portugal</p><div class="hero-date">15 de maio de 2027</div>'+bairradaRules.replaceAll('2026','2027').replace('Data: 9','Data: 15');
+ assert.equal(parseBairrada(combined)[0].date,'15 MAI 2027');
+});
+test('a same-month repair cannot retry a refusal or repeat an unsuccessful repair',async()=>{
+ const f=await collector();let requests=0;
+ f.deps.fetcher=async()=>{requests++;return new Response('',{status:403});};
+ await assert.rejects(f.collectOrganizer('mq',{},f.deps),error=>error.status===403);
+ await assert.rejects(f.collectOrganizer('mq',{repairFailed:true},f.deps),/suspenso/);
+ assert.equal((await f.collectOrganizer('mq',{repairFailed:true},f.deps)).skipped,true);
+ assert.equal(requests,1);
 });

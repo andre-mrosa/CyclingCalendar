@@ -17,8 +17,12 @@ if (process.argv.length !== 3 || !['weekly', 'organizers', 'stopandgo'].includes
         const result = await runScraperJob(scope);
         console.log(JSON.stringify(result));
         const runs = [result.initial, ...result.retries];
-        const partial = runs.some(run => !run.success) || Boolean(result.retryAt);
-        const outcome = partial ? 'Recolha parcial' : 'Recolha concluída';
+        const recovered = result.retries.length > 0 && runs.at(-1).success && !result.retryAt &&
+            result.initial.incompleteStages.length > 0 &&
+            result.initial.incompleteStages.every(item => item.stage === 'stopandgo' && item.httpStatus === 429);
+        const partial = !recovered && (runs.some(run => !run.success) || Boolean(result.retryAt));
+        const deferred = runs.at(-1).coverage.some(item => item.deferred > 0);
+        const outcome = partial ? 'Recolha parcial' : deferred ? 'Recolha com páginas adiadas' : recovered ? 'Recolha recuperada' : 'Recolha concluída';
         const lines = [`## ${outcome}`, ''];
         for (const run of runs) {
             lines.push(`- **${run.scope}** · ${run.success ? 'concluída' : 'parcial'} · \`${run.runId}\``);
@@ -27,10 +31,17 @@ if (process.argv.length !== 3 || !['weekly', 'organizers', 'stopandgo'].includes
                 const cooldown = retryAt ? ` · aguardar até ${retryAt}` : '';
                 lines.push(`  - ${stage}${status}${cooldown}`);
             }
+            for (const item of run.coverage) {
+                lines.push(`  - ${item.stage} · ${item.saved ?? '—'} processadas · ${item.unavailable || 0} indisponíveis · ${item.failed || 0} falhas · ${item.unresolved || 0} pendentes · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
+            }
         }
         const summary = lines.join('\n') + '\n';
         if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
         console.log(summary);
+        if (deferred || partial) console.log('::warning::' + outcome + '. Consultar o resumo por fonte.');
+        const { publishCatalogue } = await import('../app/lib/publicCatalogue.js');
+        const { prisma } = await import('../app/lib/db.js');
+        console.log('Catálogo público', await publishCatalogue(prisma));
         if (partial) process.exitCode = 1;
     } catch (error) {
         console.error('A recolha falhou:', error.code || error.name);

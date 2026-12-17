@@ -18,6 +18,7 @@ export function qualityIssues(metrics,previous,partial=false) {
     if(partial)issues.push({code:'partial',severity:'error',value:1});
     const coverage=metrics.coverage;
     if(coverage){
+        if(coverage.deferred)issues.push({code:'deferredPages',severity:'warning',value:coverage.deferred});
         if(coverage.failed||coverage.unresolved)issues.push({code:'unreadCandidates',severity:'error',value:coverage.failed+coverage.unresolved});
         if(coverage.unavailable)issues.push({code:'unavailablePages',severity:'warning',value:coverage.unavailable});
         if(previous?.coverage?.discovered>=5&&coverage.discovered<previous.coverage.discovered*0.5)issues.push({code:'discovery_drop',severity:'warning',value:coverage.discovered,previous:previous.coverage.discovered});

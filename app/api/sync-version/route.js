@@ -24,7 +24,7 @@ export async function GET() {
         const version = [latestSync?.createdAt, latestEvent?.updatedAt].filter(Boolean).sort((a,b) => b.getTime() - a.getTime())[0];
 
         return Response.json(
-            { version: version ? version.toISOString() : null },
+            { version: version ? version.toISOString() : null, appVersion: process.env.NEXT_PUBLIC_APP_VERSION },
             {
                 headers: {
                     // Share for 60s at the CDN; clients always recheck.

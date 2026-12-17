@@ -33,6 +33,19 @@ export function pushDue(row, now) {
     const clock = pushClock(now, row.timeZone);
     return row.enabled && clock.hour >= row.hour && row.lastDeliveryDay !== clock.day;
 }
+// Select due devices in PostgreSQL. Recheck each lease and local day before sending.
+export function pushWindow(zones, now) {
+    let wait = 60;
+    const OR = zones.map(({timeZone}) => {
+        const { day, hour } = pushClock(now,timeZone);
+        const minute = Number(new Intl.DateTimeFormat('en-GB',{timeZone,minute:'2-digit'}).format(now));
+        wait = Math.min(wait, 60 - minute);
+        return { timeZone, hour:{lte:hour}, OR:[{lastDeliveryDay:null},{lastDeliveryDay:{not:day}}] };
+    });
+    const wake = new Date(now);
+    wake.setUTCMinutes(wake.getUTCMinutes()+wait,0,0);
+    return { where:{enabled:true,OR}, nextAt:wake.toISOString() };
+}
 export function editionPushMessage(notices, language, tag) {
     const labels = {
         pt: ['Novas edições dos favoritos', 'Há novas edições de provas nos teus favoritos.'],

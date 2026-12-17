@@ -3,9 +3,10 @@ import { cache } from 'react';
 import { prisma } from './db.js';
 import { CALENDAR_SOURCES } from './calendarSources.js';
 import { queryCalendarList, queryPublicEvent } from './calendarListQuery.js';
-import { mergeEvents } from '../utils/mergeEvents.js';
+import { readCatalogue, discoveryRows, catalogueList } from './publicCatalogue.js';
+import { lisbonWallClock } from '../utils/planning.js';
 
-const catalogueCacheOptions = { revalidate: 60, tags: ['calendar-events'] };
+const catalogueCacheOptions = { revalidate: 300, tags: ['calendar-events'] };
 
 // Surface database failures as errors, never as a successful empty catalogue.
 // Used by request-time metadata that must not retain renamed or removed URLs.
@@ -14,20 +15,30 @@ export async function getPublicCalendarEventsFresh(years = [], sources = CALENDA
     return JSON.parse(JSON.stringify(events));
 }
 export const getPublicCalendarEvents = unstable_cache(
-    getPublicCalendarEventsFresh,
+    async (years = [], sources = CALENDAR_SOURCES) => catalogueList(prisma, years, sources),
     ['calendar-trust-v1'],
     catalogueCacheOptions
 );
 
 export const getDiscoveryEvents = unstable_cache(
-    async () => {
-        const events = mergeEvents(await getPublicCalendarEventsFresh());
-        // Keep the shared cache entry small, even when the archive grows.
-        return events.map(({ id, title, date, sortDate, tag, regiao, distrito, source }) =>
-            ({ id, title, date, sortDate, tag, regiao, distrito, source }));
-    },
-    ['calendar-discovery-v1'],
+    async () => await readCatalogue(prisma, 'discovery') ?? discoveryRows(await getPublicCalendarEventsFresh()),
+    ['calendar-discovery-v2'],
     catalogueCacheOptions
 );
+
+export const getUpcomingCatalogue = unstable_cache(
+    async () => await readCatalogue(prisma, 'upcoming') ?? getPublicCalendarEventsFresh(),
+    ['upcoming-calendar-v1'], catalogueCacheOptions
+);
+
+export const getSitemapPublication = () => readCatalogue(prisma, 'sitemap');
+
+export async function getPublicSeason() {
+    const year = lisbonWallClock().slice(0,4);
+    const all = await getPublicCalendarEvents();
+    const availableYears = [...new Set(all.map(event => event.sortDate?.slice(0,4) || event.date.match(/20\d\d/)?.[0]).filter(Boolean))].sort();
+    const events = all.filter(event => !event.sortDate || event.sortDate.slice(0,4) >= year || event.date.includes(year));
+    return { events, availableYears };
+}
 
 export const getPublicEvent = cache(async id => queryPublicEvent(prisma, id, CALENDAR_SOURCES));

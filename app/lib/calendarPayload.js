@@ -3,7 +3,7 @@ import { PUBLIC_EVENT_SELECT } from './publicEvent.js';
 const publicFields = Object.keys(PUBLIC_EVENT_SELECT);
 
 // Send shared field names once instead of repeating them in every event's
-// hydration data. Keep the whole public catalogue, including archive records.
+// hydration data. The season and the archive share this public format.
 export function packCalendarEvents(events) {
     const fields = publicFields.filter(field => events.every(event => Object.hasOwn(event, field)));
     const optionalFields = publicFields.filter(field => !fields.includes(field));

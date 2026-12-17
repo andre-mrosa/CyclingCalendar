@@ -116,7 +116,7 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
                     }
                 } catch (error) {
                     if (error.retryable === false) target.retryable = false;
-                    if ([401, 403, 429].includes(error.status)) target.httpStatus = error.status;
+                    if (Number.isInteger(error.status) && error.status >= 400 && error.status < 600) target.httpStatus = error.status;
                     if (id === 'stopandgo' && target.httpStatus && Number.isFinite(Date.parse(error.retryAt))) {
                         target.retryAt = error.retryAt;
                         if (error.status === 429) sourceRetryAt = error.retryAt;
@@ -137,7 +137,7 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
                 case 'mq':
                 case 'bairrada':
                     await stage(pipelineStage,pipelineStage==='mq'?'MQ Series':'Bairrada 150',true,async saveOptions=>{
-                        const result=await collectOrganizer(pipelineStage,{years,...saveOptions});
+                        const result=await collectOrganizer(pipelineStage,{years,...saveOptions,repairFailed:options.repairFailed});
                         return result.events.length;
                     });
                     break;

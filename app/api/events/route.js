@@ -1,9 +1,10 @@
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/app/lib/db';
 import { CALENDAR_SOURCES, normalizeCalendarSources } from '@/app/lib/calendarSources';
-import { parseListQuery, queryCalendarList } from '@/app/lib/calendarListQuery';
+import { catalogueList } from '../../lib/publicCatalogue.js';
+import { parseListQuery } from '@/app/lib/calendarListQuery';
 export const dynamic = 'force-dynamic';
-const load = unstable_cache((years, sources) => queryCalendarList(prisma, years, sources), ['calendar-trust-v1'], { revalidate: 60, tags: ['calendar-events'] });
+const load = unstable_cache((years, sources) => catalogueList(prisma, years, sources), ['calendar-trust-v1'], { revalidate: 300, tags: ['calendar-events'] });
 export async function GET(request) {
     const params = new URL(request.url).searchParams;
     let years, sources, syncVersion;

@@ -48,7 +48,9 @@ function applySnapshot(target, snapshot) {
     if (Object.hasOwn(snapshot, 'count')) target.count = validCount(snapshot.count);
     if (typeof snapshot.duration === 'string') target.duration = snapshot.duration;
     if (typeof snapshot.message === 'string') target.message = snapshot.message;
-    if(snapshot.coverage&&typeof snapshot.coverage==='object')target.coverage=Object.fromEntries(['discovered','saved','past','nonCycling','outsideYears','unavailable','failed','unresolved'].map(key=>[key,validCount(snapshot.coverage[key])]));
+    if (Number.isInteger(snapshot.httpStatus)) target.httpStatus = snapshot.httpStatus;
+    if (Number.isFinite(Date.parse(snapshot.retryAt))) target.retryAt = snapshot.retryAt;
+    if(snapshot.coverage&&typeof snapshot.coverage==='object')target.coverage=Object.fromEntries(['discovered','saved','past','nonCycling','outsideYears','unavailable','failed','unresolved',...['deferred','cached'].filter(key=>key in snapshot.coverage)].map(key=>[key,validCount(snapshot.coverage[key])]));
     if (snapshot.metrics && typeof snapshot.metrics === 'object') {
         target.metrics = Object.fromEntries(METRICS.map(key => [key, validCount(snapshot.metrics[key])]));
         if (target.count === null && target.metrics.processed !== null) target.count = target.metrics.processed;

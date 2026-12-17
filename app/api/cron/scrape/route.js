@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET(request) {
+    if (process.env.VERCEL === '1') return Response.json({error:'Usa o GitHub Actions para iniciar a recolha.'}, {status:410,headers:{'Cache-Control':'no-store'}});
     if (!process.env.CRON_SECRET) {
         return Response.json({ success: false, error: 'Autenticação da tarefa agendada indisponível.' }, { status: 503 });
     }

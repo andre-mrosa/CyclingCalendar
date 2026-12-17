@@ -18,7 +18,11 @@ const req = (path, authorization) => new Request(`https://calendar.test${path}`,
 
 test('production has one weekly five-source sync and preserves the monthly organizer crawl',async()=>{
     const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
-    assert.deepEqual(config.crons.filter(item=>item.path.startsWith('/api/cron/scrape')),[{path:'/api/cron/scrape?scope=weekly',schedule:'0 1 * * 3'},{path:'/api/cron/scrape?scope=organizers',schedule:'0 5 1 * *'}]);
+    assert.deepEqual(config.crons.filter(item=>item.path.startsWith('/api/cron/scrape')),[]);
+    const actions=await readFile(new URL('../.github/workflows/scraper.yml',import.meta.url),'utf8');
+    assert.deepEqual([...actions.matchAll(/- cron: '([^']+)'/g)].map(x=>x[1]),['10 1 * * 3','10 5 1 * *']);
+    assert.ok(actions.includes("github.event.schedule == '10 5 1 * *' && 'organizers' || 'weekly'"));
+    assert.ok(actions.includes("github.ref == 'refs/heads/master'"));
 });
 
 test('scheduled scrape endpoint requires CRON_SECRET and starts only daily or weekly minimal runs', async t => {
@@ -64,4 +68,14 @@ test('manual scrape endpoint requires an administrator and queues the minimal pi
     const onlyStopGo=await allowed.GET(req('/api/force-scrape?scope=stopandgo'));
     const single=await onlyStopGo.json();assert.equal(onlyStopGo.status,202);assert.equal(single.scope,'stopandgo');assert.equal(single.triggeredBy,'ADMIN_STOPANDGO');
     assert.equal((await allowed.GET(req('/api/force-scrape?scope=unknown'))).status,400);assert.equal(calls,2);
+});
+
+test('Vercel cannot start manual or scheduled scraping',async t=>{
+    const previous=process.env.VERCEL;
+    process.env.VERCEL='1';
+    t.after(()=>{if(previous===undefined)delete process.env.VERCEL;else process.env.VERCEL=previous;});
+    for (const [path,method] of [['cron/scrape','GET'],['force-scrape','GET'],['admin/scraper-retry','POST'],['admin/organizers','POST']]){
+        const route=await loadRoute('../app/api/'+path+'/route.js',{});
+        assert.equal((await route[method](req('/api/'+path))).status,410);
+    }
 });

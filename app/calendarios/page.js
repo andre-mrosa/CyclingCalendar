@@ -3,7 +3,7 @@ import {getDiscoveryEvents} from '../lib/getPublicCalendarEvents';
 import {DISCIPLINES,REGIONS,availableCollections,collectionPath} from '../lib/eventDiscovery';
 import {availableMonths} from '../lib/calendarMonths';
 import {pageMetadata} from '../lib/seo';
-export const dynamic='force-dynamic';
+export const revalidate=900;
 export const metadata=pageMetadata('/calendarios','Explorar calendários de ciclismo por modalidade e mês | Cycling Calendar','Encontra provas por modalidade, classificação regional e mês, com datas publicadas e ligações às fontes.');
 export default async function Page(){
     const events=await getDiscoveryEvents();

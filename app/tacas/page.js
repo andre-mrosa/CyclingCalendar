@@ -1,9 +1,9 @@
 import TacasClient from './TacasClient';
-import { getPublicCalendarEvents } from '../lib/getPublicCalendarEvents';
+import { getPublicSeason } from '../lib/getPublicCalendarEvents';
 
 export const revalidate = 300;
 
 export default async function TacasPage() {
-    const events = await getPublicCalendarEvents();
-    return <TacasClient initialEvents={events} />;
+    const {events,availableYears} = await getPublicSeason();
+    return <TacasClient initialEvents={events} archiveYears={availableYears} />;
 }

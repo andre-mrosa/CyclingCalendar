@@ -7,13 +7,13 @@ import {categoryStatus} from './categoryEvidence.js';
 // Already aggregated sources may contain FPC without being an original FPC row.
 // Allow only exact open-ride identities at the same location in that case.
 function sameOpenRide(a, b) {
-    if(hasIncompatibleDisciplines(a,b))return false;
     if (a.ambito !== 'Prova Aberta' || b.ambito !== 'Prova Aberta') return false;
     if (a.id?.startsWith('fpc-') && b.id?.startsWith('fpc-')) return false;
     if ([a, b].some(e => e.source?.includes('Quarentena'))) return false;
     const town = event => normalizeText((event.details || '').split('|')[0]);
     const location = town(a);
     if (!location || location === 'portugal' || location !== town(b)) return false;
+    if(hasIncompatibleDisciplines(a,b))return false;
     const identity = event => {
         let title = normalizeText((event.title || '').replace(/^ngps\s*[-–:]?\s*/i, '').replace(/\bgf\b/gi, 'granfondo'));
         if (title.endsWith(' ' + location)) title = title.slice(0, -(location.length + 1));
@@ -43,6 +43,19 @@ export function mergeEvents(events) {
         return event.sortDate && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null;
     });
 
+    // Preserve the original candidate order and both matching rules without
+    // scanning every unrelated day for every event.
+    const days = new Map(), labels = new Map();
+    function index(map, key, i) {
+        if (!key) return;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(i);
+    }
+    events.forEach((event,i) => {
+        index(days, calendarDays[i], i);
+        index(labels, event.date, i);
+    });
+
     for (let i = 0; i < events.length; i++) {
         if (processed.has(i)) continue;
         const current = events[i];
@@ -50,8 +63,9 @@ export function mergeEvents(events) {
         let bestScore = getInfoScore(current);
         const duplicates = [current];
 
-        for (let j = i + 1; j < events.length; j++) {
-            if (processed.has(j)) continue;
+        const candidates = new Set([...(days.get(calendarDays[i]) || []), ...(labels.get(current.date) || [])]);
+        for (const j of [...candidates].sort((a,b) => a-b)) {
+            if (j <= i || processed.has(j)) continue;
             const candidate = events[j];
             const sameDay = calendarDays[i] && calendarDays[i] === calendarDays[j];
             if ((sameDay || (current.date && current.date === candidate.date)) && (isSameEvent(current, candidate) || (sameDay && sameOpenRide(current, candidate)))) {

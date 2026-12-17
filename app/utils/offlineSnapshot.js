@@ -5,12 +5,27 @@ import { eventPath } from '../lib/eventDiscovery.js';
 import { cleanOfflineRows,cleanOfflineRegistrations, OFFLINE_CATALOGUE_KEY, OFFLINE_PERSONAL_KEY } from '../../public/offline-model.js';
 import {calendarMilestones} from './calendarMilestones.js';
 
-export function saveOfflineCatalogue(storage, events, now = new Date()) {
+export function saveOfflineCatalogue(storage, events, now = new Date(), {season, sources} = {}) {
     const rows = events.map(toPublicEvent).filter(Boolean).map(event => {
         const dates = eventDateDisplay(event);
         return { id: event.id, title: event.title, date: event.date, start: dates.start, end: dates.end, month:dates.precision==='month'?dates.key:'', location: event.distrito, discipline: getEventDiscipline(event), scope: event.ambito, source: event.source, aliases: event._allIds || [], path: eventPath(event), stage: isStageRace(event) };
     });
-    try { storage.setItem(OFFLINE_CATALOGUE_KEY, JSON.stringify({ schema: 1, updatedAt: now.toISOString(), events: cleanOfflineRows(rows) })); return true; } catch { return false; }
+    // A season refresh cannot establish removals in a previously downloaded archive.
+    // Keep only older public rows from the same source selection, without duplicate aliases.
+    const selection = sources?.join(',');
+    if (season && selection) {
+        try {
+            const previous = JSON.parse(storage.getItem(OFFLINE_CATALOGUE_KEY));
+            if (previous?.schema === 1 && previous.selection === selection) {
+                const seen = new Set(rows.flatMap(row => [row.id, ...row.aliases]));
+                for (const row of cleanOfflineRows(previous.events)) {
+                    const year = Number((row.end || row.start || row.month || '').slice(0,4));
+                    if (year > 0 && year < season && ![row.id,...(row.aliases || [])].some(id=>seen.has(id))) rows.push(row);
+                }
+            }
+        } catch { /* Discard malformed local data. */ }
+    }
+    try { storage.setItem(OFFLINE_CATALOGUE_KEY, JSON.stringify({ schema: 1, selection, updatedAt: now.toISOString(), events: cleanOfflineRows(rows) })); return true; } catch { return false; }
 }
 export function saveOfflinePersonal(storage, scope, events, statusFor, isMarked,calendarEntries) {
     try {

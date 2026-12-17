@@ -6,7 +6,7 @@ const normal=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/
 export const ORGANIZER_PAGES=Object.freeze({
  mq:'https://mountainquest.pt/',mqRegistration:'https://mountainquest.pt/registrations/',series:'https://mountainquest.pt/mqseries/',
  salvador:'https://ironrider.pt/regulamento/',castelo:'https://ironrider.pt/regulamento-castelo/',terra:'https://terranorte.pt/percurso/regulamento/',
- bairrada:'https://www.bairrada150.pt/bairrada150/',bairradaRules:'https://www.bairrada150.pt/bairrada150/index.php/informacoes/regulamento',
+ bairrada:'https://www.bairrada150.pt/',bairradaRules:'https://www.bairrada150.pt/#regulamento',
 });
 function exact(value){const match=String(value).match(/\b\d{1,2}\s+(?:de\s+)?[a-zç]+\s+(?:de\s+)?20\d{2}\b/i);return match&&parsePublishedRaceDate(match[0]);}
 function monthly(value){const text=normal(value),match=text.match(/\b([a-z]+)\s*(?:de\s+)?(20\d{2})\b/);if(!match)return null;const m=MONTHS.indexOf(match[1])>=0?MONTHS.indexOf(match[1]):SHORT.map(x=>x.toLowerCase()).indexOf(match[1]);return m<0?null:`${match[2]}-${String(m+1).padStart(2,'0')}`;}
@@ -37,7 +37,9 @@ function applyRegistration(row,opening,closing,source){
  if(row.registrationOpensAt&&row.registrationClosesAt&&row.registrationOpensAt>row.registrationClosesAt)throw Error('Período de inscrições invertido');
 }
 export function parseMountainQuest(home,registration,seriesHtml,details={}) {
- const $=cheerio.load(home),headline=$('.hub-date').text().trim();
+ const $=cheerio.load(home);
+ const headline=$('.hub-date').first().text().trim() ||
+  text(home).match(/\b\d{1,2}\s+(?:de\s+)?[a-zç]+\s+(?:de\s+)?20\d{2}\s*[·|–-]\s*Amarante\b/i)?.[0];
  if(!headline||!/amarante/i.test(headline))throw Error('Mountain Quest: destaque da edição não reconhecido');
  const mq=event('mountain-quest','Mountain Quest','Amarante',headline,ORGANIZER_PAGES.mq);
  // Only literals used by the current registration UI; never stale JSON-LD or comments.
@@ -68,10 +70,13 @@ export function parseMountainQuest(home,registration,seriesHtml,details={}) {
  return out;
 }
 export function parseBairrada(home,rules) {
- const $=cheerio.load(home),heading=$('h2').filter((_,el)=>/\b20\d{2}\b/.test($(el).text())).first().text();
+ const $=cheerio.load(home);
+ const hero=$('.hero-date');
+ const heading=hero.length===1 && /agueda\s*·\s*portugal/i.test(normal(text(home))) && /bairrada\s*ultra marathon/.test(normal(text(home)))
+  ? 'Águeda '+hero.text() : $('h2').filter((_,el)=>/\b20\d{2}\b/.test($(el).text())).first().text();
  if(!/agueda/.test(normal(heading)))throw Error('Bairrada: destaque da prova não reconhecido');
  const row=event('bairrada-ultra-marathon','Bairrada Ultra Marathon','Águeda',heading,ORGANIZER_PAGES.bairrada);
- const body=text(rules),edition=body.match(/Regulamento Oficial\s*[—–-]\s*Bairrada Ultra Marathon\s+(20\d{2})/i);
+ const body=text(rules||home),edition=body.match(/Regulamento Oficial\s*[—–-]\s*Bairrada Ultra Marathon\s+(20\d{2})/i);
  if(!edition)throw Error('Bairrada: edição do regulamento não reconhecida');
  if(edition[1]!==String(row.sortDate.getUTCFullYear())){row._warnings=['Regulamento de outra edição: inscrições e condições não importadas'];return [row];}
  const race=body.match(/Data:\s*(\d{1,2}\s+de\s+[a-zç]+\s+de\s+20\d{2})/i);

@@ -1,5 +1,6 @@
 "use client";
 import Link from 'next/link';
+import { useUser } from '@clerk/nextjs';
 import { eventPath } from '../lib/eventDiscovery';
 import { CALENDAR_SOURCES, normalizeCalendarSources, selectCalendarSources } from '../lib/calendarSources';
 import { formatEventLocation, cleanLocation } from '../utils/eventLocation';
@@ -94,6 +95,7 @@ export default function CalendarView({
     activeFilters = ['search', 'year', 'month', 'escalao', 'ambito', 'licenca', 'regiao'],
     applyDefaultRegiao = false,
     initialEvents = null,
+    archiveYears = null,
     hero = false,
     defaultPastEventsFilter = 'futuros',
     defaultYears = null,
@@ -157,17 +159,23 @@ export default function CalendarView({
     }
 
     const effectiveSources = useMemo(() => normalizeCalendarSources(searchSources ?? (personal ? CALENDAR_SOURCES : selectedSources) ?? CALENDAR_SOURCES), [searchSources, selectedSources, personal]);
-    const eventsUrl = `/api/events?view=trust-v1&years=all&sources=${effectiveSources.join(',')}`;
+    const account = useUser();
+    const guestFavorites = useStoredString('cycling_favorites_guest','[]');
+    const includeArchive = account.isSignedIn || guestFavorites !== '[]' || personal || filterByAgenda || filterByFavorites || defaultYears?.length ||
+        explicitYears?.some(y => Number(y) < currentYear || Number(y) > currentYear + 1) || pastEventsFilter !== 'futuros';
+    const requestedYears = includeArchive ? 'all' : [currentYear, currentYear + 1].join(',');
+    const eventsUrl = `/api/events?view=trust-v1&years=${requestedYears}&sources=${effectiveSources.join(',')}`;
     const initialSourceEvents = useMemo(() => selectCalendarSources(initialEvents, effectiveSources), [initialEvents, effectiveSources]);
-    const eventsCacheKey = `cycling_calendar_minimal_v5_${forceAmbito || 'Todos'}_${[...effectiveSources].sort().join(',')}`;
+    const eventsCacheKey = `cycling_calendar_minimal_v5_${requestedYears}_${forceAmbito || 'Todos'}_${[...effectiveSources].sort().join(',')}`;
     const syncVersion = useRef(null);
     const { data: fetchedEvents, error, isLoading: loading, mutate } = useSWR(
         effectiveSources.length ? [eventsUrl, forceAmbito || 'Todos'] : null,
         ([url]) => fetcher(url + (syncVersion.current ? '&sync=' + encodeURIComponent(syncVersion.current) : '')),
         {
-            fallbackData: initialSourceEvents,
+            fallbackData: includeArchive ? undefined : initialSourceEvents,
+            revalidateOnMount: !!includeArchive || !initialSourceEvents,
             revalidateOnFocus: false, // The lightweight sync check refreshes only changed data.
-            revalidateIfStale: false,
+            revalidateIfStale: !!includeArchive,
             dedupingInterval: 120000 // Cache for 2 minutes in memory
         }
     );
@@ -195,9 +203,9 @@ export default function CalendarView({
     const collection = useMyEvents(events);
     useEffect(() => {
         if (!isOffline && !error && Array.isArray(fetchedEvents) && !forceAmbito && !forceLicenca && !forceEscalao && !filterLeisure) {
-            try { saveOfflineCatalogue(localStorage, events); } catch { /* Storage may be blocked. */ }
+            try { saveOfflineCatalogue(localStorage, events, new Date(), { season: includeArchive ? null : currentYear, sources: effectiveSources }); } catch { /* Storage may be blocked. */ }
         }
-    }, [isOffline, error, fetchedEvents, forceAmbito, forceLicenca, forceEscalao, filterLeisure, events]);
+    }, [isOffline, error, fetchedEvents, forceAmbito, forceLicenca, forceEscalao, filterLeisure, events, includeArchive, currentYear, effectiveSources]);
     const { favorites, manualFavorites, automaticFavorites, isSignedIn, editionPreferences, markedSet, isMarked, getDateConflict, statusFor } = collection;
     const scopedEvents = useMemo(() => personal ? events.filter(event => {
         const status = statusFor(event);
@@ -344,8 +352,8 @@ export default function CalendarView({
     ], [currentYear]);
 
     const availableYears = useMemo(() => {
-        return Array.from(new Set([...defaultYearsList, ...eventYears])).sort();
-    }, [defaultYearsList, eventYears]);
+        return Array.from(new Set([...defaultYearsList, ...(archiveYears || []), ...eventYears])).sort();
+    }, [defaultYearsList, archiveYears, eventYears]);
 
     const getDefaultSelectedYears = (evYears = eventYears) => {
         if (defaultYears) return [...defaultYears];

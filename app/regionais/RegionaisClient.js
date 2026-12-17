@@ -3,7 +3,7 @@
 import CalendarView from '../components/CalendarView';
 import { useTranslation } from '../i18n/useTranslation';
 
-export default function RegionaisClient({ initialEvents }) {
+export default function RegionaisClient({ initialEvents, archiveYears }) {
     const { t } = useTranslation();
     return (
         <CalendarView 
@@ -12,7 +12,7 @@ export default function RegionaisClient({ initialEvents }) {
             forceAmbito="Regional"
             activeFilters={['search', 'year', 'month', 'escalao', 'regiao', 'modalidade']}
             applyDefaultRegiao={true}
-            initialEvents={initialEvents}
+            initialEvents={initialEvents} archiveYears={archiveYears}
         />
     );
 }

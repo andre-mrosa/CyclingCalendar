@@ -10,11 +10,13 @@ export default function proxy(request, event) {
   // These resources stay retired even if a later, separately approved release opens.
   if (url.pathname.startsWith('/media/events/')) return retiredContentResponse();
   if (!PUBLIC_RELEASE_APPROVED) return maintenanceResponse(request.url);
-  if (isPublicBootAsset(url.pathname)) return NextResponse.next();
+  if (isPublicBootAsset(url.pathname) ||
+      (['GET','HEAD'].includes(request.method) && /^\/(?:api\/(?:app-version|sync-version|events)|sitemap\.xml|robots\.txt)$/.test(url.pathname))) return NextResponse.next();
   return authenticatedMiddleware(request, event);
 }
 
 export const config = {
-  // Keep release/retirement checks on every route; boot assets skip Clerk above.
-  matcher: ['/:path*'],
+  // Only immutable framework files skip the proxy altogether. Keep private
+  // routes, retired content and application assets behind the release gate.
+  matcher: ['/((?!_next/static/).*)'],
 };

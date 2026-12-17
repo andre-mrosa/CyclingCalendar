@@ -8,7 +8,7 @@ export function canReloadApp(document, pathname) {
 }
 export function startAppUpdates({ version, window, document, navigator, onUpdate, onCalendarChange,
     fetcher = fetch, now = Date.now, interval = 300000 }) {
-    let stopped = false, checking = false, recheck = false, reloading = false, dirty = false, pending = null, lastCheck = -Infinity, lastSync = null;
+    let stopped = false, checking = false, reloading = false, dirty = false, pending = null, lastCheck = -Infinity, lastSync = null;
     // Version checks must not wait for a slow or unavailable service-worker registration.
     const registration = Promise.resolve().then(() => navigator.serviceWorker?.register(serviceWorkerUrl(version), { scope:'/', updateViaCache:'none' })).catch(() => null);
     function applyUpdate(manual = false) {
@@ -21,34 +21,34 @@ export function startAppUpdates({ version, window, document, navigator, onUpdate
         reloading = true;
         window.location.reload();
     }
-    async function check({ force = false } = {}) {
+    async function check({ force = false, reconnect = false } = {}) {
         if (stopped || document.visibilityState === 'hidden' || navigator.onLine === false) return;
-        if (checking) { if (force) recheck = true; return; }
-        if (!force && now() - lastCheck < 30000) return;
+        if (checking || (!reconnect && now() - lastCheck < (force ? 3000 : 30000))) return;
         checking = true; lastCheck = now();
         try {
             void registration.then(worker => worker?.update()).catch(() => {});
-            const results = await Promise.allSettled(['/api/app-version','/api/sync-version'].map(async url => {
+            const read = async url => {
                 const response = await fetcher(url, { cache:'no-store', signal:AbortSignal.timeout(8000) });
                 if (!response.ok) throw new Error('Version unavailable');
                 return response.json();
-            }));
+            };
+            const manifest = await read('/api/sync-version').catch(() => null);
+            // Fall back for old deployments and during a database outage.
+            const remote = manifest?.appVersion || (await read('/api/app-version').catch(() => null))?.version;
             if (stopped) return;
-            const remote = results[0].status === 'fulfilled' ? results[0].value.version : null;
             if (typeof remote === 'string' && VERSION.test(remote)) {
                 if (remote !== version) { pending = remote; applyUpdate(); }
                 else if (pending) { pending = null; onUpdate(false); }
             }
-            const sync = results[1].status === 'fulfilled' ? results[1].value.version : null;
+            const sync = manifest?.version;
             if (typeof sync === 'string' && Number.isFinite(Date.parse(sync)) && sync !== lastSync) {
                 lastSync = sync; onCalendarChange(sync);
             }
         } finally {
             checking = false;
-            if (recheck && !stopped) { recheck = false; void check({ force: true }); }
         }
     }
-    const resume = () => { void check({ force: true }); };
+    const resume = event => { void check({ force: true, reconnect: event?.type === 'online' }); };
     const rememberDraft = event => { if (event.target?.isContentEditable || event.target?.closest?.('form')) dirty = true; };
     const timer = window.setInterval(() => { void check(); }, interval);
     for (const event of ['focus','online','pageshow']) window.addEventListener(event, resume);

@@ -44,7 +44,7 @@ export default function AdminDashboardPage() {
     const { resolvedTheme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
     const [activeTab, setActiveTab] = useState('stats');
-    const {data:submissionData,error:submissionError}=useSWR(isLoaded&&isSignedIn?'/api/admin/submissions':null,async url=>{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error('Não foi possível confirmar as submissões.');return response.json();},{refreshInterval:60000});
+    const {data:submissionData,error:submissionError}=useSWR(isLoaded&&isSignedIn?'/api/admin/submissions':null,async url=>{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error('Não foi possível confirmar as submissões.');return response.json();},{refreshInterval:300000});
     const pendingSubmissions=submissionData?.pendingCount;
 
     const [errors, setErrors] = useState({});
@@ -182,8 +182,6 @@ export default function AdminDashboardPage() {
     const [lastScrapeResult, setLastScrapeResult] = useState(null);
     const [scraperElapsedSecs, setScraperElapsedSecs] = useState(0);
     const [scraperError, setScraperError] = useState(null);
-    const triggerPending = useRef(false);
-    const triggerFence = useRef(null);
     const statusRequest = useRef(0);
     const wasRunning = useRef(false);
     const reloadStatsRef = useRef(loadStats);
@@ -197,22 +195,6 @@ export default function AdminDashboardPage() {
             if (requestId !== statusRequest.current) return;
             if (!response.ok || !data.success) throw new Error(data.error || 'Não foi possível confirmar o estado do pipeline.');
             setScraperError(null);
-            const fence = triggerFence.current;
-            if (fence) {
-                const returnedRunId = data.runId || data.lastRun?.runId;
-                const startedAt = new Date(data.startedAt || data.startTime || data.lastRun?.startedAt || 0).getTime();
-                const newerRun = (returnedRunId && fence.runId && returnedRunId !== fence.runId) ||
-                    (startedAt > fence.startTime && (fence.startTime > 0 || startedAt >= fence.requestedAt - 5000));
-                if (!newerRun) {
-                    if (!triggerPending.current) {
-                        setRunningOp(null);
-                        wasRunning.current = false;
-                        setOpOutput({ status: 'unknown', message: 'Ainda não há confirmação de uma nova execução. Atualize o estado antes de repetir o pedido.' });
-                    }
-                    return;
-                }
-                triggerFence.current = null;
-            }
             setScraperState(data);
             setScraperElapsedSecs(data.elapsedSeconds ?? 0);
             const lastRun = lastRunFrom(data);
@@ -222,9 +204,6 @@ export default function AdminDashboardPage() {
                 setRunningOp('unified_scrape');
                 setOpOutput({ status: 'running', message: 'Sincronização em execução no servidor.' });
             } else {
-                // The trigger endpoint may stay open for the entire run. Keep polling while it
-                // acquires the lock, without mistaking a previous run for this one's completion.
-                if (triggerPending.current && !wasRunning.current) return;
                 const hadRun = wasRunning.current;
                 wasRunning.current = false;
                 setRunningOp(null);
@@ -244,57 +223,6 @@ export default function AdminDashboardPage() {
             }
         } catch (error) { if (requestId === statusRequest.current) setScraperError(error.message); }
     }, [authFetch]);
-
-    const handleRunOperation = async (fullHistorical = false, resume = false, scope = 'manual') => {
-        if (triggerPending.current || runningOp) return;
-        triggerPending.current = true;
-        triggerFence.current = {
-            runId: scraperState.runId || lastScrapeResult?.runId,
-            startTime: new Date(scraperState.startedAt || scraperState.startTime || lastScrapeResult?.startedAt || 0).getTime(),
-            requestedAt: Date.now(),
-        };
-        ++statusRequest.current; // Ignore any status response from before this trigger.
-        setRunningOp('starting');
-        setScraperState({});
-        setScraperElapsedSecs(0);
-        setScraperError(null);
-        setOpOutput({ status: 'loading', message: 'A pedir ao servidor para iniciar a sincronização…' });
-        let confirmedRun = false;
-        try {
-            // Do not retry this mutating GET; a network error does not prove that it failed to start.
-            const response = await authFetch(resume ? '/api/force-scrape?resume=true' : scope==='stopandgo'?'/api/force-scrape?scope=stopandgo':fullHistorical ? '/api/force-scrape?history=true' : '/api/force-scrape', {}, 0);
-            const data = await readResponse(response);
-            if (response.status === 409 && data.alreadyRunning) {
-                triggerFence.current = null; // Reconnect to the lock holder, even if it predates our request.
-                confirmedRun = true;
-                setOpOutput({ status: 'running', message: 'Já existe uma sincronização em execução. A ligar ao progresso existente…' });
-            } else if (!response.ok || data.success === false) {
-                // A 500 can describe a completed partial run, rather than a rejected trigger.
-                confirmedRun = true;
-                setOpOutput({ status: 'error', message: data.error || 'A sincronização terminou com erros. A consultar o resumo…' });
-            } else {
-                confirmedRun = true;
-                if (data.runId) {
-                    setScraperState(previous => ({
-                        ...previous,
-                        runId: data.runId,
-                        years: data.years || previous.years,
-                        startedAt: data.startedAt || previous.startedAt,
-                        isRunning: true
-                    }));
-                }
-                setOpOutput({ status: 'running', message: 'Pedido aceite. A sincronização continua no servidor.' });
-            }
-        } catch {
-            confirmedRun = true;
-            setOpOutput({ status: 'unknown', message: 'Ligação interrompida. A consultar o estado sem repetir o pedido de execução.' });
-        } finally {
-            triggerPending.current = false;
-            wasRunning.current = confirmedRun;
-            setRunningOp(confirmedRun ? 'unified_scrape' : null);
-            if (confirmedRun) await checkScraperStatus();
-        }
-    };
 
     useEffect(() => {
         // Hydration of browser-only theme/hash state happens after the server render.
@@ -350,7 +278,7 @@ export default function AdminDashboardPage() {
         if (!isSignedIn || !autoRefreshLogs || activeTab !== 'logs') return;
         const timer = setInterval(() => {
             if (document.visibilityState === 'visible') loadLogs();
-        }, 10000);
+        }, 30000);
         return () => clearInterval(timer);
     }, [isSignedIn, autoRefreshLogs, activeTab, loadLogs]);
     useEffect(() => {
@@ -359,10 +287,10 @@ export default function AdminDashboardPage() {
         let stopped = false;
         let timer;
         const poll = async () => {
-            await checkScraperStatus();
-            if (!stopped) timer = setTimeout(poll, runningOp ? 1500 : 15000);
+            if (document.visibilityState === 'visible') await checkScraperStatus();
+            if (!stopped) timer = setTimeout(poll, runningOp ? 8000 : 120000);
         };
-        timer = setTimeout(poll, runningOp ? 1500 : 15000);
+        timer = setTimeout(poll, runningOp ? 8000 : 120000);
         return () => { stopped = true; clearTimeout(timer); };
     }, [isSignedIn, runningOp, activeTab, checkScraperStatus]);
     useEffect(() => {
@@ -474,7 +402,7 @@ export default function AdminDashboardPage() {
             {activeTab === 'submissions' && <Submissions onReviewed={() => loadStats(true)} />}
             {activeTab === 'quality' && <div className="space-y-6"><SourceQuality /><details className="rounded-xl border border-line bg-surface p-5"><summary className="cursor-pointer font-semibold">Inventário e cobertura do calendário</summary><div className="pt-6"><Inventory events={stats?.events} busy={isLoadingStats} refresh={() => loadStats()} /></div></details></div>}
             {activeTab === 'quarantine' && <Quarantine events={quarantineEvents} categoriesCount={quarantineCategoriesCount} busy={isLoadingQuarantine} refresh={loadQuarantine} onRestore={openRestoreQuarantine} onDelete={openDeleteQuarantine} actionBusy={actionBusy} />}
-            {activeTab === 'operations' && <Operations running={runningOp} output={opOutput} sources={scraperState.sources} steps={scraperState.steps} activeStep={scraperState.activeStepLabel||scraperState.activeStep} elapsed={scraperElapsedSecs} lastRun={lastScrapeResult} currentRun={scraperState} logs={scraperState.logs || []} onRun={handleRunOperation} onRefresh={checkScraperStatus} onLogs={() => navigate('logs')} onClear={() => openClear(false)} clearing={actionBusy} statusError={scraperError} />}
+            {activeTab === 'operations' && <Operations running={runningOp} output={opOutput} sources={scraperState.sources} steps={scraperState.steps} activeStep={scraperState.activeStepLabel||scraperState.activeStep} elapsed={scraperElapsedSecs} lastRun={lastScrapeResult} currentRun={scraperState} logs={scraperState.logs || []} onRefresh={checkScraperStatus} onLogs={() => navigate('logs')} onClear={() => openClear(false)} clearing={actionBusy} statusError={scraperError} />}
             {activeTab === 'users' && <Users users={filteredUsers} total={users.length} busy={isLoadingUsers} search={userSearch} setSearch={setUserSearch} roleFilter={userRoleFilter} setRoleFilter={setUserRoleFilter} pending={pendingDeletionsCount} refresh={loadUsers} onRole={openRole} onDelete={openDelete} />}
             {activeTab === 'logs' && <Logs logs={logs} busy={isLoadingLogs} search={logSearch} setSearch={setLogSearch} level={logLevelFilter} setLevel={setLogLevelFilter} source={logSourceFilter} setSource={setLogSourceFilter} autoRefresh={autoRefreshLogs} setAutoRefresh={setAutoRefreshLogs} refresh={loadLogs} expanded={expandedLogId} setExpanded={setExpandedLogId} copied={copiedLogId} onCopy={handleCopyLog} onClear={openClear} clearing={actionBusy} />}
     </AdminDashboardView>;
