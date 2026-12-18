@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { CalendarPlus, CalendarMinus, LoaderCircle } from 'lucide-react';
+import { CalendarPlus, CalendarCheck, LoaderCircle } from 'lucide-react';
 import { useTranslation } from '../i18n/useTranslation';
 import { myEventsText } from '../i18n/myEventsCopy';
 import { removeCalendarEvent } from '../utils/calendarRemoval';
@@ -15,7 +15,8 @@ export default function GoogleCalendarAction({ event, inCalendar, collection }) 
     const tr = key => myEventsText(language, key);
     async function act(click) {
         click.stopPropagation(); click.preventDefault();
-        setBusy(true); setFailed(false);
+        if (busy) return;
+        setBusy(inCalendar ? 'removing' : 'adding'); setFailed(false);
         try {
             if (inCalendar) {
                 await removeCalendarEvent(event, {
@@ -26,10 +27,11 @@ export default function GoogleCalendarAction({ event, inCalendar, collection }) 
                         if (status && !collection.favorites.some(id => ids.includes(id))) await collection.setStatus(event, status);
                     },
                     refresh: collection.refreshCalendar,
+                    confirmWrite: collection.confirmCalendarWrite,
                 });
             } else {
                 const { autoAddToGoogleCalendar, generateGoogleCalendarUrl } = await import('../utils/calendarExport');
-                const added = await autoAddToGoogleCalendar(event, 'race', generateGoogleCalendarUrl(event, 'race'));
+                const added = await autoAddToGoogleCalendar(event, 'race', generateGoogleCalendarUrl(event, 'race'), collection.confirmCalendarWrite);
                 if (added && !collection.statusFor(event)) {
                     try { await collection.setStatus(event, 'interested'); }
                     catch { setFailed('personal'); }
@@ -40,13 +42,15 @@ export default function GoogleCalendarAction({ event, inCalendar, collection }) 
         finally { setBusy(false); }
     }
     const missingDay=!inCalendar&&raceMonth(event);
-    const disabled = Boolean(missingDay) || busy || Boolean(collection.isSignedIn && (collection.isLoading || collection.error || (inCalendar && !collection.canEdit)));
+    const disabled = Boolean(missingDay || busy || (collection.isSignedIn && (collection.isLoading || collection.error || (inCalendar && !collection.canEdit))));
     const label = missingDay?({pt:'Dia por confirmar',en:'Day to be confirmed',es:'Día por confirmar',fr:'Jour à confirmer'})[language]:tr(inCalendar ? 'removeCalendar' : 'export');
-    return <span className={styles.calendarActionWrap} aria-busy={busy}>
+    const waiting = busy === 'removing' || (busy === 'adding' && !inCalendar);
+    return <span className={styles.calendarActionWrap} aria-busy={waiting}>
         <button type="button" className={`${styles.eventExportBtn} ${styles.calendarAction}`} data-remove={inCalendar}
-            aria-label={`${label}: ${event.title}`} title={label} disabled={disabled} onClick={act}>
-            {busy ? <LoaderCircle size={17} className="animate-spin" /> : inCalendar ? <CalendarMinus size={18} /> : <CalendarPlus size={18} />}
+            aria-pressed={inCalendar} aria-label={`${label}: ${event.title}`} title={label} disabled={disabled} onClick={act}>
+            {waiting ? <LoaderCircle size={17} className="animate-spin" /> : inCalendar ? <CalendarCheck size={18} /> : <CalendarPlus size={18} />}
         </button>
+        <span className="sr-only" role="status">{inCalendar ? tr('google') : ''}</span>
         {failed && <span role="alert" className={styles.calendarActionError}>{tr(failed === 'personal' ? 'calendarSavedStateError' : 'calendarError')}</span>}
     </span>;
 }

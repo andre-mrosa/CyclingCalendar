@@ -41,7 +41,7 @@ export function useMyEvents(events) {
             const confirmed = await removePersonalEvent({
                 confirm: () => window.confirm(myEventsText(language, inCalendar ? 'confirmRemoveBoth' : 'confirmRemovePersonal').replace('{title}', event.title)),
                 inCalendar,
-                removeCalendar: () => removeCalendarEvent(event, { confirm: () => true, refresh: calendar.refreshCalendar }),
+                removeCalendar: () => removeCalendarEvent(event, { confirm: () => true, refresh: calendar.refreshCalendar, confirmWrite:calendar.confirmCalendarWrite }),
                 removePersonal: persist,
             });
             if (!confirmed) return false;

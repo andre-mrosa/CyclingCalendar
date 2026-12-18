@@ -31,6 +31,13 @@ export function verifiedWeekend(event) {
 }
 
 export function withRaceDay(event) {
+    // The FPC changed the start date, which also changed the scraper ID.
+    // https://www.uci.org/competition-details/2027/ROA/81134
+    if (event.id === 'fpc-volta-ao-alentejo-17-MAR-2027-a-21-MAR-2027' &&
+        event.date === '17 MAR 2027 a 21 MAR 2027' && event.source === 'FPC') {
+        const iso = '2027-03-18T00:00:00.000Z';
+        return {...event, date:'18 MAR 2027 a 21 MAR 2027', sortDate:event.sortDate instanceof Date ? new Date(iso) : iso};
+    }
     const weekend = verifiedWeekend(event);
     if (!weekend) return event;
     const iso = weekend.race + 'T00:00:00.000Z';

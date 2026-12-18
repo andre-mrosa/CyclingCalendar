@@ -179,7 +179,7 @@ export function downloadIcsFile(event) {
 
 
 
-export async function autoAddToGoogleCalendar(event, type = 'race', gcalUrl) {
+export async function autoAddToGoogleCalendar(event, type = 'race', gcalUrl, confirmWrite) {
     const language = typeof document !== 'undefined' ? document.documentElement.lang.split('-')[0] : 'pt';
     const messages = {
         pt:['Adicionado com sucesso ao teu Cycling Calendar!','Esta prova já está no teu Cycling Calendar.','Confirma a data na fonte antes de exportar.'],
@@ -188,7 +188,9 @@ export async function autoAddToGoogleCalendar(event, type = 'race', gcalUrl) {
         fr:['Ajouté à votre Cycling Calendar.','Cette épreuve figure déjà dans votre Cycling Calendar.','Confirmez la date à la source avant d’exporter.'],
     }[language] || ['Adicionado ao Cycling Calendar.','Esta prova já está no Cycling Calendar.','Confirma a data na fonte antes de exportar.'];
     if (!gcalUrl) { window.alert(messages[2]); return false; }
-    const popup = window.open('about:blank', '_blank');
+    // Keep the app in focus during a direct save. Opening and closing a blank
+    // tab triggered a focus revalidation before the new event was visible.
+    const popup = confirmWrite ? null : window.open('about:blank', '_blank');
     try {
         const res = await fetch('/api/calendar/add', {
             method: 'POST',
@@ -198,15 +200,22 @@ export async function autoAddToGoogleCalendar(event, type = 'race', gcalUrl) {
         const data = await res.json();
         if (res.ok && data.success) {
             popup?.close();
-            window.dispatchEvent(new Event('cycling-calendar-updated'));
-            window.alert(data.message === 'exists' ? messages[1] : messages[0]);
+            if (confirmWrite) {
+                await confirmWrite({id:data.id || event.id, entry:data.entry, googleEventId:data.googleEventId, calendar:data.calendar});
+            } else {
+                window.dispatchEvent(new Event('cycling-calendar-updated'));
+                window.alert(data.message === 'exists' ? messages[1] : messages[0]);
+            }
             return true;
         }
+        if (confirmWrite && res.status !== 401 && res.status !== 403) throw Error('Calendar write not confirmed');
     } catch (e) {
+        if (confirmWrite) throw e;
         console.warn('OAuth API failed, falling back to web:', e);
     }
     
     // Fallback para o link web normal (OAuth falhou ou não tem token)
+    if (confirmWrite && window.open(gcalUrl, '_blank')) return false;
     if (popup) popup.location.href = gcalUrl;
     else window.location.assign(gcalUrl);
     return false;

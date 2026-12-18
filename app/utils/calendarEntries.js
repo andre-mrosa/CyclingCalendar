@@ -14,6 +14,31 @@ export function calendarEntry(item) {
     };
 }
 
+// Apply only a provider-confirmed write. Leave entries for other races and
+// registration reminders intact, including concurrent additions.
+export function calendarAfterWrite(current, { id, entry, googleEventId, calendar, removed = [] }) {
+    const ids = new Set(current?.markedEventIds || []);
+    const entries = { ...current?.markedEntries };
+    const dates = { ...current?.markedDates };
+    const deleted = new Set(removed);
+    for (const key of deleted) {
+        ids.delete(key);
+        delete entries[key];
+    }
+    for (const [day, value] of Object.entries(dates)) {
+        if (deleted.has(value.eventId)) delete dates[day];
+    }
+    if (id) {
+        ids.add(id);
+        if (entry?.start) {
+            entries[id] = entry;
+            dates[entry.start.slice(0,10)] = {eventId:id, title:entry.title, googleEventId};
+        }
+    }
+    return {...current, success:true, signedIn:true, calendar:calendar || current?.calendar,
+        markedEventIds:[...ids], markedEntries:entries, markedDates:dates};
+}
+
 export function findCalendarConflict(event, entries = {}) {
     if (!event || isCancelled(event)) return { hasConflict: false };
     const dates = detectRaceDate(event);

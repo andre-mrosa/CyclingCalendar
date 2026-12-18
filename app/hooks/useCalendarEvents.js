@@ -1,5 +1,5 @@
 "use client";
-import { findCalendarConflict } from "../utils/calendarEntries";
+import { calendarAfterWrite, findCalendarConflict } from "../utils/calendarEntries";
 import useSWR from 'swr';
 import { useUser } from '@clerk/nextjs';
 import { useMemo, useCallback, useEffect } from 'react';
@@ -30,6 +30,8 @@ export function useCalendarEvents() {
     );
 
     const online = useOnline();
+    const confirmCalendarWrite = useCallback(change =>
+        mutate(current => calendarAfterWrite(current, change), { revalidate:false }), [mutate]);
     useEffect(() => {
         const refresh = () => { void mutate(); };
         window.addEventListener('cycling-calendar-updated', refresh);
@@ -75,6 +77,7 @@ export function useCalendarEvents() {
         getDateConflict,
         getCalendarEntry,
         refreshCalendar: mutate,
+        confirmCalendarWrite,
         isLoading,
         error
     };

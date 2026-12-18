@@ -23,7 +23,13 @@ function registrationSlugs(event, year) {
 
 // Require stronger evidence before writing than when grouping records for display.
 // A pair of official FPC rows can represent different classifications of one race.
+function alentejoRevision(a,b) {
+    return [a.id,b.id].sort().join('|') === 'fpc-volta-ao-alentejo-17-MAR-2027-a-21-MAR-2027|fpc-volta-ao-alentejo-18-MAR-2027-a-21-MAR-2027' &&
+        [a,b].every(item => item.source === 'FPC' && literal(item.title) === 'volta ao alentejo' &&
+            ['17 MAR 2027 a 21 MAR 2027','18 MAR 2027 a 21 MAR 2027'].includes(item.date));
+}
 export function isIngestionAlias(stored, incoming) {
+    if (alentejoRevision(stored,incoming)) return true;
     if (stored.id?.startsWith('fpc-') && incoming.id?.startsWith('fpc-')) return false;
     const weekend = verifiedWeekend(incoming);
     if (weekend && weekend === verifiedWeekend(stored)) return true;
@@ -36,6 +42,7 @@ export function isIngestionAlias(stored, incoming) {
 
 export function samePublishedEdition(a,b,day,forStorage = false) {
     if (!a.source || !b.source || /Quarentena/.test(a.source + b.source)) return false;
+    if (alentejoRevision(a,b)) return true;
     const weekend = verifiedWeekend(a);
     if (weekend && weekend === verifiedWeekend(b)) return true;
     const year = day.slice(0,4);

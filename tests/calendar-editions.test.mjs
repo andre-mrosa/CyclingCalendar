@@ -16,6 +16,21 @@ const race = {
 };
 const updated = { ...race, id: 'sg-updated', link: race.link + '-2027-2027', lastVerifiedAt: '2026-12-10T00:00:00Z' };
 
+test('the revised 2027 Volta ao Alentejo retains both FPC IDs and the UCI dates', () => {
+    const volta = day => ({id:'fpc-volta-ao-alentejo-'+day+'-MAR-2027-a-21-MAR-2027',source:'FPC',title:'Volta ao Alentejo',
+        date:day+' MAR 2027 a 21 MAR 2027',sortDate:'2027-03-'+day,tag:'Estrada',link:'https://www.fpciclismo.pt/calendario'});
+    const [old,actual]=[volta(17),volta(18)];
+    for (const pair of [[old,actual],[actual,old]]) {
+        const result=mergeEvents(pair);
+        assert.equal(result.length,1);
+        assert.equal(result[0].date,actual.date);
+        assert.equal(result[0]._allIds.length,2);
+    }
+    assert.equal(toPublicEvent(old).date,actual.date);
+    assert.equal(isIngestionAlias(old,actual),true);
+    assert.equal(mergeEvents([old,{...actual,id:'fpc-different-stage'}]).length,2);
+});
+
 test('a verified Saturday check-in and the federation Sunday start produce one race with all three IDs', () => {
     const listing = {...race, title:'Ourém Fátima Granfondo 2027', distrito:'Ourém, Portugal',
         link:'https://stopandgo.net/events/ourem-fatima-granfondo', date:'10 JUL 2027 a 11 JUL 2027', sortDate:'2027-07-10'};

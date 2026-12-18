@@ -1,6 +1,7 @@
 import { auth, clerkClient } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import { detectRaceDate } from '@/app/utils/detectRaceDate';
+import { calendarEntry } from '@/app/utils/calendarEntries';
 import {monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote} from '@/app/utils/partialDates';
 import {registrationReminders,calendarIdentifiers,registrationCalendarDate} from '@/app/utils/registrationReminders';
 
@@ -12,7 +13,7 @@ async function getTargetCalendarId(token) {
         
         if (listRes.ok) {
             const listData = await listRes.json();
-            const existing = listData.items?.find(c => /^cycling\s*calendar/i.test(c.summary));
+            const existing = listData.items?.find(c => /^cycling\s*calendar$/i.test(c.summary));
             if (existing) {
                 return existing.id;
             }
@@ -94,6 +95,25 @@ export async function POST(req) {
         let replaceReminderId=null;
         if (checkRes.ok) {
             const checkData = await checkRes.json();
+            if (type === 'race') {
+                // A saved calendar entry may use a different ID from the
+                // edition now displayed after two sources were combined.
+                const ids = calendarIdentifiers(String(event.id),'event',Array.isArray(event._allIds) ? event._allIds : []);
+                if (ids.length > 50 || ids.some(id => id.length > 1000)) return NextResponse.json({error:'Invalid event identifiers'},{status:400});
+                for (const id of ids) {
+                    let matches = checkData;
+                    if (id !== eventKey) {
+                        const url = new URL(checkUrl);
+                        url.searchParams.set('privateExtendedProperty','cyclingCalendarEventId=' + id);
+                        const response = await fetch(url.href,{headers:{Authorization:'Bearer ' + token}});
+                        if (!response.ok) return NextResponse.json({error:'Calendar check failed'},{status:503});
+                        matches = await response.json();
+                    }
+                    const match = matches.items?.find(item => item.status !== 'cancelled');
+                    if (match) return NextResponse.json({success:true,message:'exists',calendar:targetCalendarId,
+                        id,googleEventId:match.id,entry:calendarEntry(match)});
+                }
+            }
             if(type!=='race') {
                 for(const key of calendarIdentifiers(String(event.id),type==='reg_open'?'registration_open':'registration_close',event._allIds||[]).filter(key=>key!==eventKey).slice(0,99)) {
                     const response=await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(targetCalendarId)}/events?privateExtendedProperty=${encodeURIComponent('cyclingCalendarEventId='+key)}`,{headers:{Authorization:`Bearer ${token}`}});
@@ -101,17 +121,17 @@ export async function POST(req) {
                     const data=await response.json();checkData.items=[...(checkData.items||[]),...(data.items||[])];
                 }
             }
-            if (checkData.items && checkData.items.length > 0) {
+            if (type !== 'race' && checkData.items && checkData.items.length > 0) {
                 const expected=registrationCalendarDate(event,type)?.toISOString()||'';
                 const reminder=checkData.items.find(item=>item.extendedProperties?.private?.registrationPrecision==='month'||(item.start&&(item.start.dateTime?item.start.dateTime.slice(0,19)!==expected.slice(0,19):item.start.date!==expected.slice(0,10)||!monthlyRegistration(event))));
-                if(type!=='race'&&reminder?.id&&!(type==='reg_open'&&monthlyRegistration(event)))replaceReminderId=reminder.id;
-                else if(type!=='race') {
+                if(reminder?.id&&!(type==='reg_open'&&monthlyRegistration(event)))replaceReminderId=reminder.id;
+                else {
                     for(const id of [...new Set(checkData.items.map(item=>item.id).filter(Boolean))]) {
                         const response=await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(targetCalendarId)}/events/${encodeURIComponent(id)}`,{method:'PATCH',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({reminders:registrationReminders()})});
                         if(!response.ok)return NextResponse.json({error:'Não foi possível atualizar os avisos.'},{status:503});
                     }
                     return NextResponse.json({success:true,message:'exists'});
-                }else return NextResponse.json({ success: true, message: 'exists' });
+                }
             }
         }
 
@@ -161,6 +181,11 @@ export async function POST(req) {
         });
 
         if (!createRes.ok) return NextResponse.json({ error: 'Create failed' }, { status: 500 });
+        if (type === 'race') {
+            const created = await createRes.json().catch(() => null);
+            return NextResponse.json({success:true,message:'created',calendar:targetCalendarId,id:eventKey,
+                googleEventId:created?.id,entry:calendarEntry(created?.start ? created : gEvent)});
+        }
         return NextResponse.json({ success: true, message: 'created', calendar: targetCalendarId });
 
     } catch (error) {
