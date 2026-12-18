@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveOrMergeEvent } from '../app/lib/merging/eventMerger.js';
+import { saveOrMergeEvent, toMinimalScrapedEvent } from '../app/lib/merging/eventMerger.js';
 import { isIngestionAlias } from '../app/lib/merging/editionIdentity.js';
 import { isSameEvent } from '../app/lib/merging/eventMatcher.js';
+import { mergeEvents } from '../app/utils/mergeEvents.js';
 
 function database(initial = []) {
     const rows = structuredClone(initial);
@@ -90,4 +91,75 @@ test('multiple matching editions require review and cause no writes', async () =
     const db = database(rows);
     await assert.rejects(saveOrMergeEvent(db,registration(examples[0])),/Revisão necessária/);
     assert.deepEqual(db.rows,rows);
+});
+
+const federation = {id:'fpc-fresh',title:'Volta da Serra - Sub17',source:'FPC',tag:'Estrada',details:'Moura',
+    date:'28 FEV 2027',sortDate:new Date('2027-02-28'),link:'https://www.fpciclismo.pt/calendario'};
+test('a complete FPC snapshot moves a unique race across months while retaining its ID on subsequent runs',async()=>{
+    const old = {...federation,id:'fpc-before',date:'07 MAR 2027',sortDate:new Date('2027-03-07')};
+    const db=database([old]);
+    for (let n=0;n<3;n++) {
+        const result=await saveOrMergeEvent(db,federation,{fpcSeason:[federation]});
+        assert.equal(result.dateRevised,n===0);
+        assert.equal(result.event.id,old.id);
+        assert.equal(result.event.date,federation.date);
+        assert.equal(db.rows.length,1);
+    }
+    for(const season of [null, [old,federation], [federation,{...old,id:'fpc-second'}]]) {
+        assert.equal(isIngestionAlias(old,federation,season),false);
+    }
+    for(const changed of [{details:'Mora'},{title:'Volta da Serra - Sub19'},{tag:'BTT'},{source:'Quarentena'}]) {
+        assert.equal(isIngestionAlias({...old,...changed},federation,[federation]),false);
+    }
+});
+
+test('a revised start in a multi-day FPC race must share a boundary and a unique title',()=>{
+    const fresh={...federation,date:'28 FEV 2027 a 03 MAR 2027'};
+    const old={...fresh,id:'fpc-old',date:'27 FEV 2027 a 03 MAR 2027',sortDate:new Date('2027-02-27')};
+    assert.ok(isIngestionAlias(old,fresh,[fresh]));
+    assert.ok(!isIngestionAlias({...old,date:'27 FEV 2027 a 02 MAR 2027'},fresh,[fresh]));
+    assert.ok(!isIngestionAlias(old,fresh,[fresh,old]));
+});
+
+test('a previously unseen Granfondo uses the FPC Sunday in both orders and on repeated organizer imports',async()=>{
+    const sun={...federation,title:'Granfondo Serra Azul',tag:'Granfondo',ambito:'Prova Aberta'};
+    const both={...sun,id:'sg-new',title:'Grandfondo Serra Azul 2027',details:'Moura, Portugal',source:'Stop and Go',
+        date:'27 FEV 2027 a 28 FEV 2027',sortDate:new Date('2027-02-27'),link:page('serra-azul-2027')};
+    for(const pair of [[both,sun],[sun,both]]) {
+        const editions=mergeEvents(pair);
+        assert.equal(editions.length,1);
+        assert.equal(editions[0].date,sun.date);
+        const db=database();
+        for(const row of [...pair,both,sun,both]) await saveOrMergeEvent(db,row);
+        assert.equal(db.rows.length,1);
+        assert.equal(db.rows[0].date,sun.date);
+        assert.equal(db.rows[0].sortDate.toISOString(),sun.sortDate.toISOString());
+        assert.equal(db.rows[0].link,both.link);
+    }
+    for(const change of [{date:'27 FEV 2027'}, {title:both.title+' Kids'}, {details:'Mora'}, {tag:'BTT'}, {ambito:'Internacional'}]){
+        assert.equal(mergeEvents([sun,{...both,...change}]).length,2);
+    }
+});
+
+test('similarity cannot join different races, stages, distances or recurring dates',()=>{
+    const entry={...federation,id:'sg',source:'Stop and Go',link:page('race')};
+    for (const change of [{date:'27 FEV 2027',sortDate:new Date('2027-02-27')},{details:'Mora'},
+        {title:'Volta da Serra - Sub19'}, {title:entry.title+' 50km'}, {title:entry.title+' Etapa 2'}]) {
+        assert.equal(isSameEvent(federation,{...entry,...change}),false);
+    }
+    assert.equal(toMinimalScrapedEvent({...entry,tag:'',title:'Desafio dos Lagos',details:'Pista Municipal'}).tag,undefined);
+});
+
+test('a full re-read cannot replace the registration location with a region',async()=>{
+    const combined={...federation,source:'FPC, Stop and Go',link:page('race')};
+    const db=database([combined]);
+    await saveOrMergeEvent(db,{...federation,details:'Alentejo'});
+    assert.equal(db.rows[0].details,'Moura');
+    assert.equal(db.rows[0].link,combined.link);
+});
+
+test('a failed discipline lookup cannot clear a previously confirmed sport',async()=>{
+    const db=database([federation]);
+    await saveOrMergeEvent(db,{...federation,tag:''},{preserveDiscipline:true});
+    assert.equal(db.rows[0].tag,'Estrada');
 });

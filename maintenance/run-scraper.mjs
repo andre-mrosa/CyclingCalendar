@@ -3,8 +3,8 @@ import { appendFile } from 'node:fs/promises';
 const scope = process.argv[2];
 const scraperDatabase = process.env.SCRAPER_DATABASE_URL;
 
-if (process.argv.length !== 3 || !['weekly', 'organizers', 'stopandgo'].includes(scope)) {
-    console.error('Uso: node maintenance/run-scraper.mjs <weekly|organizers|stopandgo>');
+if (process.argv.length !== 3 || !['weekly', 'fpc', 'organizers', 'stopandgo'].includes(scope)) {
+    console.error('Uso: node maintenance/run-scraper.mjs <weekly|fpc|organizers|stopandgo>');
     process.exitCode = 1;
 } else if (!scraperDatabase?.trim()) {
     console.error('Define SCRAPER_DATABASE_URL com a ligação PostgreSQL da recolha.');
@@ -34,6 +34,7 @@ if (process.argv.length !== 3 || !['weekly', 'organizers', 'stopandgo'].includes
             for (const item of run.coverage) {
                 lines.push(`  - ${item.stage} · ${item.discovered ?? '—'} candidatas · ${item.saved ?? '—'} processadas · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
                 if (item.created != null) {
+                    lines.push('    - ' + (item.dateRevisions || 0) + ' datas revistas · ' + (item.unclassified || 0) + ' sem modalidade confirmada');
                     lines.push(`    - ${item.created} novas · ${item.updated} atualizadas · ${item.merged} associadas a provas existentes (inclui ${item.editionAliases || 0} variantes da mesma edição) · ${item.quarantined} em quarentena`);
                 }
                 lines.push(`    - ${item.past || 0} passadas · ${item.outsideYears || 0} fora da época · ${item.nonCycling || 0} de outras modalidades · ${item.unavailable || 0} indisponíveis · ${item.failed || 0} falhas · ${item.unresolved || 0} pendentes`);

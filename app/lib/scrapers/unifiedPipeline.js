@@ -12,12 +12,13 @@ import { withScraperLock } from './runLock.js';
 import {recordSourceQuality} from '../sourceQuality.js';
 import {cleanTrustData} from '../trustRetention.js';
 
-const VALID_SCOPES = new Set(['daily', 'weekly', 'manual', 'stopandgo', 'organizers']);
+const VALID_SCOPES = new Set(['daily', 'weekly', 'manual', 'stopandgo', 'organizers', 'fpc']);
 
 export function getPipelineStages(scope, years) {
     if(scope==='organizers')return ['mq','bairrada','finalize'];
     if (scope === 'stopandgo') return ['stopandgo', 'finalize'];
     const fpcStages = years.map(year => `fpc-${year}`);
+    if (scope === 'fpc') return [...fpcStages, 'finalize'];
     if (scope === 'daily') return [...fpcStages, 'cabreira', 'stopandgo', 'recordepessoal', 'apedalar', 'translation', 'finalize'];
     if (scope === 'weekly') return [...fpcStages, 'cabreira', 'stopandgo', 'recordepessoal', 'apedalar', 'translation', 'finalize'];
     return [...fpcStages, 'cabreira', 'stopandgo', 'recordepessoal', 'apedalar', 'translation', 'finalize'];
@@ -57,7 +58,7 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
         mode: historical ? 'FULL_HISTORICAL' : 'DAILY_ACTIVE',
         pipelineStage,
         scope,
-        sourcesScraped: scope==='organizers'?['MQ Series','Bairrada 150']:scope === 'stopandgo' ? ['Stop and Go'] : ['FPC', 'Cabreira', 'Stop and Go', 'Recorde Pessoal', 'Apedalar'],
+        sourcesScraped: scope==='organizers'?['MQ Series','Bairrada 150']:scope === 'stopandgo' ? ['Stop and Go'] : scope === 'fpc' ? ['FPC'] : ['FPC', 'Cabreira', 'Stop and Go', 'Recorde Pessoal', 'Apedalar'],
         yearsScraped: years, fpcEvents: {}, deepScrapedFpc: null, mergedEvents: null,
         sources: {}, steps: {}, errors: []
     };
@@ -97,10 +98,12 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
             return withScraperLogContext(source ? { sourceId: id, stepId: null } : { sourceId: null, stepId: id }, async () => {
                 const snapshot = (event) => ({ event, ...(source ? { sourceId: id } : { stepId: id }), ...target });
                 await logInfo('SCRAPER', `${name}: início.`, snapshot('stage-start'));
-                const onResult = async ({ action, editionAlias }) => {
+                const onResult = async ({ action, editionAlias, event, dateRevised }) => {
                     if (!['created','updated','merged','quarantined'].includes(action)) return;
                     target.metrics[action]++;
                     if (action === 'merged' && editionAlias) target.metrics.editionAliases = (target.metrics.editionAliases || 0) + 1;
+                    if (event && !event.tag && action !== 'quarantined') target.metrics.unclassified = (target.metrics.unclassified || 0) + 1;
+                    if (dateRevised) target.metrics.dateRevisions = (target.metrics.dateRevisions || 0) + 1;
                     target.metrics.processed++;
                     target.count = target.metrics.processed;
                     if (target.count % 25 === 0) await logInfo('SCRAPER', `${name}: ${target.count} provas processadas.`, snapshot('stage-progress'));

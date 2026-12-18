@@ -36,7 +36,8 @@ export function calendarReturnPath(value) {
 export function withCalendarAliases(event, catalogue) {
     const edition = catalogue.find(row => row.id === event.id || row._allIds?.includes(event.id));
     if (!edition?._allIds?.length) return event;
-    return { ...event, _allIds: [...new Set([event.id, ...edition._allIds])] };
+    const dates = edition.date && edition.sortDate ? { date:edition.date, sortDate:edition.sortDate } : {};
+    return { ...event, ...dates, _allIds: [...new Set([event.id, ...edition._allIds])] };
 }
 export function upcomingRelatedEvents(event, catalogue, today, limit = 3) {
     const discipline = getEventDiscipline(event);

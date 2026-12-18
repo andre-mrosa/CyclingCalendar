@@ -1,4 +1,5 @@
 import { hasNationalChampionshipTitle, isOfficialNationalChampionship, getEventDisciplineFamilies } from '../../utils/eventClassifier.js';
+import { eventDateDisplay } from '../../utils/eventDateDisplay.js';
 
 /**
  * Utilitários de normalização e comparação de eventos desportivos entre fontes (FPC, Cabreira, StopAndGo, etc.)
@@ -72,7 +73,13 @@ export function isSameEvent(existingEvent, candidateEvent) {
     if ([existingEvent, candidateEvent].some(event => event.source?.includes('Quarentena'))) return false;
 
     // 1. Verificação de ID direto
-    if (existingEvent.id === candidateEvent.id) return true;
+    if (existingEvent.id && existingEvent.id === candidateEvent.id) return true;
+    // Similarity never decides between two different dates. Postponements,
+    // confirmed weekend ranges and page identities are resolved separately.
+    const left = eventDateDisplay(existingEvent), right = eventDateDisplay(candidateEvent);
+    if (!left.start || left.start !== right.start || left.end !== right.end ||
+        new Date(existingEvent.sortDate).getTime() !== new Date(candidateEvent.sortDate).getTime()) return false;
+    if (hasIncompatibleDisciplines(existingEvent,candidateEvent)) return false;
     if(existingEvent.sortDate&&candidateEvent.sortDate&&
         new Date(existingEvent.sortDate).getUTCFullYear()!==new Date(candidateEvent.sortDate).getUTCFullYear())return false;
 
@@ -128,7 +135,6 @@ export function isSameEvent(existingEvent, candidateEvent) {
     }
 
     // 3. Campeonatos vs Taças: NUNCA fundir um Campeonato Nacional com uma Taça de Portugal
-    if(hasIncompatibleDisciplines(existingEvent,candidateEvent))return false;
     const t1 = (existingEvent.title || '').toLowerCase();
     const t2 = (candidateEvent.title || '').toLowerCase();
     const isCamp1 = t1.includes('campeonato') || existingEvent.ambito === 'Campeonato Nacional';
@@ -163,42 +169,23 @@ export function isSameEvent(existingEvent, candidateEvent) {
         if(sharedSource&&a.hostname.replace(/^www\./,'')===b.hostname.replace(/^www\./,'')&&a.pathname.replace(/\/$/,'')!==b.pathname.replace(/\/$/,''))return false;
     } catch { /* Missing URLs still use the conservative date/title checks below. */ }
 
-    // 5. Verificação de Datas
-    const existingDate = existingEvent.sortDate ? new Date(existingEvent.sortDate) : null;
-    const candidateDate = candidateEvent.sortDate ? new Date(candidateEvent.sortDate) : null;
-
-    if (existingDate && candidateDate) {
-        // Diferença absoluta em horas
-        const diffHours = Math.abs(existingDate.getTime() - candidateDate.getTime()) / (1000 * 60 * 60);
-
-        // Se a diferença for superior a 72 horas (3 dias), consideramos eventos distintos
-        if (diffHours > 72) {
-            return false;
-        }
-
-        // Se for no mesmo fim de semana ou dia idêntico
-        const simScore = calculateTokenSimilarity(existingEvent.title, candidateEvent.title);
-
-        // Casos de alta similaridade no mesmo fim de semana (>= 0.60)
-        if (simScore >= 0.60) {
-            return true;
-        }
-
-        // Se o título contiver as palavras-chave principais do outro (ex: "Granfondo do Gerês" e "Gerês Granfondo")
-        const norm1 = normalizeText(existingEvent.title);
-        const norm2 = normalizeText(candidateEvent.title);
-        if (norm1 && norm2 && (norm1.includes(norm2) || norm2.includes(norm1))) {
-            return true;
-        }
-
-        // Verificação por Localidade + Similaridade Moderada (>= 0.45)
-        const stripDiscipline = loc => loc.replace(/\b(xco|xce|xcc|xcm|xcr|estrada|gravel|pista|btt|enduro|dh|downhill)\b/g, '').replace(/\s+/g, ' ').trim();
-        const loc1 = stripDiscipline(normalizeText(existingEvent.details || existingEvent.distrito || ''));
-        const loc2 = stripDiscipline(normalizeText(candidateEvent.details || candidateEvent.distrito || ''));
-        if (loc1 && loc2 && (loc1.includes(loc2) || loc2.includes(loc1)) && simScore >= 0.45) {
-            return true;
-        }
+    // Removing numbers or generic words for search used to collapse different
+    // distances, categories and towns. Retain them when deciding what to write.
+    const identity = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+        .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const place = row => identity((row.details || row.distrito || '').split('|')[0]).replace(/ portugal$/, '');
+    const town = place(existingEvent), other = place(candidateEvent);
+    const title = row => identity(row.title).replace(new RegExp(' ' + left.year + '$'),'')
+        .replace(/\b(grandfondo|gran fondo|gf)\b/g, 'granfondo');
+    const first = title(existingEvent), second = title(candidateEvent);
+    if (!first || !second) return false;
+    if (town && other && town !== other) {
+        // A combined record can also list the finish town of a stage race.
+        return first === second && !left.singleDay && [existingEvent,candidateEvent].every(row => row.source?.includes('FPC')) &&
+            (town.startsWith(other + ' e ') || other.startsWith(town + ' e '));
     }
-
-    return false;
+    if (first === second) return true;
+    if (!town || town !== other || ['a definir','portugal','todos'].includes(town)) return false;
+    const tokens = value => value.split(' ').filter(word => !['de','do','da','dos','das'].includes(word)).sort().join(' ');
+    return tokens(first) === tokens(second);
 }

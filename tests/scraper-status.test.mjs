@@ -392,6 +392,7 @@ test('a failed page in an earlier Stop and Go block remains partial after its co
 test('daily and weekly plans isolate FPC into one bounded stage per season', async () => {
     const pipeline = await pipelineFixture();
     assert.deepEqual(pipeline.getPipelineStages('daily', ['2026', '2027']), ['fpc-2026', 'fpc-2027', 'cabreira', 'stopandgo', 'recordepessoal', 'apedalar', 'translation', 'finalize']);
+    assert.deepEqual(pipeline.getPipelineStages('fpc', ['2026', '2027']), ['fpc-2026', 'fpc-2027', 'finalize']);
     assert.deepEqual(pipeline.getPipelineStages('weekly', ['2026', '2027']), ['fpc-2026', 'fpc-2027', 'cabreira', 'stopandgo', 'recordepessoal', 'apedalar', 'translation', 'finalize']);
 });
 

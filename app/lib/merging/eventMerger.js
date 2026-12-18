@@ -1,5 +1,5 @@
 import { isSameEvent } from './eventMatcher.js';
-import { isIngestionAlias } from './editionIdentity.js';
+import { isIngestionAlias, officialRaceDay } from './editionIdentity.js';
 import { withRaceDay } from './raceWeekend.js';
 import { getEventDiscipline, getEventCategories, publishedEventCategories, RACE_TAXONOMY, isOfficialNationalChampionship } from '../../utils/eventClassifier.js';
 import { getAmbito } from '../scrapers/utils.js';
@@ -284,12 +284,14 @@ export function toMinimalScrapedEvent(event) {
 // Use published titles/structured fields, never promotional descriptions.
 export function classifyScrapedEvent(event) {
     const facts = minimalClassification(event);
-    const evidence = { ...event, description: '' };
+    // The part before "|" is a location. "Pista", "Estrada" and "BMX"
+    // can all occur in a venue name without identifying the competition.
+    const evidence = { ...event, description: '', details:(event.details || '').split('|').slice(1).join('|') };
     const titleTag = getEventDiscipline({ ...evidence, tag: '' });
     // A generic ride name must not erase the published modality (e.g. Rota + BTT).
     const tag = titleTag && titleTag !== 'Passeio / Lazer' ? titleTag : getEventDiscipline(evidence);
     if (tag) facts.tag = tag;
-    const scope = getAmbito(event.title, event.source === 'FPC' ? event.details || '' : '', tag, event.source);
+    const scope = getAmbito(event.title, event.source === 'FPC' ? evidence.details : '', tag, event.source);
     if (scope) facts.ambito = scope;
     // Neither a generic cup nor an unknown event implies national/open status.
     else if (event.source !== 'FPC' && (facts.ambito === 'Taça de Portugal' || facts.ambito === 'Prova Aberta')) delete facts.ambito;
@@ -319,7 +321,7 @@ function minimalClassification(event) {
     }
     return facts;
 }
-function mergeMinimalClassification(existing, incoming) {
+function mergeMinimalClassification(existing, incoming, options) {
     const incomingOfficial = incoming.source === 'FPC';
     const existingOfficial = (existing.source || '').split(',').some(source => source.trim() === 'FPC');
     const facts = Object.fromEntries(Object.entries(minimalClassification(incoming)).filter(([key]) =>
@@ -348,6 +350,7 @@ function mergeMinimalClassification(existing, incoming) {
     // Recollection must also remove obsolete guesses when current evidence is unknown.
     if (incomingOfficial || !existingOfficial) {
         for (const field of ['tag', 'ambito']) if (!incoming[field]) facts[field] = null;
+        if (!incoming.tag && (options.preserveDiscipline || (incomingOfficial && existing.source !== 'FPC'))) delete facts.tag;
         const sameSource=(existing.source||'').split(',').some(source=>source.trim()===incoming.source);
         if((incomingOfficial||sameSource)&&!incoming.escaloes)facts.escaloes='[]';
     }
@@ -487,6 +490,22 @@ function sourcePageIdentity(event) {
     } catch { return null; }
 }
 
+// Federation rows often contain a region and an administrative title. Keep
+// the event page's name/location on subsequent federation passes, independent
+// of the order in which the sources were read.
+function mergedListing(existing,incoming) {
+    const raceDay = officialRaceDay(existing,incoming) || incoming;
+    const registration = incoming.source === 'FPC' && existing.source !== 'FPC' &&
+        existing.link && !isFpcUrl(existing.link);
+    const primary = registration ? existing : incoming;
+    const fallback = registration ? incoming : existing;
+    return {
+        title:primary.title || fallback.title, date:raceDay.date, sortDate:raceDay.sortDate,
+        details:primary.details || fallback.details, regiao:primary.regiao || fallback.regiao,
+        distrito:primary.distrito || fallback.distrito,
+    };
+}
+
 export async function saveOrMergeEvent(prisma, eventData, options = {}) {
     eventData = toMinimalScrapedEvent(eventData);
     if (!eventData) throw new Error('Prova rejeitada pela validação mínima; recolha incompleta');
@@ -560,25 +579,26 @@ export async function saveOrMergeEvent(prisma, eventData, options = {}) {
         );
 
         const mergedData = {
-            ...mergeMinimalClassification(existingById, eventData),
-            title: eventData.title, date: eventData.date, sortDate: eventData.sortDate,
-            details: eventData.details, regiao: eventData.regiao, distrito: eventData.distrito,
+            ...mergeMinimalClassification(existingById, eventData, options),
+            ...mergedListing(existingById,eventData),
             source: mergeSources(existingById.source, eventData.source),
             link: preferredLink,
             ...(mergedExtraLinks ? { extraLinks: mergedExtraLinks } : {})
         };
+        const dateRevised = Number(new Date(existingById.sortDate)) !== Number(new Date(mergedData.sortDate));
         const updated = await prisma.event.update({
             where: { id: existingById.id },
             data: { ...mergedData, ...verification }
         });
-        return report({ action: 'updated', event: updated });
+        return report({ action: 'updated', event: updated, dateRevised });
     }
 
     // 2. Prefer a confirmed edition over a similar title on a nearby date.
     if (eventData.sortDate) {
         const eventDate = new Date(eventData.sortDate);
-        const minDate = new Date(eventDate.getTime() - 4 * 24 * 60 * 60 * 1000);
-        const maxDate = new Date(eventDate.getTime() + 4 * 24 * 60 * 60 * 1000);
+        const radius = options.fpcSeason && eventData.source === 'FPC' ? 31 : 1;
+        const minDate = new Date(eventDate.getTime() - radius * 86400000);
+        const maxDate = new Date(eventDate.getTime() + radius * 86400000);
 
         const candidates = await prisma.event.findMany({
             where: {
@@ -589,9 +609,10 @@ export async function saveOrMergeEvent(prisma, eventData, options = {}) {
             }
         });
 
-        const aliases = candidates.filter(row => isIngestionAlias(row, eventData));
-        if (aliases.length > 1) throw Error('Vários registos correspondem à mesma edição. Revisão necessária.');
-        const candidate = aliases[0] || candidates.find(row => isSameEvent(row, eventData));
+        const aliases = candidates.filter(row => isIngestionAlias(row, eventData, options.fpcSeason));
+        const matches = aliases.length ? aliases : candidates.filter(row => isSameEvent(row, eventData));
+        if (matches.length > 1) throw Error('Vários registos correspondem à mesma edição. Revisão necessária.');
+        const candidate = matches[0];
         if (candidate) {
             const preferredLink = getPreferredEventLink(
                 eventData.link,
@@ -607,22 +628,18 @@ export async function saveOrMergeEvent(prisma, eventData, options = {}) {
             );
 
             const mergedData = {
-                ...mergeMinimalClassification(candidate, eventData),
-                title: candidate.source?.split(',').some(source => source.trim() === 'FPC')
-                    ? candidate.title : eventData.title || candidate.title,
-                date: eventData.date, sortDate: eventData.sortDate,
-                details: eventData.details || candidate.details,
-                regiao: eventData.regiao || candidate.regiao,
-                distrito: eventData.distrito || candidate.distrito,
+                ...mergeMinimalClassification(candidate, eventData, options),
+                ...mergedListing(candidate,eventData),
                 source: mergeSources(candidate.source, eventData.source),
                 link: preferredLink,
                 ...(mergedExtraLinks ? { extraLinks: mergedExtraLinks } : {})
             };
+            const dateRevised = Number(new Date(candidate.sortDate)) !== Number(new Date(mergedData.sortDate));
             const updated = await prisma.event.update({
                 where: { id: candidate.id },
                 data: { ...mergedData, ...verification }
             });
-            return report({ action: 'merged', matchedWith: candidate.id, editionAlias: aliases.length === 1, event: updated });
+            return report({ action: 'merged', matchedWith: candidate.id, editionAlias: aliases.length === 1, event: updated, dateRevised });
         }
     }
 

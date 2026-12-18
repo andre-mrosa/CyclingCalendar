@@ -21,9 +21,9 @@ async function collect(scope, triggeredBy, now) {
                     const stages = [...Object.values(result.stats.sources), ...Object.values(result.stats.steps)];
                     for (const entry of Object.values(result.stats.sources)) {
                         const { discovered, saved, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears } = entry.coverage || {};
-                        const { processed, created, updated, merged, quarantined, editionAliases } = entry.metrics || {};
+                        const { processed, created, updated, merged, quarantined, editionAliases, unclassified, dateRevisions } = entry.metrics || {};
                         coverage.push({ stage, discovered, saved: saved ?? processed, created, updated, merged, quarantined,
-                            editionAliases, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears });
+                            editionAliases, unclassified, dateRevisions, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears });
                     }
                     const incomplete = stages.find(entry => entry.status === 'error');
                     if (incomplete) {
@@ -53,8 +53,8 @@ async function collect(scope, triggeredBy, now) {
 export async function runScraperJob(scope, {
     now = Date.now, wait = sleep, retryWaitBudgetMs = 120 * 60 * 1000,
 } = {}) {
-    if (!['weekly', 'organizers', 'stopandgo'].includes(scope)) {
-        throw new Error('Escolhe weekly, organizers ou stopandgo.');
+    if (!['weekly', 'fpc', 'organizers', 'stopandgo'].includes(scope)) {
+        throw new Error('Escolhe weekly, fpc, organizers ou stopandgo.');
     }
 
     const retryDeadline = now() + retryWaitBudgetMs;

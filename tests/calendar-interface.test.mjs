@@ -12,6 +12,9 @@ test('calendar state follows an edition across direct links without changing the
         for (const prior of ['old','new']) assert.equal(calendarMarked(new Set([prior]),id,'event',event._allIds),true);
     }
     assert.deepEqual(withCalendarAliases({id:'another'},catalogue),{id:'another'});
+    const race=withCalendarAliases({id:'old',date:'17 ABR 2027 a 18 ABR 2027'},[{...catalogue[0],date:'18 ABR 2027',sortDate:'2027-04-18'}]);
+    assert.equal(race.date,'18 ABR 2027');
+    assert.equal(race.sortDate,'2027-04-18');
 });
 import { filterEvents } from '../app/utils/filterEvents.js';
 import { normalizeSearch, savedSearchMatches } from '../app/utils/savedSearches.js';

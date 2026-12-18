@@ -2,7 +2,8 @@ import { getEventDiscipline } from './eventClassifier.js';
 import { isSameEvent, hasIncompatibleDisciplines, normalizeText } from '../lib/merging/eventMatcher.js';
 import { getPreferredEventLink } from '../lib/publicEvent.js';
 import {categoryStatus} from './categoryEvidence.js';
-import { samePublishedEdition } from '../lib/merging/editionIdentity.js';
+import { officialRaceDay, samePublishedEdition } from '../lib/merging/editionIdentity.js';
+import { eventDateDisplay } from './eventDateDisplay.js';
 import { withRaceDay } from '../lib/merging/raceWeekend.js';
 
 // Already aggregated sources may contain FPC without being an original FPC row.
@@ -15,6 +16,9 @@ function sameOpenRide(a, b) {
     const location = town(a);
     if (!location || location === 'portugal' || location !== town(b)) return false;
     if(hasIncompatibleDisciplines(a,b))return false;
+    if (eventDateDisplay(a).end !== eventDateDisplay(b).end) return false;
+    const numbers = e => (e.title || '').replace(/\b20\d\d\b/g,'').match(/\d+/g)?.join(',') || '';
+    if (numbers(a) !== numbers(b)) return false;
     const identity = event => {
         let title = normalizeText((event.title || '').replace(/^ngps\s*[-–:]?\s*/i, '').replace(/\bgf\b/gi, 'granfondo'));
         if (title.endsWith(' ' + location)) title = title.slice(0, -(location.length + 1));
@@ -49,7 +53,7 @@ export function mergeEvents(records) {
     // scanning every unrelated day for every event.
     const days = new Map(), labels = new Map();
     function index(map, key, i) {
-        if (!key) return;
+        if (key == null || key === '') return;
         if (!map.has(key)) map.set(key, []);
         map.get(key).push(i);
     }
@@ -57,6 +61,23 @@ export function mergeEvents(records) {
         index(days, calendarDays[i], i);
         index(labels, event.date, i);
     });
+    // Resolve only exact, unambiguous Saturday–Sunday listings. Keep the
+    // original rows for source links, favorites and the individual pages.
+    const weekends = new Map();
+    events.forEach((row,i) => {
+        if (!calendarDays[i] || new Date(calendarDays[i]).getUTCDay() !== 6) return;
+        const end = eventDateDisplay(row).end;
+        if (!end || end === calendarDays[i]) return;
+        const matches = (days.get(end) || []).filter(j => officialRaceDay(row,events[j]) === events[j]);
+        if (matches.length === 1) index(weekends, matches[0], i);
+    });
+    for (const [j, listings] of weekends) {
+        if (listings.length !== 1) continue;
+        const i = listings[0];
+        events[i] = {...events[i], date:events[j].date, sortDate:events[j].sortDate};
+        calendarDays[i] = calendarDays[j];
+        index(days,calendarDays[i],i);
+    }
 
     for (let i = 0; i < events.length; i++) {
         if (processed.has(i)) continue;
@@ -122,7 +143,7 @@ export function mergeEvents(records) {
             bestEvent = { ...bestEvent, _allIds: [...new Set([bestEvent.id, ...(bestEvent._allIds || [])])] };
         }
 
-        bestEvent.tag = getEventDiscipline(bestEvent);
+        bestEvent.tag = getEventDiscipline(bestEvent) || duplicates.find(e => e.tag)?.tag || '';
         merged.push(bestEvent);
     }
     return merged;

@@ -11,7 +11,7 @@ import { getAmbito } from './utils.js';
 import { assertSourceAccess, SOURCE_USER_AGENT } from './sourceAccess.js';
 import {createCollectionAudit} from './collectionAudit.js';
 
-export const fetchFPCCalendar = async (year) => {
+async function fetchCalendarView(year, discipline = '') {
         year = String(year);
         if (!/^\d{4}$/.test(year)) throw new Error('A época FPC inválida');
 
@@ -19,7 +19,7 @@ export const fetchFPCCalendar = async (year) => {
             epoca_site: year, epoca_site2: year,
             mes_de_new: '01', mes_ate_new: '12',
             id_ambito_new: '', id_ambito2_new: '', classeprova_prova_new: '',
-            associacao_site_new: '', organizador_site_new: '', vertente_new: ''
+            associacao_site_new: '', organizador_site_new: '', vertente_new: discipline
         });
 
         let html;
@@ -42,13 +42,49 @@ export const fetchFPCCalendar = async (year) => {
             }
         }
         const rejectedRows=[];
-        const events=parseFPCCalendar(html, year, {onInvalidRow:message=>rejectedRows.push(message)});
+        const events=parseFPCCalendar(html, year, {discipline,onInvalidRow:message=>rejectedRows.push(message)});
         Object.defineProperty(events,'rejectedRows',{value:rejectedRows});
         return events;
-};
+}
 
-export const parseFPCCalendar = (html, year, {onInvalidRow} = {}) => {
+// Keep the full calendar authoritative for dates and identities. Filtered views
+// can fill a missing discipline, but never add a race or override an explicit one.
+export async function fetchFPCCalendar(year) {
+    const events = await fetchCalendarView(year);
+    if (!events.some(event => !event.tag)) return events;
+    const key = e => JSON.stringify([e.id,e.details]);
+    const all = new Set(events.map(key));
+    const hints = new Map();
+    for (const [code, tag] of [['E','Estrada'], ['B','BTT']]) {
+        try {
+            const view = await fetchCalendarView(year,code);
+            if (view.rejectedRows.length || view.some(row => !all.has(key(row)))) {
+                throw Error('A vista não corresponde ao calendário da época');
+            }
+            for (const row of view) {
+                const id = key(row);
+                if (!hints.has(id)) hints.set(id,new Set());
+                hints.get(id).add(tag);
+            }
+        } catch (error) {
+            await logInfo('SCRAPER', 'FPC ' + year + ' · classificação complementar indisponível (' + tag + ')', {reason:error.message});
+            Object.defineProperty(events,'incompleteDisciplines',{value:true});
+            return events;
+        }
+    }
+    for (const event of events) {
+        const tags = hints.get(key(event));
+        if (!event.tag && tags?.size === 1) event.tag = [...tags][0];
+    }
+    return events;
+}
+
+export const parseFPCCalendar = (html, year, {onInvalidRow,discipline = ''} = {}) => {
         const $ = cheerio.load(html);
+        // FPC may mark both the placeholder and the selected option as selected.
+        const selected = $('select[name="vertente_new"] option[selected]').toArray()
+            .map(option => $(option).val()).filter(Boolean);
+        if (selected.join(',') !== discipline) throw Error('A FPC não confirmou a vertente pedida');
         for (const [field, expected] of Object.entries({ epoca_site: String(year), mes_de_new: '01', mes_ate_new: '12' })) {
             if ($(`select[name="${field}"]`).val() !== expected) {
                 throw new Error(`A FPC não confirmou ${field}=${expected}; calendário parcial rejeitado`);
@@ -143,6 +179,7 @@ export const scrapeFPC = async (year, options = {}) => {
     try {
         await logInfo('SCRAPER', `FPC ${year}: a recolher janeiro a dezembro`);
         const events = await fetchFPCCalendar(year);
+        const season = !events.rejectedRows?.length && events.every(event => detectRaceDate(event)) ? events : null;
         audit.discover(events.map(event=>event.id));
         for(const [index,message] of (events.rejectedRows||[]).entries()) {
             const key=`FPC ${year}: linha inválida ${index+1}`;audit.discover([key]);await audit.fail(key,message);
@@ -156,7 +193,8 @@ export const scrapeFPC = async (year, options = {}) => {
             const effectiveEnd = raceDates?.raceEndDateISO ? new Date(raceDates.raceEndDateISO + 'T23:59:59.999Z') : event.sortDate;
             if (!raceDates) {await audit.fail(event.id,'intervalo de datas inválido');continue;}
             if (effectiveEnd < todayZero) {audit.resolve(event.id,'past');continue;}
-            await saveOrMergeEvent(prisma, event, { ...options, verifiedSource: 'FPC' });
+            await saveOrMergeEvent(prisma, event, { ...options, verifiedSource: 'FPC', fpcSeason:season,
+                preserveDiscipline:events.incompleteDisciplines });
             audit.resolve(event.id,'saved');
             processed++;
         }

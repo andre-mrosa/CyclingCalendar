@@ -61,6 +61,19 @@ test('FPC rejects the silent current-month fallback and wrong seasons', () => {
     assert.throws(() => parseFPCCalendar(fpcPage(fpcRow('CN XCO', '10-01-2025')), 2026), /Época incorreta/);
 });
 
+test('FPC discipline views only fill exact, unambiguous rows and never replace explicit sports', async t => {
+    const rows=['Grande Desafio','Prova da Serra','Encontro geral','Encontro BTT'].map(name=>fpcRow(name,'14-02-2026',undefined,''));
+    t.mock.method(globalThis,'fetch',async (_url,options)=>{
+        const code = new URLSearchParams(options.body).get('vertente_new');
+        const indices=code==='E'?[0,2,3]:code==='B'?[1,2]:[0,1,2,3];
+        const selector='<select name="vertente_new"><option selected value=""></option><option selected value="'+code+'"></option></select>';
+        return new Response(selector+fpcPage(indices.map(i=>rows[i]).join('')));
+    });
+    const events=await fetchFPCCalendar(2026);
+    assert.deepEqual(events.map(e=>toMinimalScrapedEvent(e).tag),['Estrada','BTT',undefined,'BTT']);
+    assert.throws(()=>parseFPCCalendar(fpcPage(rows[0]),2026,{discipline:'E'}),/vertente/);
+});
+
 test('An unpublished future season is empty only with its confirmed complete form', () => {
     const year = new Date().getFullYear() + 1;
     const html = fpcPage('', String(year)).replace('<table class="dc_table_s12"><tbody></tbody></table>', '<select name="classeprova_prova_new"><option value="">Escolha</option></select></html>');

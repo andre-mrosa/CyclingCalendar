@@ -16,6 +16,7 @@ on:
         type: choice
         options:
           - weekly
+          - fpc
           - organizers
           - stopandgo
 
