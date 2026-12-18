@@ -29,6 +29,20 @@ async function worker(stages) {
     return { runScraperJob, calls, logs, locked: () => active };
 }
 
+test('the job summary distinguishes new races from updates and edition aliases', async () => {
+    const metrics = {processed:19,created:0,updated:10,merged:9,editionAliases:3,quarantined:0};
+    const coverage = {discovered:445,saved:19,past:20,outsideYears:51,deferred:355};
+    const external = await worker(() => ({success:true,stats:{pipelineStage:'stopandgo',steps:{},
+        sources:{stopandgo:{status:'done',metrics,coverage}}}}));
+    const result = await external.runScraperJob('stopandgo');
+    const [row] = result.initial.coverage;
+    assert.equal(row.created,0);
+    assert.equal(row.merged,9);
+    assert.equal(row.editionAliases,3);
+    assert.equal(row.saved,row.created+row.merged+row.updated+row.quarantined);
+    assert.equal(row.discovered,row.saved+row.past+row.outsideYears+row.deferred);
+});
+
 test('the external scraper carries continuation, years, and partial status to finalization', async () => {
     const continuation = { nextIndex: 60, urls: ['fixture'] };
     const external = await worker((options, count) => {

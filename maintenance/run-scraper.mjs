@@ -32,7 +32,11 @@ if (process.argv.length !== 3 || !['weekly', 'organizers', 'stopandgo'].includes
                 lines.push(`  - ${stage}${status}${cooldown}`);
             }
             for (const item of run.coverage) {
-                lines.push(`  - ${item.stage} · ${item.saved ?? '—'} processadas · ${item.unavailable || 0} indisponíveis · ${item.failed || 0} falhas · ${item.unresolved || 0} pendentes · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
+                lines.push(`  - ${item.stage} · ${item.discovered ?? '—'} candidatas · ${item.saved ?? '—'} processadas · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
+                if (item.created != null) {
+                    lines.push(`    - ${item.created} novas · ${item.updated} atualizadas · ${item.merged} associadas a provas existentes (inclui ${item.editionAliases || 0} variantes da mesma edição) · ${item.quarantined} em quarentena`);
+                }
+                lines.push(`    - ${item.past || 0} passadas · ${item.outsideYears || 0} fora da época · ${item.nonCycling || 0} de outras modalidades · ${item.unavailable || 0} indisponíveis · ${item.failed || 0} falhas · ${item.unresolved || 0} pendentes`);
             }
         }
         const summary = lines.join('\n') + '\n';

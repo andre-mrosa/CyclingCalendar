@@ -1,4 +1,5 @@
 import { isSameEvent } from './eventMatcher.js';
+import { isIngestionAlias } from './editionIdentity.js';
 import { getEventDiscipline, getEventCategories, publishedEventCategories, RACE_TAXONOMY, isOfficialNationalChampionship } from '../../utils/eventClassifier.js';
 import { getAmbito } from '../scrapers/utils.js';
 import { originalEventUrl, getPreferredEventLink, isFpcUrl } from '../publicEvent.js';
@@ -537,6 +538,7 @@ export async function saveOrMergeEvent(prisma, eventData, options = {}) {
             new Date(row.sortDate).getUTCFullYear()===year &&
             [row.link, ...(() => {try{return JSON.parse(row.extraLinks||'[]').map(item=>item.link);}catch{return [];}})()]
                 .some(link=>sourcePageIdentity({...eventData,link})===pageIdentity));
+        if (matches.length > 1) throw Error('Várias provas da mesma época têm a mesma página de origem. Revisão necessária.');
         if (matches.length===1) existingById=matches[0];
     }
 
@@ -570,7 +572,7 @@ export async function saveOrMergeEvent(prisma, eventData, options = {}) {
         return report({ action: 'updated', event: updated });
     }
 
-    // 2. Procurar por Prova Equivalente no mesmo intervalo de datas (±3 dias)
+    // 2. Prefer a confirmed edition over a similar title on a nearby date.
     if (eventData.sortDate) {
         const eventDate = new Date(eventData.sortDate);
         const minDate = new Date(eventDate.getTime() - 4 * 24 * 60 * 60 * 1000);
@@ -585,39 +587,40 @@ export async function saveOrMergeEvent(prisma, eventData, options = {}) {
             }
         });
 
-        for (const candidate of candidates) {
-            if (isSameEvent(candidate, eventData)) {
-                const preferredLink = getPreferredEventLink(
-                    eventData.link,
-                    [candidate.link, candidate.extraLinks, eventData.extraLinks]
-                ) || eventData.link || candidate.link;
+        const aliases = candidates.filter(row => isIngestionAlias(row, eventData));
+        if (aliases.length > 1) throw Error('Vários registos correspondem à mesma edição. Revisão necessária.');
+        const candidate = aliases[0] || candidates.find(row => isSameEvent(row, eventData));
+        if (candidate) {
+            const preferredLink = getPreferredEventLink(
+                eventData.link,
+                [candidate.link, candidate.extraLinks, eventData.extraLinks]
+            ) || eventData.link || candidate.link;
 
-                const mergedExtraLinks = mergeExtraLinks(
-                    candidate.extraLinks,
-                    JSON.stringify([
-                        ...(candidate.link && candidate.link !== preferredLink ? [{ label: isFpcUrl(candidate.link) ? 'Ficha Homologação FPC' : 'Página da Prova', link: candidate.link }] : []),
-                        ...(eventData.link && eventData.link !== preferredLink ? [{ label: isFpcUrl(eventData.link) ? 'Ficha Homologação FPC' : 'Página da Prova', link: eventData.link }] : [])
-                    ])
-                );
+            const mergedExtraLinks = mergeExtraLinks(
+                candidate.extraLinks,
+                JSON.stringify([
+                    ...(candidate.link && candidate.link !== preferredLink ? [{ label: isFpcUrl(candidate.link) ? 'Ficha Homologação FPC' : 'Página da Prova', link: candidate.link }] : []),
+                    ...(eventData.link && eventData.link !== preferredLink ? [{ label: isFpcUrl(eventData.link) ? 'Ficha Homologação FPC' : 'Página da Prova', link: eventData.link }] : [])
+                ])
+            );
 
-                const mergedData = {
-                    ...mergeMinimalClassification(candidate, eventData),
-                    title: candidate.source?.split(',').some(source => source.trim() === 'FPC')
-                        ? candidate.title : eventData.title || candidate.title,
-                    date: eventData.date, sortDate: eventData.sortDate,
-                    details: eventData.details || candidate.details,
-                    regiao: eventData.regiao || candidate.regiao,
-                    distrito: eventData.distrito || candidate.distrito,
-                    source: mergeSources(candidate.source, eventData.source),
-                    link: preferredLink,
-                    ...(mergedExtraLinks ? { extraLinks: mergedExtraLinks } : {})
-                };
-                const updated = await prisma.event.update({
-                    where: { id: candidate.id },
-                    data: { ...mergedData, ...verification }
-                });
-                return report({ action: 'merged', matchedWith: candidate.id, event: updated });
-            }
+            const mergedData = {
+                ...mergeMinimalClassification(candidate, eventData),
+                title: candidate.source?.split(',').some(source => source.trim() === 'FPC')
+                    ? candidate.title : eventData.title || candidate.title,
+                date: eventData.date, sortDate: eventData.sortDate,
+                details: eventData.details || candidate.details,
+                regiao: eventData.regiao || candidate.regiao,
+                distrito: eventData.distrito || candidate.distrito,
+                source: mergeSources(candidate.source, eventData.source),
+                link: preferredLink,
+                ...(mergedExtraLinks ? { extraLinks: mergedExtraLinks } : {})
+            };
+            const updated = await prisma.event.update({
+                where: { id: candidate.id },
+                data: { ...mergedData, ...verification }
+            });
+            return report({ action: 'merged', matchedWith: candidate.id, editionAlias: aliases.length === 1, event: updated });
         }
     }
 

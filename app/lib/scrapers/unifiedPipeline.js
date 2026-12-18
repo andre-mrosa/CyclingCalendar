@@ -97,9 +97,10 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
             return withScraperLogContext(source ? { sourceId: id, stepId: null } : { sourceId: null, stepId: id }, async () => {
                 const snapshot = (event) => ({ event, ...(source ? { sourceId: id } : { stepId: id }), ...target });
                 await logInfo('SCRAPER', `${name}: início.`, snapshot('stage-start'));
-                const onResult = async ({ action }) => {
-                    if (!Object.hasOwn(target.metrics, action) || action === 'processed') return;
+                const onResult = async ({ action, editionAlias }) => {
+                    if (!['created','updated','merged','quarantined'].includes(action)) return;
                     target.metrics[action]++;
+                    if (action === 'merged' && editionAlias) target.metrics.editionAliases = (target.metrics.editionAliases || 0) + 1;
                     target.metrics.processed++;
                     target.count = target.metrics.processed;
                     if (target.count % 25 === 0) await logInfo('SCRAPER', `${name}: ${target.count} provas processadas.`, snapshot('stage-progress'));

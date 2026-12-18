@@ -20,8 +20,10 @@ async function collect(scope, triggeredBy, now) {
                 if (result.nextStage !== stage) {
                     const stages = [...Object.values(result.stats.sources), ...Object.values(result.stats.steps)];
                     for (const entry of Object.values(result.stats.sources)) {
-                        const { saved, unavailable, failed, unresolved, deferred, cached } = entry.coverage || {};
-                        coverage.push({ stage, saved: saved ?? entry.metrics?.processed, unavailable, failed, unresolved, deferred, cached });
+                        const { discovered, saved, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears } = entry.coverage || {};
+                        const { processed, created, updated, merged, quarantined, editionAliases } = entry.metrics || {};
+                        coverage.push({ stage, discovered, saved: saved ?? processed, created, updated, merged, quarantined,
+                            editionAliases, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears });
                     }
                     const incomplete = stages.find(entry => entry.status === 'error');
                     if (incomplete) {
