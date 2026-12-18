@@ -2,6 +2,7 @@
 // it does not establish permission to extract a source's database.
 import {categoryStatus} from '../utils/categoryEvidence.js';
 import {cleanTemporalEvidence} from '../utils/partialDates.js';
+import { withRaceDay } from './merging/raceWeekend.js';
 export const PUBLIC_EVENT_SELECT = Object.freeze(Object.fromEntries([
     'id', 'title', 'date', 'sortDate', 'tag', 'ambito', 'escaloes', 'licenca',
     'regiao', 'distrito', 'source', 'link', 'registrationOpensAt', 'registrationClosesAt',
@@ -126,7 +127,7 @@ export function toPublicEvent(event) {
     if (event.registrationClosesAt) {
         result.registrationClosesAt = event.registrationClosesAt instanceof Date ? event.registrationClosesAt.toISOString() : event.registrationClosesAt;
     }
-    return result;
+    return withRaceDay(result);
 }
 
 export function retiredContentResponse() {

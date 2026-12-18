@@ -17,19 +17,19 @@ export async function getPublicCalendarEventsFresh(years = [], sources = CALENDA
 }
 export const getPublicCalendarEvents = unstable_cache(
     async (years = [], sources = CALENDAR_SOURCES) => catalogueList(prisma, years, sources),
-    ['calendar-trust-v1'],
+    ['calendar-trust-v2'],
     catalogueCacheOptions
 );
 
 export const getDiscoveryEvents = unstable_cache(
     async () => await readCatalogue(prisma, 'discovery') ?? discoveryRows(await getPublicCalendarEventsFresh()),
-    ['calendar-discovery-v3'],
+    ['calendar-discovery-v4'],
     catalogueCacheOptions
 );
 
 export const getUpcomingCatalogue = unstable_cache(
     async () => await readCatalogue(prisma, 'upcoming') ?? mergeEvents(await getPublicCalendarEventsFresh()),
-    ['upcoming-calendar-v2'], catalogueCacheOptions
+    ['upcoming-calendar-v3'], catalogueCacheOptions
 );
 
 export const getSitemapPublication = () => readCatalogue(prisma, 'sitemap');

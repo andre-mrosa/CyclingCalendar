@@ -4,6 +4,8 @@ import { mergeEvents } from '../app/utils/mergeEvents.js';
 import { filterEvents } from '../app/utils/filterEvents.js';
 import { saveOfflineCatalogue } from '../app/utils/offlineSnapshot.js';
 import { publishCatalogue, readCatalogue } from '../app/lib/publicCatalogue.js';
+import { toPublicEvent } from '../app/lib/publicEvent.js';
+import { isIngestionAlias } from '../app/lib/merging/editionIdentity.js';
 
 const race = {
     id: 'sg-torres', source: 'Stop and Go', title: 'Granfondo Torres Vedras 2027',
@@ -13,6 +15,35 @@ const race = {
     lastVerifiedAt: '2026-10-12T00:00:00Z',
 };
 const updated = { ...race, id: 'sg-updated', link: race.link + '-2027-2027', lastVerifiedAt: '2026-12-10T00:00:00Z' };
+
+test('a verified Saturday check-in and the federation Sunday start produce one race with all three IDs', () => {
+    const listing = {...race, title:'Ourém Fátima Granfondo 2027', distrito:'Ourém, Portugal',
+        link:'https://stopandgo.net/events/ourem-fatima-granfondo', date:'10 JUL 2027 a 11 JUL 2027', sortDate:'2027-07-10'};
+    const sunday = {...listing,id:'fpc-ourem',source:'FPC',link:'https://www.fpciclismo.pt/calendario',
+        date:'11 JUL 2027',sortDate:'2027-07-11',distrito:'Ourém',title:'Bikeservice Granfondo'};
+    const alt = {...listing,id:'second-link',link:listing.link+'-2027'};
+    for (const events of [[listing,alt,sunday],[sunday,listing,alt]]) {
+        const editions = mergeEvents(events);
+        assert.equal(editions.length,1);
+        assert.equal(editions[0].date,sunday.date);
+        assert.equal(editions[0]._allIds.length,3);
+    }
+    assert.equal(isIngestionAlias(sunday,listing),true);
+    assert.equal(toPublicEvent({...listing,sortDate:new Date(listing.sortDate)}).sortDate,'2027-07-11T00:00:00.000Z');
+    for (const change of [{date:'10 JUL 2027'}, {title:'Ourém Fátima Granfondo Kids'}, {distrito:'Outro'},
+        {date:'10 JUL 2027 a 12 JUL 2027'}, {ambito:'Taça de Portugal'}]) {
+        assert.equal(mergeEvents([{...listing,...change},sunday]).length,2);
+    }
+});
+
+test('Tomar uses the Sunday start, while real stages and cup rounds on adjacent days remain separate', () => {
+    const tom = {...race,title:'Grandfondo Médio Tejo 2027',link:'https://stopandgo.net/events/grandfondo-medio-tejo-2027',distrito:'Tomar',date:'22 MAI 2027 a 23 MAI 2027',sortDate:'2027-05-22'};
+    const sun = {...tom,id:'fpc-tomar',title:'Granfondo Médio Tejo',source:'FPC',date:'23 MAI 2027',sortDate:'2027-05-23'};
+    assert.equal(mergeEvents([tom,sun]).length,1);
+    assert.equal(toPublicEvent(tom).date,sun.date);
+    assert.equal(mergeEvents([{...tom,title:'5.ª Taça de Portugal BMX',date:'22 MAI 2027'},{...sun,title:'6.ª Taça de Portugal BMX'}]).length,2);
+    assert.equal(toPublicEvent(race).date,race.date);
+});
 
 test('Stop and Go aliases retain original IDs, links and offline favourites whichever record comes first', () => {
     for (const pair of [[race,updated],[updated,race]]) {

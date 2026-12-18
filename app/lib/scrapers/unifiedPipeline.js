@@ -146,7 +146,7 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
                     await stage('cabreira', 'Cabreira', true, saveOptions => scrapeCabreira(null, saveOptions));
                     break;
                 case 'stopandgo':
-                    await stage('stopandgo', 'Stop and Go', true, saveOptions => scrapeStopAndGo({years,...saveOptions,progress:options.sourceContinuation}));
+                    await stage('stopandgo', 'Stop and Go', true, saveOptions => scrapeStopAndGo({years,...saveOptions,progress:options.sourceContinuation,batchMode:options.batchMode}));
                     break;
                 case 'recordepessoal':
                     await stage('recordepessoal', 'Recorde Pessoal', true, saveOptions => scrapeRecordePessoal({ years, ...saveOptions }));

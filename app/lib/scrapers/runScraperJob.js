@@ -14,7 +14,7 @@ async function collect(scope, triggeredBy, now) {
         const coverage = [];
         try {
             for (let block = 0; block < 36; block++) {
-                const result = await runStage(triggeredBy, options);
+                const result = await runStage(triggeredBy, { ...options, batchMode: scope === 'weekly' ? 'refresh' : 'resume' });
                 retryAt = result.sourceRetryAt || retryAt;
                 const stage = result.stats.pipelineStage;
                 if (result.nextStage !== stage) {

@@ -49,15 +49,28 @@ export const scrapeStopAndGo = async (options = {}) => {
     const history=await stopAndGoHistory(prisma,years);
     let cached=progress?.cached||0;
     const audit=createCollectionAudit('Stop and Go',{...options,coverageState:progress?.outcomes,
-        onCoverage:counts=>options.onCoverage?.(cached ? {...counts,cached} : counts)},{logInfo,logError});
+        onCoverage:counts=>options.onCoverage?.({...counts,...(cached ? {cached} : {}),
+            ...(options.batchMode === 'resume' ? {backlog:true} : {})})},{logInfo,logError});
     const stageStarted=Date.now();
-    const sourceFetch=createStopAndGoAccess({db:prisma,deadline:stageStarted+220000,notBefore:progress?.notBefore||0});
+    const sourceFetch=createStopAndGoAccess({db:prisma,deadline:stageStarted+220000,notBefore:progress?.notBefore||0,
+        ...(options.batchMode ? {interval:3000} : {})});
     let processedCount = 0, continuation = null;
     let urlsToScrape;
     try {
+        const resumed = !progress && history.resume(options.batchMode);
         if(progress) {
             if(!Array.isArray(progress.urls)||!Number.isInteger(progress.nextIndex)||progress.nextIndex<0||progress.nextIndex>progress.urls.length)throw Error('Stop and Go: estado de continuação inválido');
             urlsToScrape=progress.urls;
+        } else if (resumed) {
+            audit.discover([...resumed.urls, ...resumed.deferred]);
+            for (const url of resumed.deferred) audit.resolve(url,'deferred');
+            if (!resumed.urls.length) {
+                await logInfo('SCRAPER', 'Stop and Go: fila vazia ou limite diário atingido. Sem pedidos à fonte.');
+                return 0;
+            }
+            await history.reserve(resumed);
+            urlsToScrape = resumed.urls;
+            await logInfo('SCRAPER', `Stop and Go: retoma de ${resumed.urls.length} páginas, ${resumed.deferred.length} adiadas.`);
         } else {
             await logInfo('SCRAPER', 'Início da sincronização Stop and Go (sitemap.xml + modalidades de ciclismo)');
             let sitemapUrls=new Set();
@@ -79,13 +92,14 @@ export const scrapeStopAndGo = async (options = {}) => {
                 return cyclingListingUrls.has(u) || hasExplicitYear || (!hasYear && isCycling);
             });
 
-            const plan=history.plan(targetUrls,cyclingListingUrls);
+            const plan=history.plan(targetUrls,cyclingListingUrls,undefined,options.batchMode);
+            if (options.batchMode) await history.reserve(plan);
             urlsToScrape=plan.urls;
-            audit.discover(targetUrls);
-            for(const [url,reason] of plan.cached)audit.resolve(url,reason);
+            audit.discover([...targetUrls,...plan.urls,...plan.deferred]);
+            for(const [url,reason] of plan.cached)audit.resolve(url,reason === 'saved' ? 'verifiedRecently' : reason);
             for(const url of plan.deferred)audit.resolve(url,'deferred');
             cached=plan.cached.length;
-            await logInfo('SCRAPER', `Stop and Go: ${cached} exclusões recentes reutilizadas, ${plan.deferred.length} páginas adiadas por limite de pedidos.`);
+            await logInfo('SCRAPER', `Stop and Go: ${cached} verificações recentes reutilizadas, ${plan.deferred.length} páginas adiadas por limite de pedidos.`);
             await logInfo('SCRAPER', `Stop and Go: ${urlsToScrape.length} cabeçalhos de provas a validar...`);
         }
 
@@ -168,9 +182,9 @@ export const scrapeStopAndGo = async (options = {}) => {
         await logError('SCRAPER', `Erro no scraping Stop and Go: ${err.message}`, err);
         throw err;
     } finally {
-        if(continuation)await options.onCoverage?.({...audit.counts(),cached});
+        if(continuation)await options.onCoverage?.({...audit.counts(),cached,...(options.batchMode === 'resume' ? {backlog:true} : {})});
         else await audit.finish();
-        if(urlsToScrape) {
+        if(urlsToScrape?.length) {
             const outcomes=new Map(audit.checkpoint());
             const checked=urlsToScrape.slice(progress?.nextIndex||0,continuation?.nextIndex);
             await history.save(checked.map(url=>[url,outcomes.get(url)])).catch(()=>logError('SCRAPER','Stop and Go: falha ao guardar o histórico de leitura.'));

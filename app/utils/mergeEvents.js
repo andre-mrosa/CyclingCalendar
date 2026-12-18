@@ -3,6 +3,7 @@ import { isSameEvent, hasIncompatibleDisciplines, normalizeText } from '../lib/m
 import { getPreferredEventLink } from '../lib/publicEvent.js';
 import {categoryStatus} from './categoryEvidence.js';
 import { samePublishedEdition } from '../lib/merging/editionIdentity.js';
+import { withRaceDay } from '../lib/merging/raceWeekend.js';
 
 // Already aggregated sources may contain FPC without being an original FPC row.
 // Allow only exact open-ride identities at the same location in that case.
@@ -22,7 +23,8 @@ function sameOpenRide(a, b) {
     return identity(a).length > 5 && identity(a) === identity(b);
 }
 
-export function mergeEvents(events) {
+export function mergeEvents(records) {
+    const events = records.map(withRaceDay);
     const merged = [];
     
     const getInfoScore = (e) => {

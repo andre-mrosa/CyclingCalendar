@@ -17,13 +17,15 @@ export function qualityIssues(metrics,previous,partial=false) {
     const issues=[];
     if(partial)issues.push({code:'partial',severity:'error',value:1});
     const coverage=metrics.coverage;
+    // A shrinking backlog is expected and cannot be compared to discovery.
+    const comparable = !coverage?.backlog && !previous?.coverage?.backlog;
     if(coverage){
         if(coverage.deferred)issues.push({code:'deferredPages',severity:'warning',value:coverage.deferred});
         if(coverage.failed||coverage.unresolved)issues.push({code:'unreadCandidates',severity:'error',value:coverage.failed+coverage.unresolved});
         if(coverage.unavailable)issues.push({code:'unavailablePages',severity:'warning',value:coverage.unavailable});
-        if(previous?.coverage?.discovered>=5&&coverage.discovered<previous.coverage.discovered*0.5)issues.push({code:'discovery_drop',severity:'warning',value:coverage.discovered,previous:previous.coverage.discovered});
+        if(comparable&&previous?.coverage?.discovered>=5&&coverage.discovered<previous.coverage.discovered*0.5)issues.push({code:'discovery_drop',severity:'warning',value:coverage.discovered,previous:previous.coverage.discovered});
     }
-    if(previous?.processed>=5&&metrics.processed<previous.processed*0.5)issues.push({code:'volume_drop',severity:'warning',value:metrics.processed,previous:previous.processed});
+    if(comparable&&previous?.processed>=5&&metrics.processed<previous.processed*0.5)issues.push({code:'volume_drop',severity:'warning',value:metrics.processed,previous:previous.processed});
     for(const code of ['unknownDiscipline','invalidDates','duplicatePages'])if(metrics[code]>0)issues.push({code,severity:'warning',value:metrics[code]});
     // Missing age categories are common in listings: surface the count without
     // declaring the events invalid or suppressing them from the calendar.

@@ -1,0 +1,38 @@
+import { detectRaceDate } from '../../utils/detectRaceDate.js';
+
+// Confirmed starts. A listing may include Saturday's race office, while
+// another lists only Sunday. Never infer this from adjacent dates alone.
+const weekends = [
+    // https://cabreirasolutions.com/evento/granfondo-medio-tejo-2027/?tab=regulamento
+    { start:'2027-05-22', race:'2027-05-23', label:'23 MAI 2027', places:['tomar'],
+        slugs:['granfondo-medio-tejo','grandfondo-medio-tejo'], names:['granfondo medio tejo','grandfondo medio tejo'] },
+    // https://bikeservice.pt/pt/
+    { start:'2027-07-10', race:'2027-07-11', label:'11 JUL 2027', places:['ourem'],
+        slugs:['ourem-fatima-granfondo'], names:['ourem fatima granfondo','bikeservice granfondo'] },
+    { start:'2026-09-19', race:'2026-09-20', label:'20 SET 2026', places:['moncao','viana do castelo'],
+        slugs:['moncao-e-melgaco-gf'], names:['moncao e melgaco gf','moncao e melgaco granfondo'] },
+];
+const calendar = new Map(weekends.flatMap(item => [[item.start,item],[item.race,item]]));
+const text = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+
+export function verifiedWeekend(event) {
+    const date = event.sortDate;
+    const day = date instanceof Date ? (Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)) : date?.slice?.(0,10);
+    const weekend = calendar.get(day);
+    if (!weekend || event.source?.includes('Quarentena') || (event.ambito && event.ambito !== 'Prova Aberta')) return null;
+    if (event.tag && !['Estrada','Granfondo'].includes(event.tag)) return null;
+    const slug = event.link?.match(/^https:\/\/(?:www\.)?stopandgo\.net\/events\/([\w-]+)/i)?.[1];
+    if (slug && !weekend.slugs.some(base => slug === base || slug === base + '-' + day.slice(0,4))) return null;
+    const title = text(event.title);
+    const place = text(event.distrito || event.details).replace(/,\s*portugal$/, '');
+    if (!weekend.places.includes(place) || !weekend.names.some(name => title === name || title === name + ' ' + day.slice(0,4))) return null;
+    const dates = detectRaceDate(event);
+    return dates?.raceDateISO === day && dates.raceEndDateISO === weekend.race ? weekend : null;
+}
+
+export function withRaceDay(event) {
+    const weekend = verifiedWeekend(event);
+    if (!weekend) return event;
+    const iso = weekend.race + 'T00:00:00.000Z';
+    return { ...event, date:weekend.label, sortDate:event.sortDate instanceof Date ? new Date(iso) : iso, tag:'Granfondo' };
+}

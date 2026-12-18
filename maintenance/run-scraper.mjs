@@ -43,9 +43,11 @@ if (process.argv.length !== 3 || !['weekly', 'organizers', 'stopandgo'].includes
         if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
         console.log(summary);
         if (deferred || partial) console.log('::warning::' + outcome + '. Consultar o resumo por fonte.');
-        const { publishCatalogue } = await import('../app/lib/publicCatalogue.js');
-        const { prisma } = await import('../app/lib/db.js');
-        console.log('Catálogo público', await publishCatalogue(prisma));
+        if (scope !== 'stopandgo' || runs.some(run => run.coverage.some(item => item.saved > 0))) {
+            const { publishCatalogue } = await import('../app/lib/publicCatalogue.js');
+            const { prisma } = await import('../app/lib/db.js');
+            console.log('Catálogo público', await publishCatalogue(prisma));
+        }
         if (partial) process.exitCode = 1;
     } catch (error) {
         console.error('A recolha falhou:', error.code || error.name);

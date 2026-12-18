@@ -1,5 +1,6 @@
 import { eventDateDisplay } from '../../utils/eventDateDisplay.js';
 import { hasIncompatibleDisciplines } from './eventMatcher.js';
+import { verifiedWeekend } from './raceWeekend.js';
 
 const literal = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
@@ -24,6 +25,8 @@ function registrationSlugs(event, year) {
 // A pair of official FPC rows can represent different classifications of one race.
 export function isIngestionAlias(stored, incoming) {
     if (stored.id?.startsWith('fpc-') && incoming.id?.startsWith('fpc-')) return false;
+    const weekend = verifiedWeekend(incoming);
+    if (weekend && weekend === verifiedWeekend(stored)) return true;
     if (!stored.sortDate || !incoming.sortDate) return false;
     const date = new Date(incoming.sortDate);
     if (!Number.isFinite(date.getTime()) || new Date(stored.sortDate).getTime() !== date.getTime()) return false;
@@ -33,6 +36,8 @@ export function isIngestionAlias(stored, incoming) {
 
 export function samePublishedEdition(a,b,day,forStorage = false) {
     if (!a.source || !b.source || /Quarentena/.test(a.source + b.source)) return false;
+    const weekend = verifiedWeekend(a);
+    if (weekend && weekend === verifiedWeekend(b)) return true;
     const year = day.slice(0,4);
     const title = event => {
         const name = literal(event.title);

@@ -1,5 +1,6 @@
 import { isSameEvent } from './eventMatcher.js';
 import { isIngestionAlias } from './editionIdentity.js';
+import { withRaceDay } from './raceWeekend.js';
 import { getEventDiscipline, getEventCategories, publishedEventCategories, RACE_TAXONOMY, isOfficialNationalChampionship } from '../../utils/eventClassifier.js';
 import { getAmbito } from '../scrapers/utils.js';
 import { originalEventUrl, getPreferredEventLink, isFpcUrl } from '../publicEvent.js';
@@ -489,6 +490,7 @@ function sourcePageIdentity(event) {
 export async function saveOrMergeEvent(prisma, eventData, options = {}) {
     eventData = toMinimalScrapedEvent(eventData);
     if (!eventData) throw new Error('Prova rejeitada pela validação mínima; recolha incompleta');
+    eventData = withRaceDay(eventData);
     const verification = options.verifiedSource ? { lastVerifiedAt: new Date(), lastVerifiedSource: options.verifiedSource } : {};
     // Report only settled database outcomes; telemetry must never turn a saved
     // event into a failed save or trigger a retry of that write.
