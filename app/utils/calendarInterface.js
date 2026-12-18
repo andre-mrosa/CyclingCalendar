@@ -31,6 +31,13 @@ export function calendarReturnPath(value) {
         return url.origin === 'https://cyclingcalendar.pt' && /^\/(?:minhas-provas|favoritos|agenda|nacionais|internacionais|regionais|tacas|lazer)?$/.test(url.pathname) ? url.pathname + url.search : '/';
     } catch { return '/'; }
 }
+// A direct link still opens the original source record. Resolve the same
+// calendar identifiers used by the list, without replacing that record.
+export function withCalendarAliases(event, catalogue) {
+    const edition = catalogue.find(row => row.id === event.id || row._allIds?.includes(event.id));
+    if (!edition?._allIds?.length) return event;
+    return { ...event, _allIds: [...new Set([event.id, ...edition._allIds])] };
+}
 export function upcomingRelatedEvents(event, catalogue, today, limit = 3) {
     const discipline = getEventDiscipline(event);
     if (!discipline) return [];
