@@ -1,8 +1,51 @@
 import { getEventDiscipline } from './eventClassifier.js';
-import { isSameEvent, hasIncompatibleDisciplines } from '../lib/merging/eventMatcher.js';
-import { normalizeText } from '../lib/merging/eventMatcher.js';
+import { isSameEvent, hasIncompatibleDisciplines, normalizeText } from '../lib/merging/eventMatcher.js';
 import { getPreferredEventLink } from '../lib/publicEvent.js';
 import {categoryStatus} from './categoryEvidence.js';
+import { eventDateDisplay } from './eventDateDisplay.js';
+
+// Keep aliases in the presentation layer so old links, saved IDs and source
+// filters survive a rename. Do not apply fuzzy matching to two official rows.
+const literal = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
+const venue = event => literal(event.distrito || event.details).replace(/,\s*portugal$/, '');
+const editionSlug = (event, year) => {
+    let slug = event.link?.match(/^https:\/\/(?:www\.)?stopandgo\.net\/events\/([\w-]+)\/?(?:[?#].*)?$/i)?.[1];
+    while (slug?.endsWith('-' + year)) slug = slug.slice(0, -5);
+    return slug;
+};
+function samePublishedEdition(a,b,day) {
+    if (!a.source || !b.source || /Quarentena/.test(a.source + b.source)) return false;
+    const year = day.slice(0,4);
+    const title = event => {
+        const name = literal(event.title);
+        return name.endsWith(' ' + year) ? name.slice(0,-5) : name;
+    };
+    const first = title(a), second = title(b);
+    const pair = [first,second].sort().join('|');
+    const location = venue(a);
+    const samePlace = location && !['a definir','portugal','todos'].includes(location) && location === venue(b);
+    const official = a.source.includes('FPC') && b.source.includes('FPC');
+    const bothFpc = a.id?.startsWith('fpc-') && b.id?.startsWith('fpc-');
+    let match = false;
+    if (bothFpc && official) {
+        // These two published 2027 FPC pairs differ only in the competition label.
+        match = (day === '2027-11-07' && samePlace && location === 'ourique' && pair === 'alentejo gravel|uci alentejo gravel') ||
+            (day === '2027-07-31' && location === venue(b) && pair === 'campeonato nacional de paraciclismo|campeonatos nacionais paraciclismo');
+        if (match && (a.escaloes?.length || b.escaloes?.length)) return false;
+    } else if (official && day === '2027-02-27' && pair === 'granfondo leiria region - terras de sico|uci granfondo leiria region') {
+        match = [location, venue(b)].sort().join('|') === 'leiria|pombal';
+    } else if (!bothFpc && samePlace && first.length > 5 && a.ambito === b.ambito) {
+        const one = editionSlug(a,year), two = editionSlug(b,year);
+        const samePage = one && one === two;
+        const federationAndOrganizer = official && (a.source === 'FPC') !== (b.source === 'FPC');
+        match = (samePage && first === second) || (federationAndOrganizer &&
+            (first === second || (day === '2027-03-14' && pair === 'viana granfondo|viana granfondo by ktm')));
+    }
+    if (!match || hasIncompatibleDisciplines(a,b)) return false;
+    const left = eventDateDisplay(a), right = eventDateDisplay(b);
+    return left.start === day && right.start === day && left.end === right.end;
+}
 
 // Already aggregated sources may contain FPC without being an original FPC row.
 // Allow only exact open-ride identities at the same location in that case.
@@ -68,11 +111,12 @@ export function mergeEvents(events) {
             if (j <= i || processed.has(j)) continue;
             const candidate = events[j];
             const sameDay = calendarDays[i] && calendarDays[i] === calendarDays[j];
-            if ((sameDay || (current.date && current.date === candidate.date)) && (isSameEvent(current, candidate) || (sameDay && sameOpenRide(current, candidate)))) {
+            if ((sameDay || (current.date && current.date === candidate.date)) && (isSameEvent(current, candidate) ||
+                (sameDay && (samePublishedEdition(current, candidate, calendarDays[i]) || sameOpenRide(current, candidate))))) {
                 duplicates.push(candidate);
                 processed.add(j);
                 const score = getInfoScore(candidate);
-                if (score > bestScore) {
+                if (score > bestScore || (score === bestScore && Date.parse(candidate.lastVerifiedAt) > Date.parse(bestEvent.lastVerifiedAt))) {
                     bestScore = score;
                     bestEvent = candidate;
                 }
@@ -108,6 +152,9 @@ export function mergeEvents(events) {
             
             if (allEscaloes.size > 0) bestEvent.escaloes = Array.from(allEscaloes);
             bestEvent._mergedSources = [...new Set(duplicates.flatMap(d => d._mergedSources || [d.source]).filter(Boolean))];
+            bestEvent._mergedScopes = [...new Set(duplicates.flatMap(d => d._mergedScopes || [d.ambito]).filter(Boolean))];
+            bestEvent._mergedTitles = [...new Set(duplicates.flatMap(d => d._mergedTitles || [d.title]).filter(Boolean))];
+            bestEvent._mergedLocations = [...new Set(duplicates.flatMap(d => d._mergedLocations || [d.distrito]).filter(Boolean))];
             const confirmed=duplicates.filter(event=>categoryStatus(event).status==='published').sort((a,b)=>Date.parse(b.categoryEvidence.checkedAt)-Date.parse(a.categoryEvidence.checkedAt))[0];
             if(confirmed)bestEvent.categoryEvidence=confirmed.categoryEvidence;
             const checked=duplicates.filter(event=>event.lastVerifiedAt).sort((a,b)=>Date.parse(b.lastVerifiedAt)-Date.parse(a.lastVerifiedAt))[0];

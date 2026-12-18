@@ -5,6 +5,7 @@ import { CALENDAR_SOURCES } from './calendarSources.js';
 import { queryCalendarList, queryPublicEvent } from './calendarListQuery.js';
 import { readCatalogue, discoveryRows, catalogueList } from './publicCatalogue.js';
 import { lisbonWallClock } from '../utils/planning.js';
+import { mergeEvents } from '../utils/mergeEvents.js';
 
 const catalogueCacheOptions = { revalidate: 300, tags: ['calendar-events'] };
 
@@ -22,13 +23,13 @@ export const getPublicCalendarEvents = unstable_cache(
 
 export const getDiscoveryEvents = unstable_cache(
     async () => await readCatalogue(prisma, 'discovery') ?? discoveryRows(await getPublicCalendarEventsFresh()),
-    ['calendar-discovery-v2'],
+    ['calendar-discovery-v3'],
     catalogueCacheOptions
 );
 
 export const getUpcomingCatalogue = unstable_cache(
-    async () => await readCatalogue(prisma, 'upcoming') ?? getPublicCalendarEventsFresh(),
-    ['upcoming-calendar-v1'], catalogueCacheOptions
+    async () => await readCatalogue(prisma, 'upcoming') ?? mergeEvents(await getPublicCalendarEventsFresh()),
+    ['upcoming-calendar-v2'], catalogueCacheOptions
 );
 
 export const getSitemapPublication = () => readCatalogue(prisma, 'sitemap');

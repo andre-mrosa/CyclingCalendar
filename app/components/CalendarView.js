@@ -161,8 +161,9 @@ export default function CalendarView({
     const effectiveSources = useMemo(() => normalizeCalendarSources(searchSources ?? (personal ? CALENDAR_SOURCES : selectedSources) ?? CALENDAR_SOURCES), [searchSources, selectedSources, personal]);
     const account = useUser();
     const guestFavorites = useStoredString('cycling_favorites_guest','[]');
+    const browsingMonth = selectedMonth && explicitYears?.length === 1 && explicitYears[0] === selectedMonth.slice(0, 4);
     const includeArchive = account.isSignedIn || guestFavorites !== '[]' || personal || filterByAgenda || filterByFavorites || defaultYears?.length ||
-        explicitYears?.some(y => Number(y) < currentYear || Number(y) > currentYear + 1) || pastEventsFilter !== 'futuros';
+        explicitYears?.some(y => Number(y) < currentYear || Number(y) > currentYear + 1) || (!explicitYears?.length && pastEventsFilter !== 'futuros');
     const requestedYears = includeArchive ? 'all' : [currentYear, currentYear + 1].join(',');
     const eventsUrl = `/api/events?view=trust-v1&years=${requestedYears}&sources=${effectiveSources.join(',')}`;
     const initialSourceEvents = useMemo(() => selectCalendarSources(initialEvents, effectiveSources), [initialEvents, effectiveSources]);
@@ -308,10 +309,22 @@ export default function CalendarView({
     const nextRace = personal ? nextPersonalEvent(allPersonalEvents, today, statusFor) : null;
     const nextRaceDate = nextRace ? eventDateDisplay(nextRace).start : null;
     const locationOptions = useMemo(() => publishedLocationOptions(events), [events]);
-    const filterCount = [selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, !includeUnknownCategories, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
-    const hasFilters = filterCount > 0 || searchTerm || selectedDay || selectedMonth || quickPeriod || pastEventsFilter !== defaultPastEventsFilter;
-    const otherMonth = matchingEvents.map(event => {const date=eventDateDisplay(event);return (date.start||date.periodStart)?.slice(0,7);}).find(month => month && month !== calendarMonth);
-    const browseMonth = month => {
+    const filterCount = [selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, !includeUnknownCategories, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), !browsingMonth && explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
+    const hasFilters = filterCount > 0 || searchTerm || selectedDay || quickPeriod || (!browsingMonth && pastEventsFilter !== defaultPastEventsFilter);
+    const previousMonth = shiftMonth(calendarMonth, -1);
+    const nextMonth = shiftMonth(calendarMonth, 1);
+    const monthLabel = month => formatMonthHeading(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, language) + ' ' + month.slice(0, 4);
+    const feedRef = useRef(null);
+    const monthHeadingRef = useRef(null);
+    const jumpToMonth = useRef(false);
+    useEffect(() => {
+        if (!jumpToMonth.current) return;
+        jumpToMonth.current = false;
+        monthHeadingRef.current?.focus({ preventScroll: true });
+        if (feedRef.current) window.scrollBy({ top: feedRef.current.getBoundingClientRect().top, behavior: 'instant' });
+    }, [calendarMonth]);
+    const browseMonth = (month, fromFooter = false) => {
+        jumpToMonth.current = month !== calendarMonth && (fromFooter || feedRef.current?.getBoundingClientRect().top < 0);
         setSelectedMonth(month);
         setSelectedDay(null);
         setSelectedYears([month.slice(0, 4)]);
@@ -654,12 +667,12 @@ export default function CalendarView({
                 {showFilters && <SavedSearches filters={searchFilters} apply={applySearch} defaultPastEventsFilter={defaultPastEventsFilter} />}
             </header>
             <div className={styles.calendarWorkspace}>
-            <section className={styles.calendarFeed} aria-label={pageTitle}>
+            <section ref={feedRef} className={styles.calendarFeed} aria-label={pageTitle}>
                 <div className={styles.feedHeading}>
                     <div className={styles.monthNavigation}>
-                        <button type="button" aria-label={t('ui_previous_month')} onClick={() => browseMonth(shiftMonth(calendarMonth, -1))}><ChevronLeft size={18} /></button>
-                        <h2>{formatMonthHeading(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5)) - 1, language)} {calendarMonth.slice(0, 4)}</h2>
-                        <button type="button" aria-label={t('ui_next_month')} onClick={() => browseMonth(shiftMonth(calendarMonth, 1))}><ChevronRight size={18} /></button>
+                        <button type="button" aria-label={t('ui_previous_month')} onClick={() => browseMonth(previousMonth)}><ChevronLeft size={18} /></button>
+                        <h2 ref={monthHeadingRef} tabIndex={-1} aria-live="polite">{monthLabel(calendarMonth)}</h2>
+                        <button type="button" aria-label={t('ui_next_month')} onClick={() => browseMonth(nextMonth)}><ChevronRight size={18} /></button>
                         <button type="button" className={styles.todayButton} onClick={() => browseMonth(today.slice(0, 7))}>{ui('today')}</button>
                     </div>
                     <div className={styles.viewSwitch} role="group" aria-label={t('ui_view')}>
@@ -720,7 +733,6 @@ export default function CalendarView({
                                 {personal && !scopedEvents.length && personalFilter === 'all' ? trPersonal('empty') : personal && personalFilter === 'calendar' && !scopedEvents.length ? trPersonal('calendarEmpty') : t('filter_no_events')}
                             </p>
                             {personal && !scopedEvents.length && personalFilter === 'all' ? <Link href="/" className={styles.primaryButton}>{t('page_favorites_explore_btn')}</Link> : <button type="button" onClick={clearAllFilters} className={styles.filterButton}><X size={14} />{t('filter_clear_all')}</button>}
-                            {otherMonth && <button type="button" className={styles.filterButton} onClick={() => browseMonth(otherMonth)}>{ui('nextMonth')}<ArrowRight size={15} /></button>}
                             {!error&&!isOffline&&<SearchSuggestions events={scopedEvents} filters={{...searchFilters,selectedYears}} context={{today,filterByFavorites,favorites,filterByAgenda,markedSet,filterLeisure,fixed:{...(forceEscalao?{selectedEscaloes:[forceEscalao]}:{}),...(forceAmbito?{selectedAmbito:forceAmbito}:{}),...(forceLicenca?{selectedLicenca:forceLicenca}:{})}}} apply={applySearch}/>}
 
                             {selectedRegiao !== 'Todas' && (
@@ -908,6 +920,18 @@ export default function CalendarView({
                             </div>
                         )}
                     </>
+                )}
+                {!isInitialLoading && (!error || events.length > 0) && (
+                    <nav className={styles.monthPager} aria-label={t('ui_month_calendar')}>
+                        <button type="button" onClick={() => browseMonth(previousMonth, true)}>
+                            <ChevronLeft size={19} aria-hidden="true" />
+                            <span>{t('ui_previous_month')}<strong>{monthLabel(previousMonth)}</strong></span>
+                        </button>
+                        <button type="button" onClick={() => browseMonth(nextMonth, true)}>
+                            <span>{t('ui_next_month')}<strong>{monthLabel(nextMonth)}</strong></span>
+                            <ChevronRight size={19} aria-hidden="true" />
+                        </button>
+                    </nav>
                 )}
             </section>
             </div>

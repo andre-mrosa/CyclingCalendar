@@ -85,11 +85,12 @@ test('catalogue publishes only projected public data atomically, rejects changes
     assert.deepEqual(await catalogueList(db,[],['Apedalar']),[]);
     rows.get('operational-catalogue-v1-events').details='broken';
     assert.deepEqual(await catalogueList(db,[],['FPC']),all);
+    const beforeFailedPublication = structuredClone(rows);
     let version = 1;
     db.$queryRaw=()=>[{version:String(++version)}];
     assert.equal(await readCatalogue(db,'sitemap'),null);
     await assert.rejects(publishCatalogue(db),/alterado/);
-    assert.ok([...rows.values()].every(row=>row.message==='1'));
+    assert.deepEqual(rows,beforeFailedPublication);
 });
 test('a season refresh preserves previously downloaded history only for the same public sources',()=>{
     let saved;

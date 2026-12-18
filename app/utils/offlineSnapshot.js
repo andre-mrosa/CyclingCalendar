@@ -6,9 +6,11 @@ import { cleanOfflineRows,cleanOfflineRegistrations, OFFLINE_CATALOGUE_KEY, OFFL
 import {calendarMilestones} from './calendarMilestones.js';
 
 export function saveOfflineCatalogue(storage, events, now = new Date(), {season, sources} = {}) {
-    const rows = events.map(toPublicEvent).filter(Boolean).map(event => {
+    const rows = events.flatMap(record => {
+        const event = toPublicEvent(record);
+        if (!event) return [];
         const dates = eventDateDisplay(event);
-        return { id: event.id, title: event.title, date: event.date, start: dates.start, end: dates.end, month:dates.precision==='month'?dates.key:'', location: event.distrito, discipline: getEventDiscipline(event), scope: event.ambito, source: event.source, aliases: event._allIds || [], path: eventPath(event), stage: isStageRace(event) };
+        return { id: event.id, title: event.title, date: event.date, start: dates.start, end: dates.end, month:dates.precision==='month'?dates.key:'', location: event.distrito, discipline: getEventDiscipline(event), scope: event.ambito, source: event.source, aliases: record._allIds || [], path: eventPath(event), stage: isStageRace(event) };
     });
     // A season refresh cannot establish removals in a previously downloaded archive.
     // Keep only older public rows from the same source selection, without duplicate aliases.

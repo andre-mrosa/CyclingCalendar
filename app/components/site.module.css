@@ -477,21 +477,29 @@
 .calendarControls .filters > div { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 .filters label { display: grid; gap: 6px; }
 .filters select { display: block; margin-top: 3px; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; background: var(--background); border: 1px solid var(--site-line); color: var(--foreground); font-size: 13px; }
-.feedHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; gap: 16px; margin: 24px 0 15px; }
+.feedHeading { position: sticky; top: 0; z-index: 12; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; gap: 16px; margin: 14px 0 6px; background: var(--background); border-bottom: 1px solid var(--site-line); }
+.calendarFeed :is(a, button, input, select) { scroll-margin-bottom: 80px; }
+.monthPager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
+.monthPager button { display: flex; align-items: center; gap: 10px; padding: 12px 16px; text-align: left; font-size: 12px; line-height: 1.45; color: var(--site-muted); background: var(--site-surface); border: 1px solid var(--site-line); border-radius: 9px; cursor: pointer; }
+.monthPager svg { flex: none; }
+.monthPager strong { display: block; color: var(--foreground); font-size: 16px; font-weight: 600; }
+.monthPager button:last-child { justify-content: flex-end; text-align: right; background: var(--site-accent-strong); border-color: transparent; color: #fff; }
+.monthPager button:last-child strong { color: inherit; }
+.monthPager button:hover { box-shadow: var(--site-shadow-sm); border-color: var(--site-accent); filter: brightness(1.06); }
 .monthNavigation { gap: 8px; }
 .monthNavigation h2 { order: -1; font-size: 21px; margin-right: 8px; }
-.monthNavigation button { width: 32px; height: 36px; min-height: 36px; }
+.monthNavigation button { width: 40px; height: 44px; min-height: 44px; }
 .monthNavigation .todayButton { margin-left: 8px; width: auto; padding: 4px 9px; min-height: 30px; height: 30px; font-size: 12px; color: var(--site-accent); border: 1px solid var(--site-line); border-radius: 5px; }
 .viewSwitch { justify-self: end; width: 174px; height: 42px; padding: 3px; gap: 2px; border-radius: 8px; background: var(--site-surface); }
 .viewSwitch button { flex: 1; min-height: 34px; padding: 0 9px; border-radius: 5px; }
 .feedSummary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: var(--site-muted); font-size: 12px; }
 .feedSummary strong { color: var(--foreground); font-weight: 600; }
 .feedSummary > button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--site-accent); font-size: 12px; cursor: pointer; }
-.dateGroup { grid-template-columns: 64px minmax(0, 1fr); gap: 20px; padding: 0 0 16px; margin-bottom: 16px; border-top: 0; border-bottom: 1px solid var(--site-line); }
-.groupDateColumn { align-items: flex-start; padding-top: 19px; border: 0; background: transparent; }
-.groupDateColumn .date { position: static; padding: 0; }
+.dateGroup { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 0; margin-bottom: 0; border-top: 0; border-bottom: 1px solid var(--site-line); }
+.groupDateColumn { align-items: flex-start; padding-top: 16px; border: 0; background: transparent; }
+.groupDateColumn .date { position: sticky; top: 74px; bottom: auto; padding: 0; color: var(--site-accent); }
 .groupDateColumn .dateDay { font-size: 28px; font-weight: 550; }
-.groupEvents .eventCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'main actions' 'badges actions'; gap: 8px 20px; min-height: 102px; padding: 18px; border-radius: 8px; }
+.groupEvents .eventCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'main actions' 'badges actions'; gap: 6px 20px; min-height: 88px; padding: 15px 12px; border-radius: 8px; }
 .groupEvents .eventCard + .eventCard { border-top-left-radius: 0; border-top-right-radius: 0; }
 .eventMain { grid-area: main; }
 .eventTitle { font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
@@ -619,10 +627,13 @@
   .personalPage .participationFilter { width: 100%; }
   .calendarControls .filters > div { grid-template-columns: minmax(0, 1fr) !important; }
   .filters select { font-size: 16px; }
-  .feedHeading { grid-template-columns: minmax(0, 1fr) 82px; margin: 17px 0 10px; gap: 6px; min-height: 42px; }
+  .feedHeading { grid-template-columns: minmax(0, 1fr) 82px; margin: 10px 0 4px; gap: 6px; min-height: 56px; }
+  .monthPager { gap: 8px; margin-top: 16px; }
+  .monthPager button { padding: 10px 6px; gap: 3px; font-size: 11px; }
+  .monthPager strong { font-size: clamp(12px, 3.5vw, 15px); }
   .monthNavigation { gap: 0; }
   .monthNavigation h2 { font-size: 16px; margin-right: 3px; white-space: nowrap; }
-  .monthNavigation button { width: 26px; min-width: 26px; min-height: 38px; height: 38px; }
+  .monthNavigation button { width: clamp(28px, 10vw, 44px); min-width: 26px; }
   .monthNavigation .todayButton { display: none; }
   .viewSwitch { width: 82px; height: 40px; padding: 3px; }
   .viewSwitch button { min-height: 32px; padding: 0 7px; }
@@ -630,13 +641,13 @@
   .viewSwitch button svg { width: 16px; height: 16px; }
   .feedSummary { font-size: 11px; gap: 8px; margin-bottom: 9px; }
   .feedSummary > button { font-size: 11px; min-height: 36px; max-width: 64%; text-align: right; }
-  .dateGroup { grid-template-columns: 37px minmax(0, 1fr); gap: 10px; margin-bottom: 12px; padding-bottom: 12px; }
+  .dateGroup { grid-template-columns: 37px minmax(0, 1fr); gap: 12px; }
   .groupDateColumn { padding-top: 16px; }
   .groupDateColumn .dateDay { font-size: 25px; }
   .groupDateColumn .date { padding: 0; }
-  .groupEvents .eventCard { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'badges' 'actions'; padding: 13px 0; gap: 8px; min-height: 0; }
-  .eventTitle { font-size: 14px; line-height: 1.5; }
-  .eventMeta { font-size: 11px; gap: 5px 11px; }
+  .groupEvents .eventCard { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'badges' 'actions'; padding: 14px 0 10px; gap: 6px; min-height: 0; }
+  .eventTitle { font-size: 15px; line-height: 1.4; }
+  .eventMeta { font-size: 12px; gap: 5px 11px; }
   .eventMeta svg { width: 12px; height: 12px; }
   .eventBadges { max-width: none; }
   .eventBadges > span, .calendarFeed .eventCard .eventBadges > span:not(:has(svg)) { font-size: 10px; padding: 2px 6px; }

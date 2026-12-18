@@ -11,6 +11,8 @@ import { PUBLIC_PAGES } from './seo.js';
 // Version the format and the public-field allowlist together. Store only projected
 // public facts in private operational rows, excluded from the log viewer/cleanup.
 const key = name => 'operational-catalogue-v1-' + name;
+// Invalidate older projections without discarding the reusable source records.
+const stamp = (name, version) => name === 'events' ? version : 'editions-v2:' + version;
 async function revision(db) {
     // PostgreSQL row versions include edits, removals and quarantine transitions,
     // even for an administrative edit that doesn't update the timestamp.
@@ -18,7 +20,10 @@ async function revision(db) {
     return row.version;
 }
 export function discoveryRows(events) {
-    return mergeEvents(events).map(({ id,title,date,sortDate,tag,regiao,distrito,source,temporalEvidence }) =>
+    return projectDiscovery(mergeEvents(events));
+}
+function projectDiscovery(events) {
+    return events.map(({ id,title,date,sortDate,tag,regiao,distrito,source,temporalEvidence }) =>
         ({ id,title,date,sortDate,tag,regiao,distrito,source,temporalEvidence }));
 }
 export function sitemapPaths(events) {
@@ -34,15 +39,16 @@ export async function publishCatalogue(db) {
     const events = await queryCalendarList(db, [], CALENDAR_SOURCES);
     if (!version || !events.length) throw Error('Catálogo sem provas públicas');
     const today = lisbonWallClock().slice(0,10);
-    const upcoming = events.filter(event => {
+    const editions = mergeEvents(events);
+    const upcoming = editions.filter(event => {
         const dates = eventDateDisplay(event);
         return (dates.end || dates.start || dates.periodEnd) >= today;
     });
-    const data = { events, discovery: discoveryRows(events), upcoming,
-        sitemap: { month: today.slice(0,7), paths: sitemapPaths(events) } };
+    const data = { events, discovery: projectDiscovery(editions), upcoming,
+        sitemap: { month: today.slice(0,7), paths: sitemapPaths(editions) } };
     const writes = Object.entries(data).map(([name,value]) => {
         const id = key(name);
-        const row = {source:'SYSTEM',level:'INFO',message:version,createdAt:new Date(),
+        const row = {source:'SYSTEM',level:'INFO',message:stamp(name, version),createdAt:new Date(),
             details:gzipSync(JSON.stringify(value)).toString('base64')};
         return db.systemLog.upsert({where:{id},create:{id,...row},update:row});
     });
@@ -56,7 +62,7 @@ export async function readCatalogue(db, name) {
     const version = await revision(db);
     if (!version) return null;
     const row = await db.systemLog.findUnique({where:{id:key(name)},select:{message:true,details:true}});
-    if (row?.message !== version) return null;
+    if (row?.message !== stamp(name, version)) return null;
     try {
         return JSON.parse(gunzipSync(Buffer.from(row.details,'base64'),{maxOutputLength:16*1024*1024}));
     } catch { return null; }

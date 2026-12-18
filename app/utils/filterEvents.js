@@ -60,13 +60,13 @@ export function filterEvents(events, filters) {
         if (tokens.length > 0) {
             filtered = filtered.filter(event => {
                 const effectiveTag = getEventDiscipline(event);
-                const titleNorm = normalizeSearchString(event.title);
+                const titleNorm = normalizeSearchString(event._mergedTitles?.join(' ') || event.title);
                 const detailsNorm = normalizeSearchString(event.details);
-                const distritoNorm = normalizeSearchString(event.distrito);
+                const distritoNorm = normalizeSearchString(event._mergedLocations?.join(' ') || event.distrito);
                 const regiaoNorm = normalizeSearchString(event.regiao);
                 const organizadorNorm = normalizeSearchString(event.organizador);
                 const tagNorm = normalizeSearchString(event.tag) + ' ' + normalizeSearchString(effectiveTag);
-                const sourceNorm = normalizeSearchString(event.source);
+                const sourceNorm = normalizeSearchString(event._mergedSources?.join(' ') || event.source);
                 const descNorm = normalizeSearchString(event.description);
                 const dateNorm = normalizeSearchString(event.date);
 
@@ -131,7 +131,7 @@ export function filterEvents(events, filters) {
         filtered = filtered.filter(event => selectedAmbito === 'Campeonato Nacional'
             ? (isOfficialNationalChampionship(event) || (!event.details && event.ambito === 'Campeonato Nacional' &&
                 (event.source || '').split(',').some(source => source.trim() === 'FPC')))
-            : event.ambito === selectedAmbito);
+            : event.ambito === selectedAmbito || event._mergedScopes?.includes(selectedAmbito));
     }
 
     if (selectedLicenca && selectedLicenca !== 'Todas') {
@@ -145,13 +145,15 @@ export function filterEvents(events, filters) {
     }
     
     if (selectedDistrito && selectedDistrito !== 'Todos') {
-        filtered = filtered.filter(event => event.distrito === selectedDistrito);
+        filtered = filtered.filter(event => event.distrito === selectedDistrito || event._mergedLocations?.includes(selectedDistrito));
     }
     if (selectedLocation?.trim()) {
         const words = normalizeSearchString(selectedLocation).replace(/[-–—,;]+/g, ' ').split(/\s+/).filter(Boolean);
         filtered = filtered.filter(event => {
-            const location = normalizeSearchString(event.distrito).replace(/[-–—,;]+/g, ' ');
-            return words.every(word => location.includes(word));
+            return (event._mergedLocations || [event.distrito]).some(place => {
+                const location = normalizeSearchString(place).replace(/[-–—,;]+/g, ' ');
+                return words.every(word => location.includes(word));
+            });
         });
     }
 
