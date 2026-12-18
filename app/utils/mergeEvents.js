@@ -1,6 +1,6 @@
 import { getEventDiscipline } from './eventClassifier.js';
 import { isSameEvent, hasIncompatibleDisciplines, normalizeText } from '../lib/merging/eventMatcher.js';
-import { getPreferredEventLink } from '../lib/publicEvent.js';
+import { getPreferredEventLink, isFpcUrl } from '../lib/publicEvent.js';
 import {categoryStatus} from './categoryEvidence.js';
 import { officialRaceDay, samePublishedEdition } from '../lib/merging/editionIdentity.js';
 import { eventDateDisplay } from './eventDateDisplay.js';
@@ -40,6 +40,9 @@ export function mergeEvents(records) {
         if (e.regiao && e.regiao !== 'Todas') score += 1;
         if (e.ambito && e.ambito !== 'Todos') score += 1;
         if (e.tag) score += 1;
+        // Break information ties with the actual registration page. Polling a
+        // generic federation calendar later must not rename the event.
+        if (e.link && !isFpcUrl(e.link)) score += 0.5;
         return score;
     };
 

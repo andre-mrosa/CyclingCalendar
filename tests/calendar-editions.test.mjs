@@ -88,6 +88,19 @@ test('a federation listing and organizer may differ by edition year and country 
     assert.equal(mergeEvents([fpc, {...organizer, distrito:'Pombal'}]).length, 2);
 });
 
+test('refreshing the federation calendar does not alternate the public race name or the preferred ID',()=>{
+    const organizer = {...race, title:'Grandfondo Torres Vedras 2027'};
+    const official = {...race, id:'fpc-torres', source:'FPC', title:'Granfondo Torres Vedras', distrito:'Torres Vedras',
+        link:'https://www.fpciclismo.pt/calendario', lastVerifiedAt:'2027-01-30T00:00:00Z'};
+    for (const pair of [[official,organizer],[organizer,official]]) {
+        const [edition]=mergeEvents(pair);
+        assert.equal(edition.title,organizer.title);
+        assert.equal(edition.id,organizer.id);
+        assert.equal(edition.lastVerifiedAt,official.lastVerifiedAt);
+        assert.equal(edition._allIds.length,2);
+    }
+});
+
 test('verified Ourique name change retains both scope filters without merging different categories', () => {
     const open = {...race, id:'fpc-open', title:'Alentejo Gravel', tag:'Gravel', source:'FPC', distrito:'Ourique',
         date:'07 NOV 2027', sortDate:'2027-11-07T00:00:00Z', link:'https://www.fpciclismo.pt/calendario'};
