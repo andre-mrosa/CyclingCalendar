@@ -772,7 +772,7 @@ export default function CalendarView({
                                 const { day, month, singleDay, start, end } = currentMY;
                                 const dateLabel = start ? formatCalendarDateRange(start, end, language) : currentMY.precision==='month'?`${monthHeading||formatMonthHeading(currentMY.year,currentMY.monthIdx,language)} ${currentMY.year} · ${t('planning_date_unconfirmed')}`:t('planning_date_unconfirmed');
                                 return <Fragment key={group[0].id}>
-                                    {isNewMonth && (idx > 0 || currentMY.key === 'unknown') && <div className={styles.monthHeading}><h2>{monthHeading}{' '}<span>{currentMY.year}</span></h2></div>}
+                                    {isNewMonth && currentMY.key === 'unknown' && <div className={styles.monthHeading}><h2>{monthHeading}</h2></div>}
                                     <section className={styles.dateGroup} aria-label={dateLabel}>
                                         <div className={styles.groupDateColumn}>
                                         <div className={styles.date} data-cross-month={month.includes('/')}>
@@ -819,7 +819,6 @@ export default function CalendarView({
                                                     <Link prefetch={false} href={eventPath(event)} className={styles.eventTitle} onClick={() => { rememberReturn(); trackEvent('EVENT_OPEN', { targetId: event.id }); }}>{displayTitle}</Link>
                                                 </h3>
                                                 {(selectedEscaloes.length>0||forceEscalao)&&<EventTrust event={event} compact/>}
-                                                {automaticFavorites.some(id => allIds.includes(id)) && !manualFavorites.some(id => allIds.includes(id)) && <span className="text-xs text-muted">{({ pt: 'Nova edição · adicionada automaticamente', en: 'New edition · added automatically', es: 'Nueva edición · añadida automáticamente', fr: 'Nouvelle édition · ajoutée automatiquement' })[language] || 'New edition · added automatically'}</span>}
                                             </div>
                                             <div className={styles.eventMeta}>
                                                 <span className="flex items-center flex-wrap">
@@ -835,6 +834,10 @@ export default function CalendarView({
                                     </div>
 
                                     <div className={styles.eventBadges}>
+                                            {currentMY.precision === 'month' && <span>{trPersonal('dayPending')}</span>}
+                                            {start && start.slice(0,7) < calendarMonth && <span>{trPersonal('continued')}</span>}
+                                            {automaticFavorites.some(id => allIds.includes(id)) && !manualFavorites.some(id => allIds.includes(id)) &&
+                                                <span title={trPersonal('autoFavoriteHelp')}>{trPersonal('autoFavorite')}</span>}
                                             <RegistrationBadge event={event} isCancelled={isCancelled(event)} />
                                             {isCancelled(event) && <span className={styles.cancelledBadge}><AlertTriangle size={12} />{t('planning_cancelled')}</span>}
                                             {isEventMarked && (

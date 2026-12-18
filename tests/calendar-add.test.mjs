@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { detectRaceDate } from '../app/utils/detectRaceDate.js';
+import { calendarEntry } from '../app/utils/calendarEntries.js';
 import {monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote} from '../app/utils/partialDates.js';
 import {registrationReminders,calendarIdentifiers,registrationCalendarDate} from '../app/utils/registrationReminders.js';
 
 async function calendarRoute(userId, token = 'mock-token') {
     let oauthCalls = 0;
     const deps = {
-        auth: async () => ({ userId }), detectRaceDate,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate,
+        auth: async () => ({ userId }), detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate,
         NextResponse: { json: (data, options) => Response.json(data, options) },
         clerkClient: async () => ({ users: { getUserOauthAccessToken: async () => {
             oauthCalls++;
@@ -19,7 +20,7 @@ async function calendarRoute(userId, token = 'mock-token') {
     globalThis[key] = deps;
     const source = (await readFile(new URL('../app/api/calendar/add/route.js', import.meta.url), 'utf8')).replace(/^import .*;\r?$/gm, '');
     try {
-        const route = await import('data:text/javascript;base64,' + Buffer.from(`const { auth, clerkClient, NextResponse, detectRaceDate,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate } = globalThis[${JSON.stringify(key)}];\n${source}`).toString('base64'));
+        const route = await import('data:text/javascript;base64,' + Buffer.from(`const { auth, clerkClient, NextResponse, detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate } = globalThis[${JSON.stringify(key)}];\n${source}`).toString('base64'));
         return { route, oauthCalls: () => oauthCalls };
     } finally { delete globalThis[key]; }
 }
@@ -78,6 +79,23 @@ test('authenticated additions use validated multi-day dates and an exclusive cal
     assert.equal(writes.length, 1);
     assert.deepEqual(writes[0].start, { date: '2026-12-30' });
     assert.deepEqual(writes[0].end, { date: '2027-01-03' });
+    const saved=await response.json();
+    assert.equal(saved.id,'race');
+    assert.equal(saved.googleEventId,'fake-created-event');
+    assert.equal(saved.entry.end,'2027-01-03');
+});
+test('a calendar item saved under an older edition ID is returned without creating a duplicate', async t => {
+    const old = {id:'provider-key',summary:'Granfondo',start:{date:'2027-05-23'},end:{date:'2027-05-24'}};
+    t.mock.method(globalThis,'fetch',async (url,opts={})=>{
+        assert.notEqual(opts.method,'POST');
+        if(url.endsWith('/users/me/calendarList')) return Response.json({items:[{summary:'Cycling Calendar backup',id:'other'},{summary:'Cycling Calendar',id:'dedicated'}]});
+        assert.ok(url.includes('/dedicated/'));
+        const key=new URL(url).searchParams.get('privateExtendedProperty');
+        return Response.json({items:key==='cyclingCalendarEventId=old'?[old]:[{status:'cancelled'}]});
+    });
+    const {route}=await calendarRoute('user');
+    const response=await route.POST(request({event:{id:'new',_allIds:['new','old'],date:'23 MAI 2027'}}));
+    assert.deepEqual(await response.json(),{success:true,message:'exists',calendar:'dedicated',id:'old',googleEventId:old.id,entry:calendarEntry(old)});
 });
 test('missing Google authorisation returns a permission error without writing a calendar', async t => {
     t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected external request'));
