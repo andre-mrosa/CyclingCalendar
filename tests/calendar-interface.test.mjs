@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthCollection, nextPersonalEvent, publishedLocationOptions, calendarReturnPath, upcomingRelatedEvents } from '../app/utils/calendarInterface.js';
+import { monthCollection, nextPersonalEvent, publishedLocationOptions, calendarReturnPath, upcomingRelatedEvents, withCalendarAliases } from '../app/utils/calendarInterface.js';
+import { calendarMarked } from '../app/utils/registrationReminders.js';
+
+test('calendar state follows an edition across direct links without changing the displayed record', () => {
+    const catalogue = [{id:'new',_allIds:['new','old'],title:'Current listing'}];
+    for (const id of ['old','new']) {
+        const event=withCalendarAliases({id,title:'Source record'},catalogue);
+        assert.equal(event.id,id);
+        assert.equal(event.title,'Source record');
+        for (const prior of ['old','new']) assert.equal(calendarMarked(new Set([prior]),id,'event',event._allIds),true);
+    }
+    assert.deepEqual(withCalendarAliases({id:'another'},catalogue),{id:'another'});
+});
 import { filterEvents } from '../app/utils/filterEvents.js';
 import { normalizeSearch, savedSearchMatches } from '../app/utils/savedSearches.js';
 import { removePersonalEvent } from '../app/utils/personalCollection.js';
