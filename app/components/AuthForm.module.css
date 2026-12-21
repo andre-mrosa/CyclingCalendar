@@ -1,0 +1,138 @@
+.page {
+    --edge:clamp(28px,4vw,82px);
+    --accent:var(--site-accent);
+    --accent-text:#fff;
+    min-height:100svh;
+    display:grid;
+    grid-template-columns: minmax(0,1.05fr) minmax(480px,1fr);
+    color:var(--foreground);
+    background:var(--site-surface);
+    font-size:14px;
+}
+:global(.dark) .page { --accent-text:#10221b; }
+.cover {
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding:clamp(28px,5vh,64px) var(--edge) clamp(44px,8vh,118px);
+    color:white;
+    background:
+        linear-gradient(180deg,rgba(8,28,21,.67),rgba(8,28,21,.02) 32%,rgba(5,25,18,.24) 48%,rgba(3,27,19,.97)),
+        #163f32 url('/cycling-login.webp') 82% center /cover no-repeat;
+}
+.brand,.tools,.tools a,.locale,.tools button,.connect,.remember,.form button,.divider,.help summary {
+    display:flex;
+    align-items:center;
+}
+.brand {
+    width:fit-content;
+    gap:10px;
+    font-size:21px;
+    font-weight:690;
+    letter-spacing:-.05em;
+}
+.brand svg,.caption span,.caption svg { color:#b9e8c9; }
+.caption p {
+    font-size:clamp(44px,5vw,97px);
+    font-weight:630;
+    line-height:1.04;
+    letter-spacing:-.064em;
+    text-wrap:balance;
+}
+.caption svg { margin-top:clamp(30px,5vh,78px); width:min(100%,550px); }
+.panel {
+    display:grid;
+    grid-template-rows:auto 1fr auto;
+    padding:clamp(24px,5vh,64px) var(--edge) 25px;
+}
+.tools { gap:16px; }
+.tools a,.locale,.tools button,.legal a {
+    gap:7px;
+    font-weight:530;
+    color:var(--site-muted);
+    font-size:13px;
+    min-height:36px;
+}
+.tools a:hover,.tools button:hover,.locale:hover,.legal a:hover,.help summary:hover { color:var(--accent); }
+.locale { margin-left:auto; position:relative; gap:5px; }
+.locale select { opacity:0; position:absolute; inset:0; width:100%; cursor:pointer; }
+.locale:focus-within { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
+.tools button { width:36px; justify-content:center; border-radius:50%; background:var(--site-soft); color:var(--foreground); }
+.form { margin:auto; padding:40px 0; width:min(100%,400px); min-width:0; }
+.form h1 { font-size:clamp(34px,3vw,48px); line-height:1.1; font-weight:690; letter-spacing:-.055em; }
+.intro { color:var(--site-muted); margin:10px 0 28px; font-size:15px; line-height:1.5; overflow-wrap:anywhere; }
+.intro strong { font-weight:600; color:var(--foreground); }
+.form button { gap:10px; font-weight:610; justify-content:center; transition:background .16s, border-color .16s, transform .15s; }
+.form button:disabled { opacity:.62; cursor:progress; }
+.form button:active:not(:disabled) { transform:scale(.987); }
+.primary,.google,.field input {
+    width:100%;
+    border:1px solid var(--site-line);
+    border-radius:12px;
+    height:52px;
+    font-size:15px;
+}
+.google { background:var(--site-surface); box-shadow:0 2px 4px #0e241407; }
+.google:hover { background:var(--site-soft); border-color:var(--site-line-strong); }
+.connect,.remember { position:relative; gap:9px; cursor:pointer; min-height:44px; font-size:13px; font-weight:480; }
+.connect { color:var(--site-muted); margin-top:4px; padding:0 3px; }
+.connect>svg { flex-shrink:0; }
+.connect input,.remember input { position:absolute; opacity:0; width:1px; height:1px; }
+.connect span,.remember span { flex-shrink:0; transition:background .18s; }
+.connect span { margin-left:auto; width:34px; padding:3px; border-radius:20px; background:var(--site-line-strong); }
+.connect span::after { display:block; content:""; width:14px; height:14px; border-radius:50%; background:#fff; transition:transform .18s; }
+.connect input:checked+span { background:var(--accent); }
+.connect input:checked+span::after { transform:translateX(14px); background:var(--accent-text); }
+.form input:focus-visible+span { outline:2px solid var(--accent); outline-offset:3px; }
+.divider { gap:14px; margin:15px 0 21px; font-size:13px; color:var(--site-muted); }
+.divider::before,.divider::after { content:""; flex:1; height:1px; background:var(--site-line); }
+.field { display:grid; gap:8px; font-weight:600; }
+.field>span { position:relative; }
+.field svg { position:absolute; top:50%; transform:translateY(-50%); left:16px; color:var(--site-muted); }
+.field input { padding:0 16px 0 44px; background:transparent; color:var(--foreground); font-size:16px; font-weight:420; }
+.field input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent); }
+.field input::placeholder { color:var(--site-muted); opacity:.85; }
+.field input.code { padding:0; text-align:center; font-size:26px; letter-spacing:.34em; font-variant-numeric:tabular-nums; }
+.field small,.help,.legal { color:var(--site-muted); font-weight:400; font-size:13px; }
+.primary { margin-top:14px; background:var(--accent); color:var(--accent-text); border:none; }
+.primary:hover { background:color-mix(in srgb,var(--accent) 88%,var(--foreground)); }
+.remember { margin-top:9px; }
+.remember span { width:17px; height:17px; display:grid; place-items:center; border:1px solid var(--site-line-strong); border-radius:5px; color:transparent; }
+.remember input:checked+span { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+.help,.change { margin:18px auto 0; text-align:center; }
+.help summary { justify-content:center; gap:5px; list-style:none; cursor:pointer; min-height:32px; }
+.help summary::-webkit-details-marker { display:none; }
+.help[open] svg { transform:rotate(180deg); }
+.help p { padding:6px 12px; }
+.change { color:var(--accent); min-height:40px; }
+.error { color:#bd3025; font-size:14px; margin-top:12px; }
+:global(.dark) .error { color:#ffada5; }
+.legal { text-align:center; }
+.legal a { display:inline-flex; align-items:center; font-weight:430; font-size:12px; }
+@media(max-width:850px) {
+    .page { display:flex; flex-direction:column; }
+    .cover { padding:20px 24px; min-height:clamp(136px,21svh,200px); background-position:center,76% 32%; background-image:linear-gradient(105deg,rgba(3,28,19,.87),rgba(1,20,13,.46) 54%,transparent 95%),url('/cycling-login.webp'); }
+    .brand { font-size:18px; gap:8px; }
+    .brand svg { width:30px; }
+    .caption { display:none; }
+    .panel { position:relative; flex:1; margin-top:-20px; padding:14px 24px max(10px,env(safe-area-inset-bottom)); border-radius:22px 22px 0 0; background:var(--site-surface); }
+    .tools,.form { width:min(100%,420px); margin-inline:auto; }
+    .tools { gap:12px; }
+    .form { padding:25px 0 16px; }
+    .intro { font-size:14px; margin:7px 0 20px; }
+    .google,.primary,.field input { height:48px; }
+    .divider { margin:8px 0 14px; }
+    .help,.change { margin-top:8px; }
+    .remember { margin-top:5px; }
+}
+@media(max-width:850px) and (max-height:740px) {
+    .cover { min-height:104px; padding-top:14px; }
+    .form { padding:12px 0 0; }
+    .form h1 { font-size:29px; }
+    .intro { margin-bottom:15px; }
+}
+@media(max-width:375px) {
+    .panel { padding-inline:17px; }
+    .tools,.connect { gap:6px; }
+    .tools a,.connect,.remember { font-size:12px; }
+}
