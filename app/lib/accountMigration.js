@@ -39,3 +39,32 @@ export async function inspectAccounts(client) {
     }
     return {counts,rows};
 }
+
+// An all-or-nothing first import. Never replace local accounts, re-enable
+// deleted accounts or copy password hashes, sessions or provider tokens.
+export async function importAccounts(db, inventory) {
+    const {counts, rows}=inventory;
+    if (!rows.length || counts.total !== rows.length ||
+        ['mfa','blocked','unverified','conflict','unsupported'].some(k=>counts[k])) throw Error('Review required');
+    return db.$transaction(async tx=>{
+        if(await tx.ccUser.count()) throw Error('Already initialized');
+        for(const {user,email,subject} of rows) {
+            const {favorites=[],favoriteEditionExclusions=[]}=user.unsafeMetadata || {};
+            if (![favorites,favoriteEditionExclusions].every(a=>Array.isArray(a)&&a.every(s=>typeof s==='string'))) throw Error('Review favorites');
+            const privateData = {};
+            if(user.privateMetadata?.calendarSubscriptionToken) privateData.calendarSubscriptionToken=user.privateMetadata.calendarSubscriptionToken;
+            const publicData = {};
+            for(const k of ['role','deletionRequested','deletionType','deletionRequestedAt','dataClearedAt']) {
+                if(user.publicMetadata?.[k]!=null) publicData[k]=user.publicMetadata[k];
+            }
+            await tx.ccUser.create({data:{
+                id:user.id,email,emailVerified:true,createdAt:new Date(user.createdAt),
+                name:[user.firstName,user.lastName].filter(Boolean).join(' ') || user.username || email.split('@')[0],
+                profile:{create:{privateData,publicData,favorites:{favorites,favoriteEditionExclusions},
+                    lastSignInAt:user.lastSignInAt ? new Date(user.lastSignInAt) : null}},
+                ...(subject?{accounts:{create:{id:crypto.randomUUID(),providerId:'google',accountId:subject}}}:{})
+            }});
+        }
+        return rows.length;
+    },{isolationLevel:'Serializable'});
+}

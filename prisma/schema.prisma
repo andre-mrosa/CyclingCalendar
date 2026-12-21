@@ -343,3 +343,78 @@ model FavoriteChangeRun {
   day String @id
   createdAt DateTime @default(now())
 }
+
+// Better Auth and application metadata use separate tables. Profile fields
+// are never part of the session returned by the authentication library.
+model CcUser {
+  id            String @id
+  name          String
+  email         String @unique
+  emailVerified Boolean @default(false)
+  image         String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @db.Timestamptz(3)
+  sessions      CcSession[]
+  accounts      CcAccount[]
+  profile       CcProfile?
+}
+
+model CcProfile {
+  userId String @id
+  user CcUser @relation(fields:[userId], references:[id], onDelete:Cascade)
+  publicData Json @default("{}")
+  privateData Json @default("{}")
+  favorites Json @default("{}")
+  lastSignInAt DateTime? @db.Timestamptz(3)
+}
+
+model CcSession {
+  id String @id
+  token String @unique
+  userId String
+  user CcUser @relation(fields:[userId], references:[id], onDelete:Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  ipAddress String?
+  userAgent String?
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model CcAccount {
+  id String @id
+  accountId String
+  providerId String
+  userId String
+  user CcUser @relation(fields:[userId], references:[id], onDelete:Cascade)
+  accessToken String?
+  refreshToken String?
+  idToken String?
+  accessTokenExpiresAt DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope String?
+  password String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([providerId,accountId])
+  @@unique([userId,providerId])
+}
+
+model CcVerification {
+  id String @id
+  identifier String
+  value String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([identifier])
+  @@index([expiresAt])
+}
+
+model CcRateLimit {
+  id String @id
+  key String @unique
+  count Int
+  lastRequest BigInt
+}
