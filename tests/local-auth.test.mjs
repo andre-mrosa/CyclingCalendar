@@ -126,7 +126,8 @@ test('migration preserves identity and favorites without leaking private data, a
     assert.equal(data.id,user.id);
     assert.equal(data.accounts.create.accountId,'subject');
     assert.equal(data.profile.create.privateData.calendarSubscriptionToken,'private');
-    const profile=publicProfile({...data,profile:data.profile.create});
+    const profile=publicProfile({...data,profile:data.profile.create,accounts:[data.accounts.create]});
+    assert.equal(profile.calendarConnected,false);
     assert.deepEqual(profile.unsafeMetadata.favorites,['a']);
     assert.doesNotMatch(JSON.stringify(profile),/private|admin|subject/);
     await assert.rejects(importAccounts(db,inventory));

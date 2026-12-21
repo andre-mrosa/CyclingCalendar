@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {useTheme} from 'next-themes';
-import {ArrowLeft, ArrowRight, Bike, CalendarDays, Check, ChevronDown, Globe2, LoaderCircle, Mail, Moon, Sun} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Bike, Check, ChevronDown, Globe2, LoaderCircle, Mail, Moon, Sun} from 'lucide-react';
 import {useClientReady} from '../hooks/useBrowserState';
 import {useTranslation} from '../i18n/useTranslation';
 import {loginText} from '../i18n/loginCopy';
@@ -63,14 +63,14 @@ function Login({t,tr}){
     const params=new URLSearchParams(location.search);
     const [email,setEmail]=useState(''),[code,setCode]=useState(''),[sent,setSent]=useState(false);
     const [busy,setBusy]=useState(false),[error,setError]=useState(params.has('error')?'googleError':'');
-    const [remember,setRemember]=useState(true),[calendar,setCalendar]=useState(params.has('calendar'));
+    const [remember,setRemember]=useState(true);
     const path=returnPath(params.get('next')||params.get('redirect_url'),location.origin);
     async function submit(google){
         if(busy)return;
         setBusy(google?'google':'email');setError('');
         try{
             if(google){
-                const result=await accountRequest('/api/auth/sign-in/social',{path,remember,calendar});
+                const result=await accountRequest('/api/auth/sign-in/social',{path,remember});
                 location.assign(result.url);
             }else if(!sent){
                 await accountRequest('/api/auth/email-otp/send-verification-otp',{email});
@@ -91,11 +91,6 @@ function Login({t,tr}){
             <button type="button" className={styles.google} disabled={!!busy} onClick={()=>submit(true)}>
                 {busy==='google'?spinner:<GoogleMark/>}{tr('google')}
             </button>
-            <label className={styles.connect}>
-                <CalendarDays size={17} aria-hidden="true"/>{tr('calendar')}
-                <input type="checkbox" checked={calendar} disabled={!!busy} onChange={e=>setCalendar(e.target.checked)}/>
-                <span aria-hidden="true"/>
-            </label>
             <div className={styles.divider}>{tr('or')}</div>
             <label className={styles.field}>Email
                 <span><Mail size={18} aria-hidden="true"/>

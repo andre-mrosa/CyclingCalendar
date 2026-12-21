@@ -38,19 +38,15 @@ export async function GET(req) {
 
         let token;
         try {
-            const client = typeof directory === 'function' ? await directory() : directory;
-            let response;
-            try {
-                response = await client.users.getUserOauthAccessToken(userId, 'google');
-            } catch {
-                response = await client.users.getUserOauthAccessToken(userId, 'oauth_google');
-            }
+            const client = await directory();
+            const response = await client.users.getUserOauthAccessToken(userId);
             const tokens = response?.data || response;
             if (Array.isArray(tokens) && tokens.length > 0) {
                 token = tokens[0].token;
             }
         } catch (e) {
-            console.error("Error fetching OAuth token for calendar events:", e);
+            const reconnect=e?.body?.code==='FAILED_TO_GET_ACCESS_TOKEN';
+            return NextResponse.json({success:false,error:reconnect?'GOOGLE_CALENDAR_RECONNECT':'GOOGLE_CALENDAR_UNAVAILABLE'},{status:503});
         }
 
         if (!token) {
@@ -71,8 +67,10 @@ export async function GET(req) {
         });
 
         if (!calRes.ok) {
-            const errText = await calRes.text();
-            console.warn("Google Calendar list error:", errText);
+            const denied=calRes.status===403 && (await calRes.json().catch(()=>null))?.error?.errors?.some(
+                item=>item.reason==='insufficientPermissions');
+            if(calRes.status===401 || denied)
+                return NextResponse.json({success:false,error:'GOOGLE_CALENDAR_RECONNECT'},{status:403});
             return NextResponse.json({ success: false, error: 'GOOGLE_CALENDAR_UNAVAILABLE' }, { status: 503 });
         }
 

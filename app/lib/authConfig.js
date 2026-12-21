@@ -31,7 +31,7 @@ export function createLogin(database, env, {temporary=false, consent=false, send
         },
         socialProviders:{google:{
             clientId:env.GOOGLE_CLIENT_ID,clientSecret:env.GOOGLE_CLIENT_SECRET,
-            accessType:'offline', prompt:consent?'consent':'select_account',
+            accessType:'offline', includeGrantedScopes:true, prompt:consent?'consent':'select_account',
             // Better Auth leaves the initial scope string unchanged at subsequent
             // sign-ins. Use grants from Google's token exchange, never request input.
             getAccountFields:tokens=>({calendarGranted:calendarScopes.every(scope=>tokens.scopes?.includes(scope))}),

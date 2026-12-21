@@ -13,7 +13,7 @@ A aplicação usa Better Auth e PostgreSQL. O identificador de uma conta migrada
 
 A opção de manter a sessão cria um cookie persistente e uma sessão de 365 dias. A consulta do perfil renova o prazo no máximo uma vez por dia. Sem a opção, o cookie é temporário e o servidor limita a sessão a 24 horas. O indicador `cycling_active` apenas evita pedidos anónimos. Todas as operações autenticadas validam o cookie HttpOnly no servidor e a sessão na base de dados. As alterações administrativas exigem uma sessão criada nos últimos 30 minutos.
 
-A entrada por Google pede as permissões de calendário apenas quando escolhidas. Também se pode ligar o calendário a partir do menu de conta com o mesmo email verificado. A migração não transporta tokens OAuth nem sessões. Cada dispositivo precisa de entrar uma vez. A opção de terminar outras sessões encontra-se no menu de conta.
+A entrada normal não pede permissões novas de calendário. A ligação é opcional no menu de conta após iniciar sessão e requer o mesmo email verificado. A migração não transporta tokens OAuth nem sessões. Cada dispositivo precisa de entrar uma vez. A opção de terminar outras sessões encontra-se no menu de conta.
 
 ## Operação após a migração
 

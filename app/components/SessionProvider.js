@@ -1,7 +1,8 @@
 'use client';
 import {createContext,useContext,useMemo,useRef,useState,cloneElement} from 'react';
 import {useRouter} from 'next/navigation';
-import { LogOut, UserRound, X } from 'lucide-react';
+import { CalendarCheck, CalendarPlus, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
+import {calendarConnection,calendarKey,fetchCalendar} from '../utils/calendarConnection';
 import useSWR from 'swr';
 import {useTranslation} from '../i18n/useTranslation';
 import {loginText} from '../i18n/loginCopy';
@@ -45,6 +46,11 @@ export function AccountButton({settings,help}){
     const modal=useRef(null);
     const [opened,setOpened]=useState(false),[failed,setFailed]=useState(false);
     const {data:devices,mutate,error}=useSWR(opened&&user?['/api/account/devices',user.id]:null,([path])=>accountRequest(path));
+    // Reuse the agenda cache for this account, without fetching events on menu open.
+    const agenda=useSWR(calendarKey(opened&&user?.calendarConnected?user.id:null),fetchCalendar,{
+        revalidateOnMount:false,revalidateOnFocus:false,revalidateOnReconnect:false,shouldRetryOnError:false,
+    });
+    const connection=calendarConnection(user,agenda.data,agenda.error);
     const close=()=>modal.current?.close();
     async function connect(){
         setFailed(false);
@@ -78,7 +84,17 @@ export function AccountButton({settings,help}){
             <div className="grid">
                 <button className={button} onClick={()=>{close();settings();}}>{t('nav_settings')}</button>
                 <button className={button} onClick={()=>{close();help();}}>{t('nav_help')}</button>
-                <button type="button" className={button} onClick={connect}>{tr('calendar')}</button>
+                {connection==='connected'?(
+                    <span className="flex items-center gap-2 py-2 text-brand font-semibold">
+                        <CalendarCheck size={17} aria-hidden="true"/>{tr('connected')}
+                    </span>
+                ):connection&&(
+                    <button type="button" className={button+' flex items-center gap-2'} disabled={agenda.isValidating}
+                        onClick={connection==='checkCalendar'?()=>agenda.mutate():connect}>
+                        {connection==='calendar'?<CalendarPlus size={17} aria-hidden="true"/>:<RefreshCw size={17} aria-hidden="true"/>}
+                        {tr(connection)}
+                    </button>
+                )}
             </div>
             <h3 className="mt-4 mb-2 font-bold">{tr('devices')}</h3>
             {devices?.map(d=><div key={d.id} className="flex gap-3 justify-between py-2 border-t border-current/10 items-center text-xs">

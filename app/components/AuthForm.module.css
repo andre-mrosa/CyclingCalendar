@@ -20,7 +20,7 @@
         linear-gradient(180deg,rgba(8,28,21,.67),rgba(8,28,21,.02) 32%,rgba(5,25,18,.24) 48%,rgba(3,27,19,.97)),
         #163f32 url('/cycling-login.webp') 82% center /cover no-repeat;
 }
-.brand,.tools,.tools a,.locale,.tools button,.connect,.remember,.form button,.divider,.help summary {
+.brand,.tools,.tools a,.locale,.tools button,.remember,.form button,.divider,.help summary {
     display:flex;
     align-items:center;
 }
@@ -74,17 +74,11 @@
 }
 .google { background:var(--site-surface); box-shadow:0 2px 4px #0e241407; }
 .google:hover { background:var(--site-soft); border-color:var(--site-line-strong); }
-.connect,.remember { position:relative; gap:9px; cursor:pointer; min-height:44px; font-size:13px; font-weight:480; }
-.connect { color:var(--site-muted); margin-top:4px; padding:0 3px; }
-.connect>svg { flex-shrink:0; }
-.connect input,.remember input { position:absolute; opacity:0; width:1px; height:1px; }
-.connect span,.remember span { flex-shrink:0; transition:background .18s; }
-.connect span { margin-left:auto; width:34px; padding:3px; border-radius:20px; background:var(--site-line-strong); }
-.connect span::after { display:block; content:""; width:14px; height:14px; border-radius:50%; background:#fff; transition:transform .18s; }
-.connect input:checked+span { background:var(--accent); }
-.connect input:checked+span::after { transform:translateX(14px); background:var(--accent-text); }
+.remember { position:relative; gap:9px; cursor:pointer; min-height:44px; font-size:13px; font-weight:480; }
+.remember input { position:absolute; opacity:0; width:1px; height:1px; }
+.remember span { flex-shrink:0; transition:background .18s; }
 .form input:focus-visible+span { outline:2px solid var(--accent); outline-offset:3px; }
-.divider { gap:14px; margin:15px 0 21px; font-size:13px; color:var(--site-muted); }
+.divider { gap:14px; margin:23px 0 21px; font-size:13px; color:var(--site-muted); }
 .divider::before,.divider::after { content:""; flex:1; height:1px; background:var(--site-line); }
 .field { display:grid; gap:8px; font-weight:600; }
 .field>span { position:relative; }
@@ -121,7 +115,7 @@
     .form { padding:25px 0 16px; }
     .intro { font-size:14px; margin:7px 0 20px; }
     .google,.primary,.field input { height:48px; }
-    .divider { margin:8px 0 14px; }
+    .divider { margin:17px 0 14px; }
     .help,.change { margin-top:8px; }
     .remember { margin-top:5px; }
 }
@@ -133,6 +127,6 @@
 }
 @media(max-width:375px) {
     .panel { padding-inline:17px; }
-    .tools,.connect { gap:6px; }
-    .tools a,.connect,.remember { font-size:12px; }
+    .tools { gap:6px; }
+    .tools a,.remember { font-size:12px; }
 }

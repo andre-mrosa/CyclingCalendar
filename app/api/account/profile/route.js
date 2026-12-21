@@ -14,7 +14,12 @@ export async function GET(request) {
         response.headers.append('set-cookie','cycling_active=; Path=/; Max-Age=0; SameSite=Lax');
         return response;
     }
+    const now=new Date();
     const row=await prisma.ccUser.findUnique({where:{id:userId},include:{
+        accounts:{where:{providerId:'google',calendarGranted:true,accessToken:{not:null},
+            OR:[{accessTokenExpiresAt:null},{accessTokenExpiresAt:{gt:now}},
+                {refreshToken:{not:null},OR:[{refreshTokenExpiresAt:null},{refreshTokenExpiresAt:{gt:now}}]}]},
+            select:{calendarGranted:true}},
         profile:true,sessions:{where:{id:sessionId},select:{createdAt:true,expiresAt:true,updatedAt:true}}
     }});
     const session=row?.sessions[0];

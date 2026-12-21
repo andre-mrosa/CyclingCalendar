@@ -13,7 +13,8 @@ export function accountView(row) {
 }
 export function publicProfile(row) {
     const {id,fullName,primaryEmailAddress,emailAddresses,primaryEmailAddressId,unsafeMetadata}=accountView(row);
-    return {id,fullName,primaryEmailAddress,emailAddresses,primaryEmailAddressId,unsafeMetadata};
+    const calendarConnected=row.accounts?.some(account=>account.calendarGranted===true)??false;
+    return {id,fullName,primaryEmailAddress,emailAddresses,primaryEmailAddressId,unsafeMetadata,calendarConnected};
 }
 export function accountDirectory(db, getLogin) {
     const include={profile:true};

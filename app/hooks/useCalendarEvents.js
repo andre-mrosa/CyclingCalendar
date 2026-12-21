@@ -5,22 +5,16 @@ import { useUser } from '@/app/components/SessionProvider';
 import { useMemo, useCallback, useEffect } from 'react';
 import { useOnline, useStoredString, writeStored } from './useBrowserState';
 import {calendarMarked} from '../utils/registrationReminders';
-import {fetchJsonDeadline} from '../utils/fetchJsonDeadline';
-
-const fetcher = async ([url]) => {
-    const {response,data}=await fetchJsonDeadline(url);
-    if (!response.ok || !data.success) throw new Error('Calendar unavailable');
-    return data;
-};
+import {calendarKey,fetchCalendar} from '../utils/calendarConnection';
 
 export function useCalendarEvents() {
     const { isSignedIn, user } = useUser();
-    const userId = isSignedIn && user ? user.id : null;
+    const userId = isSignedIn && user?.calendarConnected ? user.id : null;
     const cacheKey = userId ? `cycling_agenda_${userId}` : null;
 
     const { data: remoteData, error, mutate, isLoading } = useSWR(
-        userId ? ['/api/calendar/events', userId] : null,
-        fetcher,
+        calendarKey(userId),
+        fetchCalendar,
         {
             revalidateOnFocus: true,
             revalidateOnReconnect: true,
