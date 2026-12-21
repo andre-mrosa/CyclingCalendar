@@ -11,24 +11,9 @@ async function load(path, deps) {
     finally { delete globalThis[key]; }
 }
 
-test('webhook fails closed without secret/signature and never erases on forged requests', async () => {
-    const original = process.env.CLERK_WEBHOOK_SECRET;
-    let erases = 0;
-    try {
-        for (const scenario of ['missing-secret', 'missing-signature', 'forged-signature', 'invalid-id', 'valid']) {
-            if (scenario === 'missing-secret') delete process.env.CLERK_WEBHOOK_SECRET;
-            else process.env.CLERK_WEBHOOK_SECRET = 'mock';
-            const route = await load('../app/api/webhooks/clerk/route.js', {
-                headers: async () => new Headers(scenario === 'missing-signature' ? {} : { 'svix-id': 'x', 'svix-timestamp': 'x', 'svix-signature': 'x' }),
-                Webhook: class { verify() { if (scenario === 'forged-signature') throw Error('Invalid'); return { type: 'user.deleted', data: { id: scenario === 'invalid-id' ? undefined : 'user_target' } }; } },
-                prisma: {}, eraseAccountActivity: async (_, id) => { assert.equal(id, 'user_target'); erases++; },
-                logWarn: () => {}, logError: () => {},
-            });
-            const result = await route.POST(new Request('https://site.test/api/webhooks/clerk', { method: 'POST', body: '{}' }));
-            assert.equal(result.status, scenario === 'missing-secret' ? 503 : scenario === 'valid' ? 200 : 400);
-            assert.equal(erases, scenario === 'valid' ? 1 : 0);
-        }
-    } finally { if (original === undefined) delete process.env.CLERK_WEBHOOK_SECRET; else process.env.CLERK_WEBHOOK_SECRET = original; }
+test('retired webhook cannot erase migrated accounts', async () => {
+    const route = await import('../app/api/webhooks/clerk/route.js');
+    assert.equal((await route.POST()).status,410);
 });
 
 test('erasure is transactionally scoped to the requested account and minimises the request record', async () => {

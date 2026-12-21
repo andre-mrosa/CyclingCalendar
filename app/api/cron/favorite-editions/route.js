@@ -1,4 +1,4 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { Prisma } from '@prisma/client';
 import { Resend } from 'resend';
 import { prisma } from '@/app/lib/db';
@@ -12,7 +12,7 @@ export async function GET(request) {
     if (!process.env.CRON_SECRET) return response({ success: false, error: 'Cron authentication unavailable' }, 503);
     if (request.headers.get('authorization') !== 'Bearer ' + process.env.CRON_SECRET) return response({ success: false, error: 'Unauthorized' }, 401);
     try {
-        const [client, events, rows] = await Promise.all([clerkClient(), getPublicCalendarEvents(),
+        const [client, events, rows] = await Promise.all([directory(), getPublicCalendarEvents(),
             prisma.favoriteEditionPreference.findMany({ where: { follow: true }, orderBy: { checkedAt: 'asc' }, take: 100 })]);
         const available = editionEmailAvailable();
         const resend = available ? new Resend(process.env.RESEND_API_KEY) : null;

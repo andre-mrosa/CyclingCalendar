@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { usePathname } from 'next/navigation';
 import { useTranslation } from '../i18n/useTranslation';
 import { PUSH_ONBOARDING_KEY, shouldOfferPush } from '../utils/pushOnboarding';

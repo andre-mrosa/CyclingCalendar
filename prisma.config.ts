@@ -10,7 +10,7 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    url: process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL,
-    directUrl: process.env.POSTGRES_URL_NON_POOLING || process.env.DATABASE_URL,
+    // Schema migrations use a session-scoped advisory lock.
+    url: process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL,
   }
 });

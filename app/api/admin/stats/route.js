@@ -1,5 +1,5 @@
 import { prisma } from '@/app/lib/db';
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { requireAdmin } from '@/app/lib/auth-helpers';
 import { analyticsSince } from '@/app/lib/analyticsAggregate';
 import { buildEventInventory, PUBLISHED_EVENTS_WHERE } from '@/app/lib/admin/eventInventory';
@@ -51,7 +51,7 @@ export async function GET(request) {
             prisma.systemLog.count({ where: { level: 'ERROR', id: { not: { startsWith: 'operational-' } } } }).catch(() => null),
             (async () => {
                 try {
-                    const client = await clerkClient();
+                    const client = await directory();
                     if (typeof client.users.getCount === 'function') return await client.users.getCount();
                     const list = await client.users.getUserList({ limit: 1 });
                     return list?.totalCount ?? (Array.isArray(list) ? list.length : null);

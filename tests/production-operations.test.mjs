@@ -42,12 +42,12 @@ test('push scheduler targets enabled devices on their local day and the next loc
 
 test('external alert jobs require explicit ownership and production configuration',()=>{
     const {publicKey,privateKey} = webpush.generateVAPIDKeys();
-    const env = {ALERTS_DATABASE_URL:'postgres://test',CLERK_SECRET_KEY:'sk_live_fixture',RESEND_API_KEY:'re_fixture',
+    const env = {ALERTS_DATABASE_URL:'postgres://test',RESEND_API_KEY:'re_fixture',
         EDITION_ALERTS_FROM_EMAIL:'Calendar <test@example.org>',VAPID_PUBLIC_KEY:publicKey,VAPID_PRIVATE_KEY:privateKey};
     const config = {crons:[]};
     validateAlertJob('check',env,config);
     assert.throws(()=>validateAlertJob('check',{...env,VAPID_PRIVATE_KEY:webpush.generateVAPIDKeys().privateKey},config));
-    assert.throws(()=>validateAlertJob('check',{...env,CLERK_SECRET_KEY:'sk_test_fixture'},config));
+    assert.throws(()=>validateAlertJob('check',{...env,ALERTS_DATABASE_URL:''},config));
     for (const mode of ['email','push']) {
         assert.throws(()=>validateAlertJob(mode,env,config));
         const active = {...env,['EXTERNAL_'+mode.toUpperCase()+'_ENABLED']:'true'};

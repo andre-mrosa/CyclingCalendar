@@ -1,4 +1,4 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { logSystem, logWarn, logInfo, logError } from '@/app/lib/logger';
 import { getAuthUser, isMasterAdmin } from '@/app/lib/auth-helpers';
@@ -39,12 +39,12 @@ export async function POST(request) {
         let user = userObj;
         let client = null;
         try {
-            client = await clerkClient();
+            client = await directory();
             if (!user) {
                 user = await client.users.getUser(userId);
             }
         } catch (uErr) {
-            console.error('Error getting clerk client user:', uErr);
+            console.error('Error getting account:', uErr);
         }
 
         const primaryEmail = user.emailAddresses?.find(e => e.id === user.primaryEmailAddressId)?.emailAddress || user.emailAddresses?.[0]?.emailAddress || 'Sem email';
@@ -86,7 +86,7 @@ export async function POST(request) {
             }
         });
 
-        // Atualizar metadados no Clerk
+        // Atualizar metadados no serviço de contas
         await client.users.updateUserMetadata(userId, {
             publicMetadata: {
                 ...user.publicMetadata,
@@ -131,12 +131,12 @@ export async function DELETE() {
         let user = userObj;
         let client = null;
         try {
-            client = await clerkClient();
+            client = await directory();
             if (!user) {
                 user = await client.users.getUser(userId);
             }
         } catch (uErr) {
-            console.error('Error getting clerk client user in DELETE:', uErr);
+            console.error('Error getting account in DELETE:', uErr);
         }
 
         const primaryEmail = user?.emailAddresses?.find(e => e.id === user.primaryEmailAddressId)?.emailAddress || user?.emailAddresses?.[0]?.emailAddress || 'Sem email';

@@ -1,4 +1,4 @@
-import {auth,clerkClient} from '@clerk/nextjs/server';
+import {auth,directory} from '@/app/lib/sessionServer';
 import {prisma} from '@/app/lib/db';
 import {verifiedEmail} from '@/app/utils/favoriteAlerts';
 import {normalizeSubmission} from '@/app/lib/organizerSubmissions';
@@ -13,7 +13,7 @@ export async function POST(request){
     const {userId}=await auth();if(!userId)return privateJson({error:'Unauthorized'},401);
     try{
         const normalized=normalizeSubmission(await sameOriginJson(request));
-        const client=await clerkClient(),user=await client.users.getUser(userId),email=verifiedEmail(user);
+        const client=await directory(),user=await client.users.getUser(userId),email=verifiedEmail(user);
         if(!email)throw requestError(409,'Verified primary email required');
         const result=await prisma.$transaction(async tx=>{
             if(await tx.organizerSubmission.count({where:{userId,createdAt:{gte:new Date(Date.now()-86400000)}}})>=5)throw requestError(429,'Daily submission limit');

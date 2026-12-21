@@ -1,5 +1,5 @@
 import { calendarEntry } from '@/app/utils/calendarEntries';
-import { auth, getAuth, verifyToken, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -25,43 +25,7 @@ async function getTargetCalendarId(token) {
 
 export async function GET(req) {
     try {
-        let userId;
-
-        // 1. Try standard auth()
-        try {
-            const authData = await auth();
-            userId = authData?.userId;
-        } catch {
-            // Middleware bypassed or not yet initialized
-        }
-
-        // 2. Try getAuth(req)
-        if (!userId) {
-            try {
-                const authData = getAuth(req);
-                userId = authData?.userId;
-            } catch {
-                // Ignore
-            }
-        }
-
-        // 3. Fallback: direct JWT cookie verification via Clerk secret key
-        if (!userId) {
-            try {
-                const sessionCookie = req.cookies?.get?.('__session')?.value;
-                const authHeader = req.headers?.get?.('authorization')?.replace(/^Bearer\s+/i, '');
-                const tokenToVerify = sessionCookie || authHeader;
-
-                if (tokenToVerify) {
-                    const verified = await verifyToken(tokenToVerify, {
-                        secretKey: process.env.CLERK_SECRET_KEY,
-                    });
-                    userId = verified?.sub;
-                }
-            } catch {
-                // Ignore
-            }
-        }
+        const {userId}=await auth();
 
         if (!userId) {
             return NextResponse.json({ 
@@ -74,7 +38,7 @@ export async function GET(req) {
 
         let token;
         try {
-            const client = typeof clerkClient === 'function' ? await clerkClient() : clerkClient;
+            const client = typeof directory === 'function' ? await directory() : directory;
             let response;
             try {
                 response = await client.users.getUserOauthAccessToken(userId, 'google');

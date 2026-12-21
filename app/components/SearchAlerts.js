@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {usePathname} from 'next/navigation';
-import {useUser} from '@clerk/nextjs';
+import {useUser} from '@/app/components/SessionProvider';
 import useSWR from 'swr';
 import {useTranslation} from '../i18n/useTranslation';
 import {trustText} from '../i18n/trustCopy';

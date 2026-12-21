@@ -59,9 +59,9 @@ test('only confirmed scraper saves stamp verification; merges retain the newest 
 
 test('alert preferences reject anonymous users, foreign origins and malformed consent', async () => {
     let userId = null;
-    globalThis.alertPreferenceTest = { auth: async () => ({ userId }), clerkClient: () => { throw Error('Must not access users'); }, prisma: {}, Prisma: {}, favoriteAlertEvents: () => [], planFavoriteAlerts, verifiedEmail };
+    globalThis.alertPreferenceTest = { auth: async () => ({ userId }), directory: () => { throw Error('Must not access users'); }, prisma: {}, Prisma: {}, favoriteAlertEvents: () => [], planFavoriteAlerts, verifiedEmail };
     const source = (await readFile(new URL('../app/api/alerts/preferences/route.js', import.meta.url), 'utf8')).replace(/^import .*;\r?\n/gm, '');
-    const route = await import('data:text/javascript;base64,' + Buffer.from('const { auth, clerkClient, prisma, Prisma, favoriteAlertEvents, planFavoriteAlerts, verifiedEmail } = globalThis.alertPreferenceTest;\n' + source).toString('base64'));
+    const route = await import('data:text/javascript;base64,' + Buffer.from('const { auth, directory, prisma, Prisma, favoriteAlertEvents, planFavoriteAlerts, verifiedEmail } = globalThis.alertPreferenceTest;\n' + source).toString('base64'));
     assert.equal((await route.GET()).status, 401);
     const request = (origin, body) => new Request('https://calendar.test/api/alerts/preferences', { method: 'PUT', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     assert.equal((await route.PUT(request('https://calendar.test', {}))).status, 401);

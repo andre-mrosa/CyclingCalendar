@@ -1,5 +1,5 @@
 'use client';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { useCallback, useEffect, useMemo } from 'react';
 import { readStored, writeStored, useStoredString, useOnline } from './useBrowserState';
 import { favoriteCacheKey as keyFor, favoritePendingKey as pendingFor, favoriteExclusionKey,

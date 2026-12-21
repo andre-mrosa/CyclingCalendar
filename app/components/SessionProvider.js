@@ -1,0 +1,92 @@
+'use client';
+import {createContext,useContext,useMemo,useRef,useState,cloneElement} from 'react';
+import {useRouter} from 'next/navigation';
+import { LogOut, UserRound, X } from 'lucide-react';
+import useSWR from 'swr';
+import {useTranslation} from '../i18n/useTranslation';
+import {loginText} from '../i18n/loginCopy';
+
+const Session=createContext(null);
+export const useUser=()=>useContext(Session);
+export async function accountRequest(path,body) {
+    const response=await fetch(path,{cache:'no-store',...(body?{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+    if(!response.ok)throw Object.assign(Error('Account request failed'),{status:response.status});
+    return response.json();
+}
+export default function SessionProvider({children}) {
+    const {data,error,mutate}=useSWR('/api/account/profile',path=>
+        document.cookie.split(/;\s*/).includes('cycling_active=1')?accountRequest(path):{user:null},{
+        dedupingInterval:30000,focusThrottleInterval:60000,errorRetryCount:1,
+    });
+    const value=useMemo(()=>{
+        const profile=data?.user;
+        const user=profile?{...profile,async update({unsafeMetadata}){
+            const {favorites,favoriteEditionExclusions}=unsafeMetadata;
+            await accountRequest('/api/account/profile',{userId:profile.id,favorites,favoriteEditionExclusions});
+            await mutate(old=>old?.user?.id===profile.id?{user:{...old.user,unsafeMetadata}}:old,{revalidate:false});
+        }}:null;
+        return {user,isLoaded:!!data||!!error,isSignedIn:!!user};
+    },[data,error,mutate]);
+    return <Session.Provider value={value}>{children}</Session.Provider>;
+}
+export function Show({when,children}){
+    const {isSignedIn,isLoaded}=useUser();
+    return isLoaded && isSignedIn===(when==='signed-in')?children:null;
+}
+export function SignInButton({children}) {
+    const router=useRouter();
+    return cloneElement(children,{onClick:()=>router.push('/sign-in?next='+encodeURIComponent(location.pathname+location.search+location.hash))});
+}
+
+export function AccountButton({settings,help}){
+    const {t,language}=useTranslation(),tr=k=>loginText(language,k);
+    const {user}=useUser();
+    const modal=useRef(null);
+    const [opened,setOpened]=useState(false),[failed,setFailed]=useState(false);
+    const {data:devices,mutate,error}=useSWR(opened&&user?['/api/account/devices',user.id]:null,([path])=>accountRequest(path));
+    const close=()=>modal.current?.close();
+    async function connect(){
+        setFailed(false);
+        try {
+            const result=await accountRequest('/api/auth/link-social',{path:location.pathname+location.search});
+            location.assign(result.url);
+        } catch {setFailed(true);}
+    }
+    async function end(id){
+        setFailed(false);
+        try{
+            if (!id) {
+                await accountRequest('/api/auth/sign-out',{});
+                window.location.replace('/');
+            } else {
+                await accountRequest('/api/account/devices',{id});
+                await mutate();
+            }
+        } catch {setFailed(true);}
+    }
+    const button='text-left py-2 font-semibold hover:underline';
+    return <>
+        <button type="button" className="rounded-full bg-brand-soft text-brand w-9 h-9 flex items-center justify-center" aria-label={t('nav_account')}
+            onClick={()=>{setOpened(true);modal.current.showModal();}}><UserRound size={19}/></button>
+        <dialog ref={modal} aria-label={t('nav_account')} onClose={()=>setOpened(false)}
+            className="m-auto bg-canvas text-ink border border-current/20 rounded-2xl p-6 w-[min(92vw,26rem)] max-h-[85dvh] backdrop:bg-black/50 text-sm text-left whitespace-normal">
+            <div className="flex items-center justify-between gap-4">
+                <strong className="text-lg">{t('nav_account')}</strong><button aria-label={tr('close')} onClick={close}><X size={20}/></button>
+            </div>
+            <p className="text-muted break-all mb-4">{user?.primaryEmailAddress?.emailAddress}</p>
+            <div className="grid">
+                <button className={button} onClick={()=>{close();settings();}}>{t('nav_settings')}</button>
+                <button className={button} onClick={()=>{close();help();}}>{t('nav_help')}</button>
+                <button type="button" className={button} onClick={connect}>{tr('calendar')}</button>
+            </div>
+            <h3 className="mt-4 mb-2 font-bold">{tr('devices')}</h3>
+            {devices?.map(d=><div key={d.id} className="flex gap-3 justify-between py-2 border-t border-current/10 items-center text-xs">
+                <span>{d.userAgent?.match(/Android|iPhone|iPad|Windows|Macintosh|Linux/i)?.[0]||'Web'} · {new Date(d.createdAt).toLocaleDateString(language)}</span>
+                {d.current?<span>{tr('current')}</span>:<button className="underline" onClick={()=>end(d.id)}>{tr('revoke')}</button>}
+            </div>)}
+            {(failed||error)&&<p role="alert">{tr('failure')}</p>}
+            <button type="button" className="flex gap-2 items-center text-brand mt-4 font-bold" onClick={()=>end()}><LogOut size={16}/>{tr('logout')}</button>
+        </dialog>
+    </>;
+}

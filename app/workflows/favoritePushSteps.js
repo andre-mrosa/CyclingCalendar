@@ -1,7 +1,7 @@
 export async function deliverFavoritePushBatch() {
     'use step';
-    const [{ prisma }, { clerkClient }, { getPublicCalendarEvents }, helpers, { sendPush }] = await Promise.all([
-        import('../lib/db.js'), import('@clerk/nextjs/server'), import('../lib/getPublicCalendarEvents.js'),
+    const [{ prisma }, { directory }, { getPublicCalendarEvents }, helpers, { sendPush }] = await Promise.all([
+        import('../lib/db.js'), import('../lib/sessionServer.js'), import('../lib/getPublicCalendarEvents.js'),
         import('../lib/favoritePush.js'), import('../lib/sendPush.js'),
     ]);
     if (!helpers.pushAvailable()) return { unavailable: true };
@@ -17,7 +17,7 @@ export async function deliverFavoritePushBatch() {
         const rows = await prisma.favoritePushSubscription.findMany({ where: { ...where, ...(cursor ? {id:{gt:cursor}} : {}) }, orderBy: { id: 'asc' }, take: 100 });
         for (const row of rows) {
             if (!helpers.pushDue(row, new Date())) continue;
-            client ||= await clerkClient();
+            client ||= await directory();
             events ||= await getPublicCalendarEvents();
             try {
                 const result = await helpers.processFavoritePush({ db: prisma, users: client.users, events, row, send: sendPush });

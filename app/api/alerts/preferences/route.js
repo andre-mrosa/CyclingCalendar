@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { Prisma } from '@prisma/client';
 import { favoriteAlertEvents } from '@/app/lib/favoriteAlertEvents';
@@ -22,7 +22,7 @@ export async function PUT(request) {
     if (!body || !['enabled', 'changes', 'deadlines'].every(key => typeof body[key] === 'boolean') || (body.enabled && !body.changes && !body.deadlines)) return response({ error: 'Invalid preferences' }, 400);
     if (body.enabled && !available()) return response({ error: 'Alerts unavailable' }, 503);
     try {
-        const client = await clerkClient();
+        const client = await directory();
         const user = await client.users.getUser(userId);
         if (body.enabled && !verifiedEmail(user)) return response({ error: 'Verified primary email required' }, 409);
         const existing = await prisma.favoriteAlert.findUnique({ where: { userId } });

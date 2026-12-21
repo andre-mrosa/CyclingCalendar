@@ -1,4 +1,4 @@
-import { auth, currentUser, clerkClient } from '@clerk/nextjs/server';
+import { auth, currentUser, directory } from '@/app/lib/sessionServer';
 
 export function getMasterAdminEmails() {
     const configured = (process.env.MASTER_ADMIN_EMAIL || '').split(',').map(value => value.trim()).filter(Boolean);
@@ -22,7 +22,7 @@ export function getUserRole(user) {
 }
 
 export async function getAuthUser() {
-    // Only Clerk may establish identity. Decoding a JWT does not verify it.
+    // Only a verified session may establish identity. Decoding a JWT does not verify it.
     const authSession = await auth();
     const userId = authSession?.userId || null;
     const userObj = userId ? await currentUser() : null;
@@ -31,14 +31,15 @@ export async function getAuthUser() {
     return { userId, userObj, authSession, claimsEmail: primary?.emailAddress || '', claimsUsername: '' };
 }
 
-export async function requireAdmin() {
+export async function requireAdmin({fresh=false}={}) {
     try {
-        const { userId, userObj } = await getAuthUser();
+        const { userId, userObj, authSession } = await getAuthUser();
         if (!userId) return { authorized: false, status: 401, error: 'Sessão não iniciada. Por favor faz login.' };
-        const user = userObj || await (await clerkClient()).users.getUser(userId);
+        const user = userObj || await (await directory()).users.getUser(userId);
         if (!user || user.id !== userId) return { authorized: false, status: 401, error: 'Utilizador não encontrado no sistema de autenticação.' };
         const role = getUserRole(user);
         if (role === 'user') return { authorized: false, status: 403, userId, error: 'Acesso restrito: Esta operação requer privilégios de Administrador.' };
+        if (fresh && !(Date.now()-new Date(authSession.createdAt).getTime() < 30*60*1000)) return { authorized:false,status:428,error:'Confirma a tua identidade para continuar.' };
         const primary = user.emailAddresses?.find(email => email.id === user.primaryEmailAddressId);
         return { authorized: true, user, userId, userEmail: primary?.emailAddress || '', role, isMaster: role === 'master_admin' };
     } catch (error) {

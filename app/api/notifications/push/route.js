@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { getPublicCalendarEvents } from '@/app/lib/getPublicCalendarEvents';
 import { planFavoriteEditions, safeFavoriteIds } from '@/app/utils/favoriteEditions';
@@ -31,7 +31,7 @@ export async function PUT(request) {
     if (!validPushSubscription(body?.subscription) || !validPushSchedule(body?.hour, body?.timeZone)) return response({ error: 'Invalid subscription or schedule' }, 400);
     if (!pushAvailable()) return response({ error: 'Push not configured' }, 503);
     try {
-        const client = await clerkClient();
+        const client = await directory();
         const id = pushId(body.subscription.endpoint);
         const [existing, preferences, user, events] = await Promise.all([
             prisma.favoritePushSubscription.findUnique({ where: { id } }),

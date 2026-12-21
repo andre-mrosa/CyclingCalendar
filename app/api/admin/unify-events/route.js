@@ -7,7 +7,7 @@ import { logInfo, logError } from '@/app/lib/logger';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({fresh:true});
     if (!admin.authorized) return Response.json({ success: false, error: admin.error }, { status: admin.status });
 
     try {
@@ -70,8 +70,4 @@ export async function POST(request) {
         logError('SYSTEM', `Erro ao unificar provas na base de dados: ${error.message}`, error);
         return Response.json({ success: false, error: error.message }, { status: 500 });
     }
-}
-
-export async function GET(request) {
-    return POST(request);
 }

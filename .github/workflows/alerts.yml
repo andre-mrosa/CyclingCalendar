@@ -32,7 +32,6 @@ jobs:
           MODE: ${{ github.event_name == 'workflow_dispatch' && 'check' || 'email' }}
           EXTERNAL_EMAIL_ENABLED: ${{ vars.EXTERNAL_EMAIL_ENABLED }}
           ALERTS_DATABASE_URL: ${{ secrets.ALERTS_DATABASE_URL }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EDITION_ALERTS_FROM_EMAIL: ${{ secrets.EDITION_ALERTS_FROM_EMAIL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           VAPID_PRIVATE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.VAPID_PRIVATE_KEY || '' }}

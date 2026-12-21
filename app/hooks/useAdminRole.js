@@ -1,6 +1,6 @@
 'use client';
 import useSWR from 'swr';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 
 export function useAdminRole() {
     const { user, isSignedIn } = useUser();

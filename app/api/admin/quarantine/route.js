@@ -143,7 +143,7 @@ export async function GET(request) {
 
 // Restore an event from quarantine into the public calendar
 export async function PATCH(request) {
-    const adminCheck = await requireAdmin();
+    const adminCheck = await requireAdmin({fresh:true});
     if (!adminCheck.authorized) {
         return Response.json({ success: false, error: adminCheck.error }, { status: adminCheck.status, headers: { 'Cache-Control': 'no-store' } });
     }
@@ -189,7 +189,7 @@ export async function PATCH(request) {
 
 // Permanently delete an event in quarantine
 export async function DELETE(request) {
-    const adminCheck = await requireAdmin();
+    const adminCheck = await requireAdmin({fresh:true});
     if (!adminCheck.authorized) {
         return Response.json({ success: false, error: adminCheck.error }, { status: adminCheck.status, headers: { 'Cache-Control': 'no-store' } });
     }

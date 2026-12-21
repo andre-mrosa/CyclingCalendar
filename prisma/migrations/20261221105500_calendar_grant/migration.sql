@@ -1,0 +1,1 @@
+ALTER TABLE "CcAccount" ADD COLUMN "calendarGranted" BOOLEAN NOT NULL DEFAULT false;

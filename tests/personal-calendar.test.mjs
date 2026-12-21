@@ -24,14 +24,14 @@ test('local search import keeps the account version and scopes every operation',
 });
 test('saved search endpoints require authentication and never delete another account records',async()=>{
  let userId=null,where=null;
- const api=await fixtureModule('../app/api/searches/saved/route.js',{'@clerk/nextjs/server':{auth:async()=>({userId})},'@/app/lib/db':{prisma:{savedSearch:{deleteMany:async arg=>{where=arg.where;},findMany:async()=>[]}}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/savedSearchAccount':{storeSavedEntries}});
+ const api=await fixtureModule('../app/api/searches/saved/route.js',{'@/app/lib/sessionServer':{auth:async()=>({userId})},'@/app/lib/db':{prisma:{savedSearch:{deleteMany:async arg=>{where=arg.where;},findMany:async()=>[]}}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/savedSearchAccount':{storeSavedEntries}});
  assert.equal((await api.POST(request('POST',{entries:[entry]}))).status,401);
  userId='user_a';assert.equal((await api.DELETE(request('DELETE',{id:'search-1'},'https://evil.test'))).status,403);assert.equal(where,null);
  assert.equal((await api.DELETE(request('DELETE',{id:'search-1',userId:'user_b'}))).status,200);assert.deepEqual(where,{userId:'user_a',id:'search-1'});
 });
 test('personal statuses are private, bounded, validated and remain distinct from registration',async()=>{
  const operations=[];const tx={eventParticipation:{deleteMany:async arg=>operations.push(arg),findUnique:async()=>null,count:async()=>0,upsert:async arg=>operations.push(arg)}};
- const api=await fixtureModule('../app/api/planning/states/route.js',{'@clerk/nextjs/server':{auth:async()=>({userId:'user_a'})},'@/app/lib/db':{prisma:{$transaction:fn=>fn(tx)}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/getPublicCalendarEvents':{getPublicEvent:async id=>id==='race'?race:null}});
+ const api=await fixtureModule('../app/api/planning/states/route.js',{'@/app/lib/sessionServer':{auth:async()=>({userId:'user_a'})},'@/app/lib/db':{prisma:{$transaction:fn=>fn(tx)}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/getPublicCalendarEvents':{getPublicEvent:async id=>id==='race'?race:null}});
  assert.equal((await api.PUT(request('PUT',{eventId:'race',status:'paid'}))).status,400);
  assert.equal((await api.PUT(request('PUT',{eventId:'missing',status:'registered'}))).status,404);assert.equal(operations.length,0);
  assert.equal((await api.PUT(request('PUT',{eventId:'race',aliases:['old-alias'],status:'registered',userId:'user_b'}))).status,200);
@@ -81,7 +81,7 @@ test('change delivery rechecks disabled preferences before sending',async()=>{
 });
 test('change preference activation requires consent and sets a fresh baseline without sending',async()=>{
  const f=fixture();let data;
- const api=await fixtureModule('../app/api/alerts/changes/route.js',{'@clerk/nextjs/server':{auth:async()=>({userId:'user_a'}),clerkClient:async()=>({users:f.users})},'@/app/lib/db':{prisma:{...f.db,favoriteChangePreference:{upsert:async args=>{data=args.create;return data;}}}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/favoriteEditionSettings':{editionEmailAvailable:()=>true},'@/app/utils/favoriteAlerts':await import('../app/utils/favoriteAlerts.js'),'@/app/lib/getPublicCalendarEvents':{getPublicCalendarEvents:async()=>[race]},'@/app/lib/favoriteChangeAlerts':{changeFavoriteEvents,planFavoriteChanges}});
+ const api=await fixtureModule('../app/api/alerts/changes/route.js',{'@/app/lib/sessionServer':{auth:async()=>({userId:'user_a'}),directory:async()=>({users:f.users})},'@/app/lib/db':{prisma:{...f.db,favoriteChangePreference:{upsert:async args=>{data=args.create;return data;}}}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/favoriteEditionSettings':{editionEmailAvailable:()=>true},'@/app/utils/favoriteAlerts':await import('../app/utils/favoriteAlerts.js'),'@/app/lib/getPublicCalendarEvents':{getPublicCalendarEvents:async()=>[race]},'@/app/lib/favoriteChangeAlerts':{changeFavoriteEvents,planFavoriteChanges}});
  assert.equal((await api.PUT(request('PUT',{enabled:true}))).status,400);assert.equal(data,undefined);
  assert.equal((await api.PUT(request('PUT',{enabled:true,consent:true}))).status,200);assert.equal(data.userId,'user_a');assert.equal(data.state.race.date,'2026-11-15/2026-11-15');
 });

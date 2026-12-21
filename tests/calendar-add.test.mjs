@@ -11,7 +11,7 @@ async function calendarRoute(userId, token = 'mock-token') {
     const deps = {
         auth: async () => ({ userId }), detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate,
         NextResponse: { json: (data, options) => Response.json(data, options) },
-        clerkClient: async () => ({ users: { getUserOauthAccessToken: async () => {
+        directory: async () => ({ users: { getUserOauthAccessToken: async () => {
             oauthCalls++;
             return { data: token ? [{ token }] : [] };
         } } }),
@@ -20,7 +20,7 @@ async function calendarRoute(userId, token = 'mock-token') {
     globalThis[key] = deps;
     const source = (await readFile(new URL('../app/api/calendar/add/route.js', import.meta.url), 'utf8')).replace(/^import .*;\r?$/gm, '');
     try {
-        const route = await import('data:text/javascript;base64,' + Buffer.from(`const { auth, clerkClient, NextResponse, detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate } = globalThis[${JSON.stringify(key)}];\n${source}`).toString('base64'));
+        const route = await import('data:text/javascript;base64,' + Buffer.from(`const { auth, directory, NextResponse, detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate } = globalThis[${JSON.stringify(key)}];\n${source}`).toString('base64'));
         return { route, oauthCalls: () => oauthCalls };
     } finally { delete globalThis[key]; }
 }

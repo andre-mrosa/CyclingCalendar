@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { logError } from '@/app/lib/logger';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,7 @@ export async function POST(request) {
         try {
             const { userId } = await auth();
             if (userId) {
-                const client = await clerkClient();
+                const client = await directory();
                 const user = await client.users.getUser(userId);
                 const primaryEmail = user?.emailAddresses?.find(e => e.id === user?.primaryEmailAddressId)?.emailAddress || user?.emailAddresses?.[0]?.emailAddress;
                 userContext = { id: userId, email: primaryEmail };

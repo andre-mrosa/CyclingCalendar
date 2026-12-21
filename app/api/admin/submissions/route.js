@@ -16,7 +16,7 @@ export async function GET(request){
     },{isolationLevel:'RepeatableRead'}));}catch{return privateJson({error:'Não foi possível consultar as submissões.'},503);}
 }
 export async function POST(request){
-    const admin=await requireAdmin();if(!admin.authorized)return privateJson({error:'Unauthorized'},admin.status);
+    const admin=await requireAdmin({fresh:true});if(!admin.authorized)return privateJson({error:'Unauthorized'},admin.status);
     try{const result=await reviewSubmission(prisma,await sameOriginJson(request));if(result.status==='APPROVED')revalidateTag('calendar-events',{expire:0});return privateJson(result);}
     catch(error){return privateJson({error:error.status?error.message:'Review unavailable'},error.status||503);}
 }

@@ -1,11 +1,11 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { requireAdmin, isMasterAdmin } from '@/app/lib/auth-helpers';
 import { logSystem, logError } from '@/app/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request, { params }) {
-    const adminCheck = await requireAdmin();
+    const adminCheck = await requireAdmin({fresh:true});
     if (!adminCheck.authorized) {
         return Response.json({ success: false, error: adminCheck.error }, { status: adminCheck.status });
     }
@@ -24,11 +24,11 @@ export async function POST(request, { params }) {
             return Response.json({ success: false, error: 'Cargo inválido. Deve ser "admin" ou "user".' }, { status: 400 });
         }
 
-        const client = await clerkClient();
+        const client = await directory();
         const targetUser = await client.users.getUser(targetUserId);
 
         if (!targetUser) {
-            return Response.json({ success: false, error: 'Utilizador não encontrado no Clerk.' }, { status: 404 });
+            return Response.json({ success: false, error: 'Utilizador não encontrado no serviço de contas.' }, { status: 404 });
         }
 
         const targetEmail = targetUser.emailAddresses?.find(e => e.id === targetUser.primaryEmailAddressId)?.emailAddress || targetUser.emailAddresses?.[0]?.emailAddress || 'Sem email';
@@ -41,7 +41,7 @@ export async function POST(request, { params }) {
             }, { status: 403 });
         }
 
-        // Atualizar publicMetadata no Clerk
+        // Atualizar publicMetadata no serviço de contas
         const currentMetadata = targetUser.publicMetadata || {};
         await client.users.updateUserMetadata(targetUserId, {
             publicMetadata: {

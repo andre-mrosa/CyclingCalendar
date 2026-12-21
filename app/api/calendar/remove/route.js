@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { sameOriginJson, privateJson } from '@/app/lib/requestBody';
 import { calendarRemovalIdentifiers, removeGoogleCalendarEntries } from '@/app/lib/googleCalendarRemoval';
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ export async function POST(request) {
     try {
         const { event, target = 'event' } = await sameOriginJson(request);
         const identifiers = calendarRemovalIdentifiers(event, target);
-        const client = await clerkClient();
+        const client = await directory();
         let response;
         try { response = await client.users.getUserOauthAccessToken(userId, 'oauth_google'); }
         catch { response = await client.users.getUserOauthAccessToken(userId, 'google'); }

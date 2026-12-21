@@ -14,8 +14,7 @@ export default function CalendarShell({ children }) {
     if (pathname.startsWith('/admin') || pathname.startsWith('/events/')) return children;
     return <>
         <a href="#conteudo" className="skip-link">{{pt:'Saltar para o conteúdo',en:'Skip to content',es:'Saltar al contenido',fr:'Aller au contenu'}[language] || 'Saltar para o conteúdo'}</a>
-        <AnalyticsTracker />
-        <AnalyticsConsentBanner />
+        {!/^\/sign-(in|up)(\/|$)/.test(pathname) && <><AnalyticsTracker /><AnalyticsConsentBanner /></>}
         <PushOnboarding />
         <Navigation />
         <main id="conteudo" tabIndex={-1} className="min-h-[calc(100vh-240px)] w-full">{children}</main>

@@ -102,7 +102,7 @@ async function loadRoute(deps) {
 }
 test('push routes scope reads and deletion to the owner and require authentication, origin and explicit following', async () => {
     let userId=null;let follow=false;let saved;let deleted;
-    const deps={auth:async()=>({userId}),clerkClient:async()=>({users:{getUser:async()=>user}}),getPublicCalendarEvents:async()=>[first,second],
+    const deps={auth:async()=>({userId}),directory:async()=>({users:{getUser:async()=>user}}),getPublicCalendarEvents:async()=>[first,second],
         pushAvailable:()=>true,pushId,pushClock:()=>({day:'2026-10-29',hour:12}),validPushSubscription,validPushSchedule,planFavoriteEditions,safeFavoriteIds,
         prisma:{favoriteEditionPreference:{findUnique:async()=>({follow})},favoritePushSubscription:{
             findFirst:async({where})=>{assert.equal(where.userId,'user_owner');return null;},findUnique:async()=>null,count:async()=>0,

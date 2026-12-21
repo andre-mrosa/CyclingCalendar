@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {useUser} from '@clerk/nextjs';
+import {useUser} from '@/app/components/SessionProvider';
 import useSWR from 'swr';
 import {useTranslation} from '../i18n/useTranslation';
 import {experienceText} from '../i18n/experienceCopy';

@@ -1,7 +1,7 @@
 "use client";
 import { calendarAfterWrite, findCalendarConflict } from "../utils/calendarEntries";
 import useSWR from 'swr';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { useMemo, useCallback, useEffect } from 'react';
 import { useOnline, useStoredString, writeStored } from './useBrowserState';
 import {calendarMarked} from '../utils/registrationReminders';

@@ -50,7 +50,7 @@ test('push diagnostics are scoped to this account, rate limited per device and r
 });
 test('bulk calendar reminder update rejects anonymous and cross-origin requests before OAuth',async()=>{
  let userId=null,oauth=0,writes=0;
- const route=await fixtureModule('../app/api/calendar/registration-reminders/route.js',{'@clerk/nextjs/server':{auth:async()=>({userId}),clerkClient:async()=>({users:{getUserOauthAccessToken:async()=>{oauth++;return {data:[{token:'fixture'}]};}}})},'@/app/lib/getPublicCalendarEvents':{getPublicCalendarEvents:async()=>[]},'@/app/lib/requestBody':{privateJson,sameOriginJson},'@/app/lib/googleRegistrationReminders':{updateGoogleRegistrationReminders:async()=>{writes++;return {updated:0};}}});
+ const route=await fixtureModule('../app/api/calendar/registration-reminders/route.js',{'@/app/lib/sessionServer':{auth:async()=>({userId}),directory:async()=>({users:{getUserOauthAccessToken:async()=>{oauth++;return {data:[{token:'fixture'}]};}}})},'@/app/lib/getPublicCalendarEvents':{getPublicCalendarEvents:async()=>[]},'@/app/lib/requestBody':{privateJson,sameOriginJson},'@/app/lib/googleRegistrationReminders':{updateGoogleRegistrationReminders:async()=>{writes++;return {updated:0};}}});
  const request=origin=>new Request('https://calendar.test/api/calendar/registration-reminders',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:'{}'});
  assert.equal((await route.POST(request('https://calendar.test'))).status,401);userId='owner';assert.equal((await route.POST(request('https://evil.test'))).status,403);assert.equal(oauth+writes,0);
  assert.equal((await route.POST(request('https://calendar.test'))).status,200);assert.equal(writes,1);

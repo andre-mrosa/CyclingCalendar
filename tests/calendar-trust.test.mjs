@@ -127,7 +127,7 @@ test('a paused search alert is checked again before delivery',async()=>{
 
 test('new mutation routes reject anonymous and cross-origin requests before storing data',async()=>{
  let userId=null,calls=0;
- const mocks={'@clerk/nextjs/server':{auth:async()=>({userId}),clerkClient:()=>{calls++;throw Error();}},'@/app/lib/db':{prisma:{}},'@/app/lib/favoriteEditionSettings':{editionEmailAvailable:()=>true}};
+ const mocks={'@/app/lib/sessionServer':{auth:async()=>({userId}),directory:()=>{calls++;throw Error();}},'@/app/lib/db':{prisma:{}},'@/app/lib/favoriteEditionSettings':{editionEmailAvailable:()=>true}};
  const organizer=await fixtureModule('../app/api/organizer/submissions/route.js',{...mocks,'@/app/utils/favoriteAlerts':{verifiedEmail:()=>null},'@/app/lib/organizerSubmissions':{normalizeSubmission},'@/app/lib/requestBody':await import('../app/lib/requestBody.js')});
  const request=(origin,body)=>new Request('https://calendar.test/api/organizer/submissions',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal((await organizer.POST(request('https://calendar.test',submission))).status,401);
@@ -147,7 +147,7 @@ test('search alert mutations are scoped to the signed-in account and preserve th
  let changed=null,deleted=null;
  const pendingState={seenIds:['race']};
  const api=await fixtureModule('../app/api/alerts/searches/route.js',{
-  '@clerk/nextjs/server':{auth:async()=>({userId:'user_a'}),clerkClient:async()=>({users:{getUser:async()=>({})}})},
+  '@/app/lib/sessionServer':{auth:async()=>({userId:'user_a'}),directory:async()=>({users:{getUser:async()=>({})}})},
   '@/app/lib/db':{prisma:{searchAlert:{findFirst:async({where})=>{assert.equal(where.userId,'user_a');return where.id==='owned'?{revision:2,state:{},pending:{state:pendingState}}:null;},updateMany:async args=>{changed=args;return {count:1};},deleteMany:async args=>{deleted=args;}}}},
   '@/app/utils/favoriteAlerts':{verifiedEmail:()=> 'qa@example.test'},
   '@/app/lib/searchAlerts':{normalizeSearchAlert},

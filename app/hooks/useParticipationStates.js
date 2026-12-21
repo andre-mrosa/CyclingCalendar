@@ -1,5 +1,5 @@
 'use client';
-import {useUser} from '@clerk/nextjs';
+import {useUser} from '@/app/components/SessionProvider';
 import useSWR from 'swr';
 import {fetchJsonDeadline} from '../utils/fetchJsonDeadline';
 const EMPTY=[];

@@ -9,7 +9,7 @@ export async function GET(){
 }
 export async function POST(request){
     if (process.env.VERCEL === '1') return Response.json({error:'Usa o GitHub Actions para iniciar a recolha.'}, {status:410,headers:{'Cache-Control':'no-store'}});
-    const admin=await requireAdmin();if(!admin.authorized)return privateJson({error:admin.error},admin.status);
+    const admin=await requireAdmin({fresh:true});if(!admin.authorized)return privateJson({error:admin.error},admin.status);
     try {
         await sameOriginJson(request);
         return privateJson(await ensureStopAndGoRetry());

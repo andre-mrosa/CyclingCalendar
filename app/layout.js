@@ -2,7 +2,7 @@ import { SITE_URL, SITE_TITLE, SITE_DESCRIPTION } from './lib/seo';
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "./components/ThemeProvider";
-import ThemeClerkProvider from "./components/ThemeClerkProvider";
+import SessionProvider from "./components/SessionProvider";
 import CalendarShell from "./components/CalendarShell";
 import ColorPaletteManager from "./components/ColorPaletteManager";
 import ServiceWorkerRegistration from "./components/ServiceWorkerRegistration";
@@ -37,11 +37,11 @@ export default function RootLayout({ children }) {
       <head><style id="color-palettes">{paletteCSS()}</style><script dangerouslySetInnerHTML={{ __html: paletteBootstrap }} /><script dangerouslySetInnerHTML={{ __html: bootRecovery }} /></head>
       <body className={`${geistSans.className} ${geistSans.variable} ${geistMono.variable} min-h-screen bg-canvas text-ink antialiased`} suppressHydrationWarning>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem={true}>
-          <ThemeClerkProvider>
+          <SessionProvider>
             <ColorPaletteManager />
             <ServiceWorkerRegistration />
             <CalendarShell>{children}</CalendarShell>
-          </ThemeClerkProvider>
+          </SessionProvider>
         </ThemeProvider>
       </body>
     </html>

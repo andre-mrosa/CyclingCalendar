@@ -3,7 +3,7 @@
 import { useAdminRole } from '../hooks/useAdminRole';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { useTheme } from 'next-themes';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTranslation } from '../i18n/useTranslation';

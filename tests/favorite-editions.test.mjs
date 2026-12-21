@@ -66,7 +66,7 @@ test('unstarred automatic editions are excluded across sources; categories and n
 
 test('saving global preferences establishes a baseline and retains editions when following is disabled', async () => {
     let row = null;
-    const deps = { auth: async () => ({ userId: user.id }), clerkClient: async () => ({ users: { getUser: async id => { assert.equal(id,user.id); return user; } } }),
+    const deps = { auth: async () => ({ userId: user.id }), directory: async () => ({ users: { getUser: async id => { assert.equal(id,user.id); return user; } } }),
         prisma: { favoriteEditionPreference: { findUnique: async ({where}) => { assert.equal(where.userId,user.id); return row; },
             create: async ({data}) => (row = {...data,updatedAt:new Date('2026-10-28')}),
             updateMany: async ({data}) => { Object.assign(row,data); return {count:1}; } } },
@@ -192,7 +192,7 @@ test('daily limits defer fresh editions and uncertain messages older than the pr
 });
 test('edition preferences require an authenticated owner, same origin and explicit boolean consent', async () => {
     let userId = null;
-    const deps = { auth: async () => ({ userId }), clerkClient: () => assert.fail('Unexpected Clerk lookup'),
+    const deps = { auth: async () => ({ userId }), directory: () => assert.fail('Unexpected Clerk lookup'),
         prisma: {}, Prisma: {}, getPublicCalendarEvents: () => [], favoriteEditionSettings, editionEmailAvailable: () => false,
         planFavoriteEditions, safeFavoriteIds: value => value, verifiedEmail };
     const key = 'editionRouteFixture';

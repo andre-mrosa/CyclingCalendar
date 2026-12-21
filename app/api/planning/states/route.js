@@ -1,4 +1,4 @@
-import {auth} from '@clerk/nextjs/server';
+import {auth} from '@/app/lib/sessionServer';
 import {prisma} from '@/app/lib/db';
 import {sameOriginJson,privateJson,requestError} from '@/app/lib/requestBody';
 import {getPublicEvent} from '@/app/lib/getPublicCalendarEvents';

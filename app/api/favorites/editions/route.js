@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { Prisma } from '@prisma/client';
 import { getPublicCalendarEvents } from '@/app/lib/getPublicCalendarEvents';
@@ -11,7 +11,7 @@ export async function GET() {
     const { userId } = await auth();
     if (!userId) return response({ error: 'Unauthorized' }, 401);
     try {
-        const client = await clerkClient();
+        const client = await directory();
         const [user, row, events] = await Promise.all([client.users.getUser(userId),
             prisma.favoriteEditionPreference.findUnique({ where: { userId } }), getPublicCalendarEvents()]);
         return response(favoriteEditionSettings(row, events, user));
@@ -27,7 +27,7 @@ export async function PUT(request) {
         return response({ error: 'Invalid preferences' }, 400);
     if (body.email && !editionEmailAvailable()) return response({ error: 'Email not configured' }, 503);
     try {
-        const client = await clerkClient();
+        const client = await directory();
         const [user, existing, events] = await Promise.all([client.users.getUser(userId),
             prisma.favoriteEditionPreference.findUnique({ where: { userId } }), getPublicCalendarEvents()]);
         if (body.email && !verifiedEmail(user)) return response({ error: 'Verified email required' }, 409);

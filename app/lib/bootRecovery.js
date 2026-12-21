@@ -1,5 +1,5 @@
 // Runs before framework/authentication scripts, so recovery does not depend on
-// React, Clerk or a working connection. Never reload automatically in a loop.
+// React or a working connection. Never reload automatically in a loop.
 export const bootRecovery = `(()=>{
 var timer=setTimeout(function(){
  if(!document.body)return;

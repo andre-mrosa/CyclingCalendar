@@ -7,13 +7,13 @@ const admin=async()=>({authorized:true,userId:'qa',userEmail:'qa@example.test'})
 const request=(path,method='GET')=>new Request('https://calendar.test'+path,{method});
 test('invalid deletion modes never default to permanent account deletion',async()=>{
  let accessed=0;
- const r=await route('../app/api/admin/users/[id]/route.js',{requireAdmin:admin,clerkClient:async()=>{accessed++;return {users:{getUser:async()=>({id:'temp'}),deleteUser:async()=>{}}};},isMasterAdmin:()=>false,prisma:{accountDeletionRequest:{updateMany:async()=>{}}},logWarn:async()=>{},logError:()=>{}});
+ const r=await route('../app/api/admin/users/[id]/route.js',{requireAdmin:admin,directory:async()=>{accessed++;return {users:{getUser:async()=>({id:'temp'}),deleteUser:async()=>{}}};},isMasterAdmin:()=>false,prisma:{accountDeletionRequest:{updateMany:async()=>{}}},logWarn:async()=>{},logError:()=>{}});
  const response=await r.DELETE(request('/api/admin/users/temp?mode=typo','DELETE'),{params:Promise.resolve({id:'temp'})});
  assert.equal(response.status,400);assert.equal(accessed,0);
 });
 test('failure to look up a user cannot be reported as a successful deletion',async()=>{
  let writes=0;
- const r=await route('../app/api/admin/users/[id]/route.js',{requireAdmin:admin,clerkClient:async()=>({users:{getUser:async()=>{throw Error('Clerk unavailable');}}}),isMasterAdmin:()=>false,prisma:{accountDeletionRequest:{updateMany:async()=>{writes++;}}},logWarn:async()=>{},logError:()=>{}});
+ const r=await route('../app/api/admin/users/[id]/route.js',{requireAdmin:admin,directory:async()=>({users:{getUser:async()=>{throw Error('Clerk unavailable');}}}),isMasterAdmin:()=>false,prisma:{accountDeletionRequest:{updateMany:async()=>{writes++;}}},logWarn:async()=>{},logError:()=>{}});
  const response=await r.DELETE(request('/api/admin/users/temp?mode=delete_account','DELETE'),{params:Promise.resolve({id:'temp'})});
  assert.ok(response.status>=500);assert.equal(writes,0);
 });
@@ -46,6 +46,7 @@ for (const path of maintenance) test('maintenance authorization precedes all wor
 for (const path of maintenance) test('maintenance accepts an admin with isolated dependencies: '+path,async()=>{
  let writes=0;
  const r=await route('../app/api/'+path+'/route.js',{requireAdmin:admin,prisma:{event:{findMany:async()=>[],count:async()=>0,updateMany:async()=>{writes++;return {count:0};}},eventTranslation:{count:async()=>0}},NextResponse:Response,scrapeCabreira:async()=>{},translateAllPendingEvents:async()=>({success:true,count:0,totalPending:0})});
- for(const method of ['GET','POST'].filter(method=>typeof r[method]==='function'))assert.equal((await r[method](request('/api/'+path,method))).status,200);
+ assert.equal(r.GET,undefined);
+ assert.equal((await r.POST(request('/api/'+path,'POST'))).status,200);
  if(path==='reset'||path==='cleanup-duplicates')assert.equal(writes,1);
 });

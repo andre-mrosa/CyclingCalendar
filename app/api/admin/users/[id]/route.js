@@ -1,4 +1,4 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { eraseAccountActivity } from '@/app/lib/eraseAccountActivity';
 import { requireAdmin, isMasterAdmin } from '@/app/lib/auth-helpers';
@@ -7,7 +7,7 @@ import { logSystem, logWarn, logError } from '@/app/lib/logger';
 export const dynamic = 'force-dynamic';
 
 export async function DELETE(request, { params }) {
-    const adminCheck = await requireAdmin();
+    const adminCheck = await requireAdmin({fresh:true});
     if (!adminCheck.authorized) {
         return Response.json({ success: false, error: adminCheck.error }, { status: adminCheck.status });
     }
@@ -26,7 +26,7 @@ export async function DELETE(request, { params }) {
             return Response.json({ success: false, error: 'Operação de eliminação inválida.' }, { status: 400 });
         }
 
-        const client = await clerkClient();
+        const client = await directory();
         let targetUser = null;
         try {
             targetUser = await client.users.getUser(targetUserId);
@@ -82,7 +82,7 @@ export async function DELETE(request, { params }) {
             });
 
         } else {
-            // 2. Eliminar conta permanentemente no Clerk
+            // 2. Eliminar conta permanentemente no serviço de contas
             if (targetUser) {
                 await client.users.deleteUser(targetUserId);
             }

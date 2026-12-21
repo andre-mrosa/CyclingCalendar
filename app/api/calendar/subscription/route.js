@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { randomBytes } from 'node:crypto';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ async function manage(request, action) {
         return response({ error: 'Origem inválida.' }, 403);
     }
     try {
-        const client = await clerkClient();
+        const client = await directory();
         const user = await client.users.getUser(userId);
         let token = user.privateMetadata?.calendarSubscriptionToken || null;
         if (action === 'create' && !token) {

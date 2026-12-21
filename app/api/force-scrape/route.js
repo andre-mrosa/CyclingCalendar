@@ -4,9 +4,9 @@ import { requireAdmin } from '@/app/lib/auth-helpers';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-export async function GET(request) {
+export async function POST(request) {
     if (process.env.VERCEL === '1') return Response.json({error:'Usa o GitHub Actions para iniciar a recolha.'}, {status:410,headers:{'Cache-Control':'no-store'}});
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({fresh:true});
     if (!admin.authorized) return Response.json({ success: false, error: admin.error }, { status: admin.status });
     try {
         const { searchParams } = new URL(request.url);

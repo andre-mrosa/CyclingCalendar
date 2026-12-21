@@ -1,6 +1,6 @@
 "use client";
 import Link from 'next/link';
-import { SignInButton } from '@clerk/nextjs';
+import { SignInButton } from '@/app/components/SessionProvider';
 import { ArrowRight, CalendarCheck, Star } from 'lucide-react';
 import { useTranslation } from '../i18n/useTranslation';
 import PageHeading from './PageHeading';

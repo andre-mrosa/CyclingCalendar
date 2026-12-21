@@ -1,4 +1,4 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { PUBLIC_EVENT_SELECT } from '@/app/lib/publicEvent';
 import { prisma } from '@/app/lib/db';
 import { subscriptionIcs, validSubscriptionToken } from '@/app/lib/calendarSubscription';
@@ -13,7 +13,7 @@ export async function GET(_request, { params }) {
     const { userId, token } = await params;
     if (!/^user_[a-zA-Z0-9]+$/.test(userId) || !/^[a-f0-9]{64}$/.test(token)) return new Response('Not found', { status: 404, headers });
     try {
-        const client = await clerkClient();
+        const client = await directory();
         let user;
         try { user = await client.users.getUser(userId); }
         catch (error) { if (error.status === 404) return new Response('Not found', { status: 404, headers }); throw error; }

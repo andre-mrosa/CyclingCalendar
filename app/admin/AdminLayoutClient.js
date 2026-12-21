@@ -3,11 +3,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Lock, AlertTriangle, Activity, RefreshCw } from 'lucide-react';
-import { useUser, useAuth } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 
 export default function AdminLayout({ children }) {
     const { isLoaded, isSignedIn, user } = useUser();
-    const { getToken } = useAuth();
     const [adminData, setAdminData] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -28,11 +27,9 @@ export default function AdminLayout({ children }) {
         setAdminData(null);
         setIsLoading(true);
         try {
-            const token = await getToken().catch(() => null);
             const res = await fetch('/api/admin/me', {
                 headers: {
                     'Accept': 'application/json',
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                 }
             });
             const data = await res.json();
@@ -44,7 +41,7 @@ export default function AdminLayout({ children }) {
         } finally {
             if (requestId === verificationId.current) setIsLoading(false);
         }
-    }, [getToken, user?.id]);
+    }, [user?.id]);
 
     useEffect(() => {
         if (!isLoaded) return;
@@ -106,7 +103,7 @@ export default function AdminLayout({ children }) {
 
                 <div className="flex flex-wrap items-center justify-center gap-3">
                     {!isSignedIn && (
-                        <Link href="/sign-in?redirect_url=%2Fadmin" className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold !no-underline">
+                        <Link href="/sign-in?next=%2Fadmin" className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold !no-underline">
                             Iniciar sessão
                         </Link>
                     )}

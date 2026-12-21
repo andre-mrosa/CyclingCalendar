@@ -55,27 +55,27 @@ test('manual scrape endpoint requires an administrator and queues the minimal pi
         startCalendarSync: async () => { calls++; },
         requireAdmin: async () => ({ authorized: false, status: 403, error: 'Denied' }),
     });
-    assert.equal((await denied.GET(req('/api/force-scrape'))).status, 403);
+    assert.equal((await denied.POST(req('/api/force-scrape'))).status, 403);
     assert.equal(calls, 0);
 
     const allowed = await loadRoute('../app/api/force-scrape/route.js', {
         startCalendarSync: async options => { calls++; return { accepted: true, ...options }; },
         requireAdmin: async () => ({ authorized: true }),
     });
-    const response = await allowed.GET(req('/api/force-scrape'));
+    const response = await allowed.POST(req('/api/force-scrape'));
     assert.equal(response.status, 202);
     assert.equal((await response.json()).scope, 'manual');
     assert.equal(calls, 1);
-    const onlyStopGo=await allowed.GET(req('/api/force-scrape?scope=stopandgo'));
+    const onlyStopGo=await allowed.POST(req('/api/force-scrape?scope=stopandgo'));
     const single=await onlyStopGo.json();assert.equal(onlyStopGo.status,202);assert.equal(single.scope,'stopandgo');assert.equal(single.triggeredBy,'ADMIN_STOPANDGO');
-    assert.equal((await allowed.GET(req('/api/force-scrape?scope=unknown'))).status,400);assert.equal(calls,2);
+    assert.equal((await allowed.POST(req('/api/force-scrape?scope=unknown'))).status,400);assert.equal(calls,2);
 });
 
 test('Vercel cannot start manual or scheduled scraping',async t=>{
     const previous=process.env.VERCEL;
     process.env.VERCEL='1';
     t.after(()=>{if(previous===undefined)delete process.env.VERCEL;else process.env.VERCEL=previous;});
-    for (const [path,method] of [['cron/scrape','GET'],['force-scrape','GET'],['admin/scraper-retry','POST'],['admin/organizers','POST']]){
+    for (const [path,method] of [['cron/scrape','GET'],['force-scrape','POST'],['admin/scraper-retry','POST'],['admin/organizers','POST']]){
         const route=await loadRoute('../app/api/'+path+'/route.js',{});
         assert.equal((await route[method](req('/api/'+path))).status,410);
     }

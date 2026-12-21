@@ -17,7 +17,7 @@ test('test endpoint rejects anonymous/cross-origin requests before mail, and sco
  let userId=null,calls=0;const old=process.env.RESEND_API_KEY;process.env.RESEND_API_KEY='fixture';
  try{
  const route=await fixtureModule('../app/api/notifications/email-test/route.js',{
- '@clerk/nextjs/server':{auth:async()=>({userId}),clerkClient:async()=>({users:{getUser:async()=>user}})},'resend':{Resend:class{emails={get:async()=>({data:{last_event:'delivered'}})};}},
+ '@/app/lib/sessionServer':{auth:async()=>({userId}),directory:async()=>({users:{getUser:async()=>user}})},'resend':{Resend:class{emails={get:async()=>({data:{last_event:'delivered'}})};}},
  '@/app/lib/db':{prisma:{systemLog:{findUnique:async({where})=>{assert.equal(where.id,emailTestId('owner'));return {userId:'owner',createdAt:new Date('2026-11-06T12:00:00Z'),details:JSON.stringify({status:'accepted',emailId:'own-email'})};}}}},
  '@/app/lib/requestBody':{privateJson,sameOriginJson},'@/app/lib/favoriteEditionSettings':{editionEmailAvailable:()=>true},'@/app/lib/emailDiagnostics':{emailTestId,sendOwnTestEmail:async({user:own})=>{assert.equal(own.id,'owner');calls++;return {success:true};}},
  });

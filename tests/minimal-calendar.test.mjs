@@ -68,19 +68,19 @@ test('event assets are absent and sitemap only consumes the minimal public catal
 test('production calendar is open; retired files remain closed', async t => {
     const previous = process.env.NODE_ENV;
     t.after(() => { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; delete globalThis.__minimalProxy; });
-    let middlewareCalls = 0;
-    globalThis.__minimalProxy = { PUBLIC_RELEASE_APPROVED: true, maintenanceResponse, retiredContentResponse, isPublicBootAsset, NextResponse:{next:()=>new Response('public asset')},
-        clerkMiddleware: () => () => { middlewareCalls++; return new Response('local preview'); } };
+
+    globalThis.__minimalProxy = { PUBLIC_RELEASE_APPROVED: true, maintenanceResponse, retiredContentResponse, isPublicBootAsset, NextResponse:{next:()=>new Response('public asset')} };
     const source = readFileSync(new URL('../proxy.js', import.meta.url), 'utf8').replace(/^import .*;\r?$/gm, '');
-    const { default: proxy } = await import('data:text/javascript;base64,' + Buffer.from('const { PUBLIC_RELEASE_APPROVED, maintenanceResponse, retiredContentResponse, clerkMiddleware,isPublicBootAsset,NextResponse } = globalThis.__minimalProxy;\n' + source).toString('base64'));
+    const { default: proxy } = await import('data:text/javascript;base64,' + Buffer.from('const { PUBLIC_RELEASE_APPROVED, maintenanceResponse, retiredContentResponse, isPublicBootAsset,NextResponse } = globalThis.__minimalProxy;\n' + source).toString('base64'));
     process.env.NODE_ENV = 'production';
     for (const host of ['localhost', '127.0.0.1', 'www.cyclingcalendar.pt']) assert.equal(proxy(new Request('http://' + host + '/')).status, 200);
-    assert.equal(middlewareCalls, 3);
+
+    assert.equal(proxy(new Request('https://www.cyclingcalendar.pt/api/admin/users',{method:'POST',headers:{origin:'https://other.example'}})).status,403);
     process.env.NODE_ENV = 'development';
     assert.equal(proxy(new Request('http://localhost/')).status, 200);
     assert.equal(proxy(new Request('http://localhost/media/events/a.png')).status, 410);
     assert.equal(proxy(new Request('https://www.cyclingcalendar.pt/')).status, 200);
-    assert.equal(middlewareCalls, 5);
+
     for(const path of ['/sw.js','/offline.html','/_next/static/chunk.js'])assert.equal(await proxy(new Request('https://www.cyclingcalendar.pt'+path)).text(),'public asset');
-    assert.equal(middlewareCalls,5);
+
 });

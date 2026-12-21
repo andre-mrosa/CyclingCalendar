@@ -1,6 +1,6 @@
 'use client';
 import {useState,useEffect} from 'react';
-import {useUser,SignInButton} from '@clerk/nextjs';
+import {useUser,SignInButton} from '@/app/components/SessionProvider';
 import useSWR from 'swr';
 import Link from 'next/link';
 import {useTranslation} from '../i18n/useTranslation';

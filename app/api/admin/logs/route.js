@@ -80,7 +80,7 @@ export async function GET(request) {
 }
 
 export async function DELETE(request) {
-    const adminCheck = await requireAdmin();
+    const adminCheck = await requireAdmin({fresh:true});
     if (!adminCheck.authorized) {
         return Response.json({ success: false, error: adminCheck.error }, { status: adminCheck.status });
     }

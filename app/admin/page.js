@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useUser, useAuth } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { useTheme } from 'next-themes';
 import AdminDashboardView, { adminTabs as tabs } from './components/AdminDashboardView';
 import Overview from './components/Overview';
@@ -40,7 +40,6 @@ function lastRunFrom(data) {
 
 export default function AdminDashboardPage() {
     const { isLoaded, isSignedIn } = useUser();
-    const { getToken } = useAuth();
     const { resolvedTheme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
     const [activeTab, setActiveTab] = useState('stats');
@@ -51,20 +50,18 @@ export default function AdminDashboardPage() {
     const setError = useCallback((key, message) => setErrors(previous => ({ ...previous, [key]: message })), []);
 
     const authFetch = useCallback(async function authenticatedFetch(url, options = {}, retries = 2) {
-        let token = null;
-        try { token = await getToken({ skipCache: retries < 2 }); }
-        catch { /* The server remains responsible for authenticating every request. */ }
         const response = await fetch(url, {
             cache: 'no-store',
             ...options,
-            headers: { Accept: 'application/json', ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            headers: { Accept: 'application/json', ...options.headers },
         });
+        if(response.status===428) window.location.replace('/sign-in?next=/admin&fresh=1');
         if (response.status === 401 && retries > 0) {
             await new Promise(resolve => setTimeout(resolve, 600));
             return authenticatedFetch(url, options, retries - 1);
         }
         return response;
-    }, [getToken]);
+    }, []);
 
     const [stats, setStats] = useState(null);
     const [isLoadingStats, setIsLoadingStats] = useState(true);
@@ -380,7 +377,7 @@ export default function AdminDashboardPage() {
     return <AdminDashboardView activeTab={activeTab} navigate={navigate} running={runningOp} pendingDeletions={pendingDeletionsCount} pendingSubmissions={pendingSubmissions} quarantinedCount={stats?.events?.quarantined ?? quarantineEvents.length} dark={mounted && resolvedTheme === 'dark'} onToggleTheme={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} error={visibleError} onRetry={retry} dialog={
         (roleChangeTarget || deleteTarget || clearLogsTarget || quarantineTarget) && <ConfirmDialog title={modalTitle} onClose={closeDialog} onConfirm={executeAction} busy={actionBusy} message={actionMessage} danger={!!deleteTarget || !!clearLogsTarget || quarantineTarget?.action === 'delete'} confirmLabel={deleteTarget?.mode === 'delete_account' || quarantineTarget?.action === 'delete' ? 'Eliminar permanentemente' : quarantineTarget?.action === 'restore' ? 'Publicar no calendário' : 'Confirmar ação'}>
             {roleChangeTarget && <><p>Alterar o cargo de <strong>{roleChangeTarget.user.fullName || roleChangeTarget.user.email}</strong> ({roleChangeTarget.user.email}) para <strong>{roleChangeTarget.newRole === 'admin' ? 'administrador' : 'utilizador'}</strong>?</p><p>Esta alteração afeta o acesso às ferramentas de administração.</p></>}
-            {deleteTarget && <><p><strong>{deleteTarget.user.fullName || 'Utilizador'}</strong><br />{deleteTarget.user.email}</p>{deleteTarget.user.deletionReason && <p>Motivo indicado: {deleteTarget.user.deletionReason}</p>}<Notice error>{deleteTarget.mode === 'delete_data' ? 'Todos os favoritos e preferências serão removidos. A conta mantém-se ativa.' : 'A conta será apagada permanentemente do sistema de autenticação (Clerk). Esta ação não pode ser desfeita.'}</Notice></>}
+            {deleteTarget && <><p><strong>{deleteTarget.user.fullName || 'Utilizador'}</strong><br />{deleteTarget.user.email}</p>{deleteTarget.user.deletionReason && <p>Motivo indicado: {deleteTarget.user.deletionReason}</p>}<Notice error>{deleteTarget.mode === 'delete_data' ? 'Todos os favoritos e preferências serão removidos. A conta mantém-se ativa.' : 'A conta será apagada permanentemente do sistema de autenticação. Esta ação não pode ser desfeita.'}</Notice></>}
             {clearLogsTarget && <p>{clearLogsTarget.all ? 'Todos os logs do sistema serão eliminados permanentemente, incluindo os que não correspondem aos filtros atuais.' : 'Os logs do sistema com mais de 30 dias serão eliminados permanentemente. Os registos mais recentes serão mantidos.'}</p>}
             {quarantineTarget && (
                 quarantineTarget.action === 'restore' ? (

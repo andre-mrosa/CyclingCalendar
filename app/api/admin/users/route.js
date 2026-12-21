@@ -1,4 +1,4 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { requireAdmin, isMasterAdmin, getUserRole } from '@/app/lib/auth-helpers';
 import { logInfo, logError } from '@/app/lib/logger';
@@ -15,7 +15,7 @@ export async function GET(request) {
         const [response, pendingRequests] = await Promise.all([
             (async () => {
                 try {
-                    const client = await clerkClient();
+                    const client = await directory();
                     return await client.users.getUserList({ limit: 100 });
                 } catch (e) {
                     console.error('Error in client.users.getUserList:', e);
@@ -73,8 +73,8 @@ export async function GET(request) {
         });
 
     } catch (error) {
-        logError('AUTH', `Erro ao listar utilizadores no Clerk: ${error.message}`, error, { id: adminCheck.userId, email: adminCheck.userEmail });
-        console.error('Error fetching Clerk users:', error);
+        logError('AUTH', `Erro ao listar utilizadores no serviço de contas: ${error.message}`, error, { id: adminCheck.userId, email: adminCheck.userEmail });
+        console.error('Error fetching accounts:', error);
         return Response.json({ success: false, error: error.message }, { status: 500 });
     }
 }

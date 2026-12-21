@@ -13,7 +13,7 @@ const request = (body, origin = 'https://calendar.test') => new Request('https:/
 async function route({ userId = 'owner', token = 'mock-token', remove = async () => 1 } = {}) {
     const oauthUsers = [];
     const api = await fixtureModule('../app/api/calendar/remove/route.js', {
-        '@clerk/nextjs/server': { auth: async () => ({ userId }), clerkClient: async () => ({ users: { getUserOauthAccessToken: async id => {
+        '@/app/lib/sessionServer': { auth: async () => ({ userId }), directory: async () => ({ users: { getUserOauthAccessToken: async id => {
             oauthUsers.push(id); return { data: token ? [{ token }] : [] };
         } } }) },
         '@/app/lib/requestBody': requestBody,

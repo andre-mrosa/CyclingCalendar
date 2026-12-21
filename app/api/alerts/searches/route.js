@@ -1,4 +1,4 @@
-import {auth,clerkClient} from '@clerk/nextjs/server';
+import {auth,directory} from '@/app/lib/sessionServer';
 import {Prisma} from '@prisma/client';
 import {prisma} from '@/app/lib/db';
 import {verifiedEmail} from '@/app/utils/favoriteAlerts';
@@ -16,7 +16,7 @@ export async function POST(request){
     try{
         const data=normalizeSearchAlert(await sameOriginJson(request));
         if(!editionEmailAvailable())throw requestError(503,'Email unavailable');
-        const client=await clerkClient();if(!verifiedEmail(await client.users.getUser(userId)))throw requestError(409,'Verified primary email required');
+        const client=await directory();if(!verifiedEmail(await client.users.getUser(userId)))throw requestError(409,'Verified primary email required');
         const row=await prisma.$transaction(async tx=>{
             if(await tx.searchAlert.count({where:{userId}})>=10)throw requestError(409,'Maximum ten search alerts');
             return tx.searchAlert.create({data:{userId,...data},select:selection});
@@ -28,7 +28,7 @@ export async function PUT(request){
     const {userId}=await auth();if(!userId)return privateJson({error:'Unauthorized'},401);
     try{
         const body=await sameOriginJson(request);if(typeof body?.id!=='string'||typeof body.enabled!=='boolean')throw requestError(400,'Invalid preferences');
-        if(body.enabled){if(body.consent!==true)throw requestError(400,'Consent required');if(!editionEmailAvailable())throw requestError(503,'Email unavailable');const client=await clerkClient();if(!verifiedEmail(await client.users.getUser(userId)))throw requestError(409,'Verified email required');}
+        if(body.enabled){if(body.consent!==true)throw requestError(400,'Consent required');if(!editionEmailAvailable())throw requestError(503,'Email unavailable');const client=await directory();if(!verifiedEmail(await client.users.getUser(userId)))throw requestError(409,'Verified email required');}
         const existing=await prisma.searchAlert.findFirst({where:{id:body.id,userId},select:{state:true,pending:true,revision:true}});
         if(!existing)throw requestError(404,'Unknown alert');
         // Pausing discards the pending notice. Its event cursor is retained so

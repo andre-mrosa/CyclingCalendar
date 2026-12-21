@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { useStoredString, writeStored } from '../hooks/useBrowserState';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { favoriteSnapshot, compareFavoriteSnapshots } from '../utils/favoriteChanges';
 import { useTranslation } from '../i18n/useTranslation';
 import styles from './favoritePlanning.module.css';

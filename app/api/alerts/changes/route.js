@@ -1,4 +1,4 @@
-import {auth,clerkClient} from '@clerk/nextjs/server';
+import {auth,directory} from '@/app/lib/sessionServer';
 import {Prisma} from '@prisma/client';
 import {prisma} from '@/app/lib/db';
 import {privateJson,sameOriginJson,requestError} from '@/app/lib/requestBody';
@@ -14,7 +14,7 @@ export async function PUT(request){const {userId}=await auth();if(!userId)return
     let state={};
     if(body.enabled){
         if(!editionEmailAvailable())throw requestError(503,'Email unavailable');
-        const client=await clerkClient(),user=await client.users.getUser(userId);if(!verifiedEmail(user))throw requestError(409,'Verified primary email required');
+        const client=await directory(),user=await client.users.getUser(userId);if(!verifiedEmail(user))throw requestError(409,'Verified primary email required');
         state=planFavoriteChanges(await changeFavoriteEvents(prisma,user,await getPublicCalendarEvents())).state;
     }
     const language=['pt','en','es','fr'].includes(body.language)?body.language:'pt';

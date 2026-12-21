@@ -1,5 +1,5 @@
-// Called only after an authenticated deletion request is being processed,
-// or a verified Clerk user.deleted event. No bulk maintenance runs here.
+// Called only after an authenticated deletion request is being processed.
+// No bulk maintenance runs here.
 export async function eraseAccountActivity(db, userId) {
     if (typeof userId !== 'string' || !/^user_[A-Za-z0-9]+$/.test(userId)) throw new Error('Invalid user ID');
     await db.$transaction(async tx => {

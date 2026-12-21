@@ -1,6 +1,6 @@
 "use client";
 import Link from 'next/link';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/app/components/SessionProvider';
 import { eventPath } from '../lib/eventDiscovery';
 import { CALENDAR_SOURCES, normalizeCalendarSources, selectCalendarSources } from '../lib/calendarSources';
 import { formatEventLocation, cleanLocation } from '../utils/eventLocation';

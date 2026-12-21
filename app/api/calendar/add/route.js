@@ -1,4 +1,4 @@
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, directory } from '@/app/lib/sessionServer';
 import { NextResponse } from 'next/server';
 import { detectRaceDate } from '@/app/utils/detectRaceDate';
 import { calendarEntry } from '@/app/utils/calendarEntries';
@@ -70,7 +70,7 @@ export async function POST(req) {
 
         let token;
         try {
-            const client = typeof clerkClient === 'function' ? await clerkClient() : clerkClient;
+            const client = typeof directory === 'function' ? await directory() : directory;
             const response = await client.users.getUserOauthAccessToken(userId, 'oauth_google');
             const tokens = response.data || response; 
             if (Array.isArray(tokens) && tokens.length > 0) {

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createECDH } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { createClerkClient } from '@clerk/backend';
+import { accountDirectory } from '../app/lib/accountDirectory.js';
 import { Resend } from 'resend';
 import { Prisma } from '@prisma/client';
 import { processFavoriteEditions } from '../app/lib/sendEditionAlerts.js';
@@ -19,8 +19,7 @@ const emailJobs = [
 ];
 export function validateAlertJob(mode, env, config) {
     if (!['check','email','push'].includes(mode)) throw Error('Modo inválido');
-    if (!/^postgres(ql)?:\/\//.test(env.ALERTS_DATABASE_URL || '') ||
-        !env.CLERK_SECRET_KEY?.startsWith('sk_live_')) throw Error('Verificar configuração da base e do Clerk');
+    if (!/^postgres(ql)?:\/\//.test(env.ALERTS_DATABASE_URL || '') ) throw Error('Verificar configuração da base de dados');
     if (mode !== 'push' && (!env.RESEND_API_KEY?.startsWith('re_') ||
         !/^[^\r\n]*@[^\s<>]+>?$/.test(env.EDITION_ALERTS_FROM_EMAIL || '') ||
         /onboarding@resend\.dev/i.test(env.EDITION_ALERTS_FROM_EMAIL))) throw Error('Verificar remetente e Resend');
@@ -81,7 +80,7 @@ async function run(mode,env) {
             if (!await db.favoritePushSubscription.count({where})) return;
             jobs = [['favorite-push','favoritePushSubscription','id',where,processFavoritePush]];
         }
-        const {users} = createClerkClient({secretKey:env.CLERK_SECRET_KEY});
+        const users = accountDirectory(db);
         const events = await catalogueList(db,[],CALENDAR_SOURCES);
         if (!events.length) throw Error('Catálogo vazio');
         const resend = mode === 'email' && new Resend(env.RESEND_API_KEY);

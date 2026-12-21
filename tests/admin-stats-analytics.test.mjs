@@ -20,7 +20,7 @@ function dependencies(aggregateRows) {
         event: { findMany: async ({ where }) => where.id.in.includes('race-1') ? [{ id: 'race-1', title: 'Corrida do Norte' }] : [] },
     };
     return {
-        prisma, requireAdmin: async () => ({ authorized: true }), clerkClient: async () => ({ users: { getCount: async () => 14 } }),
+        prisma, requireAdmin: async () => ({ authorized: true }), directory: async () => ({ users: { getCount: async () => 14 } }),
         analyticsSince: value => value === '7d' ? new Date('2026-09-25T00:00:00Z') : value === 'today' ? new Date('2026-10-01T00:00:00Z') : null,
         buildEventInventory: () => ({ total: 0, upcoming: 0, quarantined: 0 }),
         PUBLISHED_EVENTS_WHERE: { source: { not: { contains: 'Quarentena' } } },
@@ -76,7 +76,7 @@ test('analytics database failures return a visible server error rather than zero
 
 test('optional identity and log providers show unavailable values instead of false zero counts', async () => {
     const deps = dependencies([]);
-    deps.clerkClient = async () => { throw new Error('Clerk offline'); };
+    deps.directory = async () => { throw new Error('Clerk offline'); };
     deps.prisma.systemLog.count = async () => { throw new Error('database offline'); };
     const route = await loadStats(deps);
     const response = await route.GET(new Request('https://site.test/api/admin/stats?timeframe=today'));

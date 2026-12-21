@@ -1,4 +1,4 @@
-import {auth} from '@clerk/nextjs/server';
+import {auth} from '@/app/lib/sessionServer';
 import {prisma} from '@/app/lib/db';
 import {privateJson,sameOriginJson,requestError} from '@/app/lib/requestBody';
 import {storeSavedEntries} from '@/app/lib/savedSearchAccount';

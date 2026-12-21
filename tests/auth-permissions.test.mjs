@@ -11,8 +11,40 @@ async function load(deps, path = '../app/lib/auth-helpers.js') {
 }
 const account = (extra = {}) => ({ id: 'user_test', publicMetadata: {}, emailAddresses: [], ...extra });
 async function helpers(user, extra = {}) {
-    return load({ auth: async () => ({userId: user?.id}), currentUser: async () => user, clerkClient: async () => { throw new Error('Unavailable'); }, ...extra });
+    return load({ auth: async () => ({userId: user?.id}), currentUser: async () => user, directory: async () => { throw new Error('Unavailable'); }, ...extra });
 }
+test('admin writes need recent authentication even after a rolling refresh', async () => {
+    const user=account({publicMetadata:{role:'admin'}});
+    for (const minutes of [0,31]){
+        const h=await helpers(user,{auth:async()=>({userId:user.id,createdAt:new Date(Date.now()-minutes*60000),updatedAt:new Date()})});
+        assert.ok((await h.requireAdmin()).authorized);
+        const result=await h.requireAdmin({fresh:true});
+        assert.equal(result.authorized,minutes===0);
+        if(minutes)assert.equal(result.status,428);
+    }
+});
+test('device revocation always scopes the operation and does not remove current session',async()=>{
+    const deletions=[];
+    const route=await load({auth:async()=>({userId:'user_test',sessionId:'current'}),
+        privateJson:(data,status=200)=>Response.json(data,{status}),sameOriginJson:r=>r.json(),
+        prisma:{ccSession:{deleteMany:async args=>deletions.push(args)}}},'../app/api/account/devices/route.js');
+    const post=id=>route.POST(new Request('https://example.test',{method:'POST',body:JSON.stringify({id,userId:'someone_else'})}));
+    assert.equal((await post('current')).status,400);
+    assert.equal((await post('other')).status,200);
+    assert.deepEqual(deletions,[{where:{userId:'user_test',id:'other'}}]);
+});
+test('profile updates cannot write roles or private fields or cross account boundaries',async()=>{
+    const updates=[];
+    const route=await load({auth:async()=>({userId:'user_test'}),
+        privateJson:(data,status=200)=>Response.json(data,{status}),sameOriginJson:r=>r.json(),
+        prisma:{ccProfile:{upsert:async args=>updates.push(args)}}},'../app/api/account/profile/route.js');
+    const post=userId=>route.POST(new Request('https://example.test',{method:'POST',
+        body:JSON.stringify({userId,favorites:['a'],favoriteEditionExclusions:[],publicData:{role:'admin'},privateData:{}})}));
+    assert.equal((await post('other')).status,403);
+    assert.equal((await post('user_test')).status,200);
+    assert.equal(updates.length,1);
+    assert.deepEqual(updates[0].update,{favorites:{favorites:['a'],favoriteEditionExclusions:[]}});
+});
 test('guest cannot become admin through forged header or cookie claims', async () => {
     const h = await helpers(null, {headers: async () => new Headers({authorization:'Bearer x.'+Buffer.from(JSON.stringify({sub:'user_test',email:'andre.rosa1603@gmail.com'})).toString('base64url')+'.x'})});
     assert.equal((await h.requireAdmin()).status, 401);
@@ -32,7 +64,7 @@ test('master identity requires exact verified email or immutable ID, never usern
         assert.equal(h.isMasterAdmin(account({emailAddresses:[{emailAddress:email,verification:{status}}]})),expected);
     }
 });
-test('Clerk errors and mismatched identities fail closed', async () => {
+test('Session errors and mismatched identities fail closed', async () => {
     const failed = await helpers(null, {auth: async () => {throw new Error('Unavailable');}});
     assert.equal((await failed.requireAdmin()).authorized,false);
     const mismatched = await helpers(account({publicMetadata:{role:'admin'}}), {auth:async()=>({userId:'someone_else'})});

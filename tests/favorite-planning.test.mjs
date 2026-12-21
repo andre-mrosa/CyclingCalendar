@@ -52,7 +52,7 @@ test('feed reads only the authenticated capability owner favorites and rejects i
     let queries=0;
     const token='a'.repeat(64);
     const route=await isolated('../app/api/calendar/feed/[userId]/[token]/route.js',{
-        clerkClient:async()=>({users:{getUser:async()=>({privateMetadata:{calendarSubscriptionToken:token},unsafeMetadata:{favorites:['saved']}})}}),
+        directory:async()=>({users:{getUser:async()=>({privateMetadata:{calendarSubscriptionToken:token},unsafeMetadata:{favorites:['saved']}})}}),
         prisma:{favoriteEditionPreference:{findUnique:async()=>null},event:{findMany:async({where})=>{queries++;assert.deepEqual(where.id.in,['saved']);return [event('saved')];}}},
         validSubscriptionToken,subscriptionIcs,PUBLIC_EVENT_SELECT,editionFeedEvents:events=>events
     });
@@ -66,7 +66,7 @@ test('subscription management requires verified auth and same-origin writes',asy
     let signed=false,writes=0;let privateToken=null;
     const route=await isolated('../app/api/calendar/subscription/route.js',{
         auth:async()=>({userId:signed?'user_123':null}),randomBytes:()=>({toString:()=> 'a'.repeat(64)}),
-        clerkClient:async()=>({users:{getUser:async()=>({privateMetadata:{calendarSubscriptionToken:privateToken}}),updateUserMetadata:async(_id,{privateMetadata})=>{writes++;privateToken=privateMetadata.calendarSubscriptionToken;}}})
+        directory:async()=>({users:{getUser:async()=>({privateMetadata:{calendarSubscriptionToken:privateToken}}),updateUserMetadata:async(_id,{privateMetadata})=>{writes++;privateToken=privateMetadata.calendarSubscriptionToken;}}})
     });
     assert.equal((await route.GET(new Request('https://calendar.test/api/calendar/subscription'))).status,401);
     signed=true;
@@ -81,7 +81,7 @@ test('subscription management requires verified auth and same-origin writes',asy
 // Failure must leave existing calendar entries intact rather than publishing an empty feed.
 test('temporary feed failures return 503 instead of a successful empty calendar',async()=>{
     const route=await isolated('../app/api/calendar/feed/[userId]/[token]/route.js',{
-        clerkClient:async()=>{throw new Error('service offline')},prisma:{},validSubscriptionToken,subscriptionIcs
+        directory:async()=>{throw new Error('service offline')},prisma:{},validSubscriptionToken,subscriptionIcs
     });
     const result=await route.GET(null,{params:Promise.resolve({userId:'user_123',token:'a'.repeat(64)})});
     assert.equal(result.status,503);assert.doesNotMatch(await result.text(),/VCALENDAR/);

@@ -4,14 +4,13 @@ import { useClientReady } from "../hooks/useBrowserState";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useCallback } from 'react';
 import { useTheme } from 'next-themes';
-import { SignInButton, Show, UserButton, useUser, useAuth } from '@clerk/nextjs';
-import { Home, Trophy, MapPin, Bike, HelpCircle, Settings, Menu, X, Moon, Sun, Flag, Globe, LogIn, CalendarCheck, Shield, Trash2, RotateCcw, ChevronDown, Award, Check, UserRound, Search } from 'lucide-react';
+import { SignInButton, Show, AccountButton, useUser } from '@/app/components/SessionProvider';
+import { Home, Trophy, MapPin, Bike, HelpCircle, Settings, Menu, X, Moon, Sun, Flag, Globe, LogIn, CalendarCheck, Shield, ChevronDown, Award, Check, UserRound, Search } from 'lucide-react';
 import SettingsPage from '../definicoes/page';
 import HelpPage from '../ajuda/page';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTranslation } from '../i18n/useTranslation';
 import DynamicLogo from './DynamicLogo';
-import ClerkPrivacyProfilePage from './ClerkPrivacyProfilePage';
 import FlagIcon from './FlagIcon';
 import styles from './site.module.css';
 import { interfaceText } from '../i18n/interfaceCopy';
@@ -22,7 +21,6 @@ export default function Navigation() {
     const { resolvedTheme, setTheme } = useTheme();
     const { t, language, setLanguage } = useTranslation();
     const { isLoaded, isSignedIn, user } = useUser();
-    const { getToken } = useAuth();
     const [mobileMenuPath, setMobileMenuPath] = useState(null);
     const isMobileMenuOpen = mobileMenuPath === pathname;
     const setIsMobileMenuOpen = useCallback(open => setMobileMenuPath(current => (typeof open === "function" ? open(current === pathname) : open) ? pathname : null), [pathname]);
@@ -62,8 +60,7 @@ export default function Navigation() {
         };
         const verify = async () => {
             try {
-                const token = await getToken();
-                const response = await fetch('/api/admin/me', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+                const response = await fetch('/api/admin/me' , {cache:'no-store'});
                 const data = await response.json();
                 if (cancelled) return;
                 authorized = response.ok && data.success && data.isAdmin;
@@ -76,7 +73,7 @@ export default function Navigation() {
         const timer = setInterval(fetchNotifications, 60000);
         window.addEventListener('admin-notif-update', fetchNotifications);
         return () => { cancelled = true; clearInterval(timer); window.removeEventListener('admin-notif-update', fetchNotifications); };
-    }, [isLoaded, isSignedIn, user?.id, getToken, pathname]);
+    }, [isLoaded, isSignedIn, user?.id, pathname]);
 
     const isDarkMode = mounted ? resolvedTheme === 'dark' : true;
 
@@ -318,47 +315,7 @@ export default function Navigation() {
                                     )}
                                 </Link>
                             )}
-                            <UserButton 
-                                appearance={{
-                                    elements: {
-                                        avatarBox: {
-                                            width: '32px',
-                                            height: '32px'
-                                        },
-                                        userPreviewAvatarContainer: {
-                                            display: 'none'
-                                        }
-                                    }
-                                }}
-                            >
-                                <UserButton.MenuItems>
-                                    {isAdmin && (
-                                        <UserButton.Link 
-                                            label={t('nav_admin')}
-                                            labelIcon={<Shield size={16} className="mr-2 text-brand" />}
-                                            href="/admin"
-                                        />
-                                    )}
-                                    <UserButton.Action 
-                                        label={t('nav_settings')}
-                                        labelIcon={<Settings size={16} className="mr-2" />}
-                                        onClick={() => setIsSettingsModalOpen(true)}
-                                    />
-                                    <UserButton.Action 
-                                        label={t('nav_help')}
-                                        labelIcon={<HelpCircle size={16} className="mr-2" />}
-                                        onClick={() => setIsHelpModalOpen(true)}
-                                    />
-                                </UserButton.MenuItems>
-
-                                <UserButton.UserProfilePage
-                                    label={t('gdpr_title')}
-                                    url="delete-data"
-                                    labelIcon={<RotateCcw size={15} className="text-amber-500" />}
-                                >
-                                    <ClerkPrivacyProfilePage />
-                                </UserButton.UserProfilePage>
-                            </UserButton>
+                            <AccountButton settings={() => {setIsMobileMenuOpen(false);setIsSettingsModalOpen(true);}} help={() => {setIsMobileMenuOpen(false);setIsHelpModalOpen(true);}} />
                         </Show>
                     </div>
                 </div>
@@ -430,58 +387,12 @@ export default function Navigation() {
                                 className="flex items-center gap-3 py-2 px-1 rounded-xl text-ink font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-soft transition-colors"
                                 onClick={(e) => {
                                     const trigger = e.currentTarget.querySelector('button');
-                                    if (trigger && !e.target.closest('button')) {
+                                    if (trigger && !e.target.closest('button,dialog')) {
                                         trigger.click();
                                     }
                                 }}
                             >
-                                <UserButton 
-                                    appearance={{
-                                        elements: {
-                                            avatarBox: {
-                                                width: '32px',
-                                                height: '32px'
-                                            },
-                                            userPreviewAvatarContainer: {
-                                                display: 'none'
-                                            }
-                                        }
-                                    }}
-                                >
-                                    <UserButton.MenuItems>
-                                        {isAdmin && (
-                                            <UserButton.Link 
-                                                label={t('nav_admin')}
-                                                labelIcon={<Shield size={16} className="mr-2 text-brand" />}
-                                                href="/admin"
-                                            />
-                                        )}
-                                        <UserButton.Action 
-                                            label={t('nav_settings')}
-                                            labelIcon={<Settings size={16} className="mr-2" />}
-                                            onClick={() => {
-                                                setIsMobileMenuOpen(false);
-                                                setIsSettingsModalOpen(true);
-                                            }}
-                                        />
-                                        <UserButton.Action 
-                                            label={t('nav_help')}
-                                            labelIcon={<HelpCircle size={16} className="mr-2" />}
-                                            onClick={() => {
-                                                setIsMobileMenuOpen(false);
-                                                setIsHelpModalOpen(true);
-                                            }}
-                                        />
-                                    </UserButton.MenuItems>
-
-                                    <UserButton.UserProfilePage
-                                        label={t('gdpr_title')}
-                                        url="delete-data"
-                                        labelIcon={<RotateCcw size={15} className="text-amber-500" />}
-                                    >
-                                        <ClerkPrivacyProfilePage />
-                                    </UserButton.UserProfilePage>
-                                </UserButton>
+                                <AccountButton settings={() => {setIsMobileMenuOpen(false);setIsSettingsModalOpen(true);}} help={() => {setIsMobileMenuOpen(false);setIsHelpModalOpen(true);}} />
                                 <span className="text-sm font-semibold select-none flex-1">{t('nav_account')}</span>
                             </div>
 

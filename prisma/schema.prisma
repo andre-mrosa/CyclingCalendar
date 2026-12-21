@@ -84,7 +84,7 @@ model SystemLog {
   source    String   // "SCRAPER" | "CALENDAR" | "API" | "AUTH" | "CRON" | "SYSTEM"
   message   String
   details   String?  // JSON string or error stack trace
-  userId    String?  // Optional Clerk userId if action performed by user
+  userId    String?  // Optional account ID if action performed by user
   userEmail String?  // Optional user email
   createdAt DateTime @default(now())
 
@@ -112,7 +112,7 @@ model AccountDeletionRequest {
 model AnalyticsSession {
   id              String           @id @default(cuid())
   visitorId       String           // Anonymous visitor hash stored in client localStorage
-  userId          String?          // Clerk userId if user is logged in
+  userId          String?          // account ID if user is logged in
   userEmail       String?          // User email if logged in
   isAdmin         Boolean          @default(false) // Flag to exclude master admin & admins
   country         String           @default("Desconhecido")
@@ -394,6 +394,7 @@ model CcAccount {
   accessTokenExpiresAt DateTime? @db.Timestamptz(3)
   refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
   scope String?
+  calendarGranted Boolean @default(false)
   password String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @db.Timestamptz(3)

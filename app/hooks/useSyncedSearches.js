@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import useSWR from 'swr';
-import {useUser} from '@clerk/nextjs';
+import {useUser} from '@/app/components/SessionProvider';
 import {useOnline,useStoredString,writeStored} from './useBrowserState';
 const parse=raw=>{try{const value=JSON.parse(raw);return Array.isArray(value)?value.filter(s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&typeof s.path==='string'&&s.filters).slice(0,20):[];}catch{return [];}};
 export function useSyncedSearches(){
