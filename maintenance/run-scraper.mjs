@@ -32,7 +32,7 @@ if (process.argv.length !== 3 || !['weekly', 'fpc', 'organizers', 'stopandgo'].i
                 lines.push(`  - ${stage}${status}${cooldown}`);
             }
             for (const item of run.coverage) {
-                lines.push(`  - ${item.stage} · ${item.discovered ?? '—'} candidatas · ${item.saved ?? '—'} processadas · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
+                lines.push(`  - ${item.stage} · ${item.discovered ?? '—'} candidatas · ${item.saved ?? '—'} guardadas · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
                 if (item.created != null) {
                     lines.push('    - ' + (item.dateRevisions || 0) + ' datas revistas · ' + (item.unclassified || 0) + ' sem modalidade confirmada');
                     lines.push(`    - ${item.created} novas · ${item.updated} atualizadas · ${item.merged} associadas a provas existentes (inclui ${item.editionAliases || 0} variantes da mesma edição) · ${item.quarantined} em quarentena`);
