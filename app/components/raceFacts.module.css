@@ -9,6 +9,9 @@
 .panel { border:1px solid var(--site-line); border-radius:12px; padding:16px; margin:14px 0; font-size:14px; }
 .panel h2 { font-size:17px; font-weight:600; }
 .panel .values { font-size:14px; margin:12px 0; }
+.panel .values .fee { display:grid; gap:3px; flex-basis:100%; }
+.panel .fee > span + span { font-size:12px; color:var(--site-muted); font-weight:400; }
+.panel .sources { display:flex; flex-wrap:wrap; gap:6px 16px; margin:10px 0 4px; font-size:13px; overflow-wrap:anywhere; }
 .panel p,.panel small,.limits small { color:var(--site-muted); font-size:13px; margin:4px 0; }
 .panel a { color:var(--site-accent); text-decoration:underline; }
 .limits {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;grid-column:1/-1;width:100%;margin-top:16px}
