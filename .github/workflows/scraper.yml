@@ -56,10 +56,11 @@ jobs:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-scraper.mjs "$SCRAPER_SCOPE"
       - name: Validar percursos e tarifas
-        if: inputs.scope == 'facts' || inputs.scope == 'weekly' || github.event.schedule == '10 1 * * 3'
-        run: node --test tests/race-facts.test.mjs
-      - name: Atualizar dados autorizados
-        if: inputs.scope == 'facts' || inputs.scope == 'weekly' || github.event.schedule == '10 1 * * 3'
+        id: facts_tests
+        if: ${{ !cancelled() && (inputs.scope == 'facts' || inputs.scope == 'weekly' || github.event.schedule == '10 1 * * 3') }}
+        run: node --test tests/race-facts.test.mjs tests/primary-facts.test.mjs
+      - name: Confirmar percursos e tarifas nas fontes revistas
+        if: ${{ !cancelled() && steps.facts_tests.outcome == 'success' }}
         env:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-race-facts.mjs

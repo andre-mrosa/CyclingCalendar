@@ -23,8 +23,8 @@ export function RaceFacts({event,today,language,detail=false}){
         {routes.map(({km,gainM,kind})=><span key={km}><Route size={14} aria-hidden="true"/>{kind&&tr(kind)+' · '}{km.toLocaleString(language)} km
             {gainM!=null&&<><Mountain size={14} aria-hidden="true"/>{gainM.toLocaleString(language)} m D+</>}</span>)}
         {fee&&<span className={styles.fee}>
-            <span><Ticket size={14} aria-hidden="true"/>{tr(fee.time?'published':'from')} {money(fee.cents,language)}</span>
-            {detail&&<span>{tr('until')} {date(fee.until,language)}{fee.time&&' · '+fee.time+' (Lisboa)'}</span>}
+            <span><Ticket size={14} aria-hidden="true"/>{tr(source.quote?'published':'from')} {money(fee.cents,language)}</span>
+            {detail&&fee.until&&<span>{tr('until')} {date(fee.until,language)}{fee.time&&' · '+fee.time+' (Lisboa)'}</span>}
         </span>}
     </div>;
     if(!detail)return <>{values}{changesSoon&&<small className={styles.notice}>{tr('next')} · {date(next.from,language)} · {money(next.cents,language)}</small>}</>;

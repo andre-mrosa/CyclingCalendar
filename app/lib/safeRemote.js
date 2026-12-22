@@ -35,7 +35,7 @@ export async function readPublicResource(value, { maxBytes = 10 * 1024 * 1024, t
                     return;
                 }
                 if (response.statusCode !== 200 || Number(response.headers['content-length']) > maxBytes) {
-                    response.destroy(); reject(new Error('Recurso indisponível ou demasiado grande')); return;
+                    response.destroy(); reject(Object.assign(new Error('Recurso indisponível ou demasiado grande'),{status:response.statusCode})); return;
                 }
                 const chunks = []; let size = 0;
                 response.on('data', chunk => {
@@ -44,7 +44,7 @@ export async function readPublicResource(value, { maxBytes = 10 * 1024 * 1024, t
                     chunks.push(chunk);
                 });
                 response.on('error', reject);
-                response.on('end', () => resolve({ buffer: Buffer.concat(chunks), contentType: String(response.headers['content-type'] || '').split(';')[0].toLowerCase() }));
+                response.on('end', () => resolve({ buffer: Buffer.concat(chunks), robots:response.headers['x-robots-tag'], contentType: String(response.headers['content-type'] || '').split(';')[0].toLowerCase() }));
             });
             const timer = setTimeout(() => request.destroy(new Error('Tempo de resposta excedido')), remaining);
             request.on('close', () => clearTimeout(timer));

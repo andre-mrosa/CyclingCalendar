@@ -1,6 +1,6 @@
 # Percursos e tarifas individuais
 
-A recolha mínima existente e os novos dados têm regras independentes. A configuração predefinida dos novos pedidos externos está vazia. O formulário /organizador também aceita distâncias, D+ e fases de inscrição declarados pelo próprio organizador. Exige autorização expressa e revisão administrativa antes de gravar os valores na prova.
+A recolha mínima existente e os novos dados têm regras independentes. O GitHub verifica oito edições de 2027 em páginas individuais. A lista de feeds com licença ou autorização escrita continua vazia. O formulário /organizador também aceita distâncias, D+ e fases de inscrição declarados pelo próprio organizador. Exige autorização expressa e revisão administrativa antes de gravar os valores na prova.
 
 ## Publicação
 
@@ -8,9 +8,15 @@ A recolha mínima existente e os novos dados têm regras independentes. A config
 - Só o processo Node no GitHub lê as páginas externas. Escreve diretamente na base de dados e reconstrói o catálogo quando existe uma alteração. A Vercel serve a lista e o detalhe pelos caminhos existentes. A comparação e os filtros de percursos correm no navegador.
 - Cada referência corresponde a uma edição, URL HTTPS pública sem parâmetros e campos delimitados. O processo não segue redirecionamentos nem lê GPX, cartazes, listas de atletas ou documentos. Não solicita dados de utilizadores. Após uma falha, não tenta outros endereços do mesmo domínio nessa execução.
 - Uma edição com data apenas aproximada fica excluída. O processo não substitui uma declaração do organizador. Dados automáticos sem confirmação recente deixam de entrar na interface após nove dias. Não confundir o dia em que a página foi consultada com uma confirmação de vagas.
-- A verificação editorial pontual em `reviewed-routes.mjs` conserva a data da consulta e só preenche um campo vazio na edição exata. Não faz pedidos de rede à fonte. Para retirar uma verificação, remover primeiro a entrada e retirar o campo da edição na base de dados. Reconstruir o catálogo e verificar o detalhe e a lista após expiração de cache.
+- À quarta-feira, no ciclo das 01h10 UTC, a etapa de verificação corre mesmo se outra fonte falhar. Se os testes falharem ou a execução for cancelada, a etapa fica bloqueada. O resumo por edição indica pedidos, campos confirmados, falhas e omissões. Uma falha parcial gera aviso. Se nenhuma tentativa for bem sucedida, a execução falha.
+- `primary-facts.mjs` delimita os identificadores, páginas e edições. `primary-parsers.mjs` lê apenas padrões específicos dessas edições. Os valores da verificação editorial inicial em `reviewed-routes.mjs` deixaram de ser importados pelo workflow. Uma página lida que deixou de validar a edição retira os valores da apresentação. Numa falha de ligação conserva-se a data da última consulta, sem renovar a validade. As declarações do organizador e os feeds têm prioridade.
+- Cada domínio começa pelo robots.txt. Acesso recusado, ficheiro ausente, instruções desconhecidas, redirecionamentos ou bloqueios suspendem os pedidos ao domínio nessa execução. O processo espera 2,5 segundos entre pedidos e partilha a página da Madeira. Uma confirmação concluída evita nova consulta durante seis dias. O calendário serve apenas números, ligações e datas, sem divulgar o conteúdo das respostas nos logs.
+- Na [Rota das Capelas](https://www.recordepessoal.pt/evento/ixrotadascapelas-maceira) só entra o preço de BTT identificado na secção de valores. A distância é aproximada. A tarifa não comprova existência de vagas nem tem um prazo inventado.
+- Para retirar uma edição, remover a referência em `primarySources`, retirar o campo na base de dados e reconstruir o catálogo. Confirmar a lista e o detalhe após expiração da cache.
 
 ## Rever uma nova fonte
+
+A revisão individual de dezembro de 2026 limita-se aos regulamentos da BikeService, às fichas oficiais dos circuitos UCI, à página da Trans Madeira e à tarifa de BTT de uma única edição na Recorde Pessoal. Não há licença expressa nestas páginas. Antes de acrescentar ou renovar uma edição, rever as condições aplicáveis, a frequência cumulativa, a dimensão da extração, a finalidade de reutilização e eventuais restrições. O robots.txt é um controlo técnico. Uma resposta positiva não concede direitos. Em caso de dúvida, deixar de fora e procurar autorização. Não expandir a lista por descoberta automática de URLs.
 
 Verificar quem tem poderes para autorizar, a licença ou o acordo, os campos permitidos, o prazo, frequência e finalidade, as condições de atribuição, armazenamento, republicação, histórico e retirada. Verificar os termos e o robots.txt do domínio. O código de evidência remete para documentação privada. Nunca colocar contratos, chaves ou dados pessoais neste repositório. A identificação da fonte no produto inclui uma ligação e data de verificação. Se a licença exigir créditos adicionais, implementá-los antes de ativar.
 
@@ -18,7 +24,7 @@ O ficheiro `approved-race-sources.json` contém uma lista de registos revistos. 
 
 ## Verificações editoriais de 22 de dezembro de 2026
 
-Os registos em `reviewed-routes.mjs` são verificações pontuais. A tarefa compara o identificador e as datas de início e fim antes de preencher uma edição. Não renova os valores existentes. Uma revisão futura deve voltar à fonte e verificar o ano, as unidades, a modalidade e a validade dos preços.
+Os registos em `reviewed-routes.mjs` documentam a primeira verificação. A tarefa compara o identificador e as datas de início e fim e volta a ler os números na fonte antes de os atualizar.
 
 - No [Raid das Masseiras](https://bikeservice.pt/event/raid-das-masseiras/regulamento-raid-das-masseiras/), o percurso longo diverge da [apresentação](https://bikeservice.pt/event/raid-das-masseiras/inicial-raid-das-masseiras/). Omitido. A tarifa tem um limite de vagas e uma hora de fecho. A aplicação oculta o preço logo no início do dia de fecho para não o apresentar após a hora limite. Não há inferência de data de abertura nem de vagas disponíveis.
 - Em [Leiria](https://ucigranfondoworldseries.com/en/granfondo-leiria-region/), o cabeçalho e a descrição do contrarrelógio divergem. Só foram registadas as duas distâncias da corrida de fundo.

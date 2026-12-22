@@ -9,7 +9,7 @@ import {originalEventUrl} from '../app/lib/publicEvent.js';
 // external requests. Never extend the verification date on a scheduled run.
 // Cross-check: https://www.vadiagem.pt/eventos/viana-granfondo-by-ktm-2027
 const checkedAt='2026-12-22T14:11:35.098Z';
-const checks=[{
+export const checks=[{
     eventId:'sg_viana-granfondo-by-ktm-2027',day:'2027-03-14',
     url:'https://bikeservice.pt/event/viana-granfondo/regulamento-viana/',
     checkedAt:'2026-12-22T12:08:00.000Z',validThrough:'2027-03-14',
