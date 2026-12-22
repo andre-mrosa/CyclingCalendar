@@ -3,6 +3,7 @@ import {createContext,useContext,useMemo,useRef,useState,cloneElement} from 'rea
 import {useRouter} from 'next/navigation';
 import { CalendarCheck, CalendarPlus, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
 import {calendarConnection,calendarKey,fetchCalendar} from '../utils/calendarConnection';
+import {fetchJsonDeadline} from '../utils/fetchJsonDeadline';
 import useSWR from 'swr';
 import {useTranslation} from '../i18n/useTranslation';
 import {loginText} from '../i18n/loginCopy';
@@ -16,8 +17,12 @@ export async function accountRequest(path,body) {
     return response.json();
 }
 export default function SessionProvider({children}) {
-    const {data,error,mutate}=useSWR('/api/account/profile',path=>
-        document.cookie.split(/;\s*/).includes('cycling_active=1')?accountRequest(path):{user:null},{
+    const {data,error,mutate}=useSWR('/api/account/profile',async path=>{
+        if(!document.cookie.split(/;\s*/).includes('cycling_active=1'))return {user:null};
+        const {response,data}=await fetchJsonDeadline(path,{cache:'no-store'},{milliseconds:8000});
+        if(!response.ok)throw Error('Profile unavailable');
+        return data;
+    },{
         dedupingInterval:30000,focusThrottleInterval:60000,errorRetryCount:1,
     });
     const value=useMemo(()=>{

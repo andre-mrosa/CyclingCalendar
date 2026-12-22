@@ -1,4 +1,5 @@
 'use client';
+import {eventLabel} from '../i18n/eventLabels';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { ArrowLeft, ArrowUpRight, ArrowRight, CalendarDays, CalendarCheck, Info, MapPin, ShieldCheck } from 'lucide-react';
@@ -50,7 +51,7 @@ export default function EventDetail({ event, related = [] }) {
     return <article className={`${styles.page} ${styles.detailPage}`}>
         <Link prefetch={false} href={back} className={styles.backLink}><ArrowLeft size={14} aria-hidden="true" />{ui(/^\/(minhas-provas|favoritos|agenda)(\?|$)/.test(back) ? 'backPersonal' : 'back')}</Link>
         <header className={styles.detailHeading}>
-            <p className={styles.eyebrow}>{discipline && translateTag(discipline, language)}{event.ambito && <> · {translateAmbito(event.ambito, language)}</>}</p>
+            <p className={styles.eyebrow}>{eventLabel(event,discipline,language)}{event.ambito && <> · {translateAmbito(event.ambito, language)}</>}</p>
             <h1>{formatEventTitle(event.title)}</h1>
             <div className={styles.detailMeta}><span><CalendarDays size={17} aria-hidden="true" />{dates.precision==='month'?`— ${monthLabel(dates.key,language)} · ${ui('unknownDate')}`:dates.start ? <time dateTime={dates.start}>{formatCalendarDateRange(dates.start, dates.end, language)}</time> : ui('unknownDate')}</span>{location && <span><MapPin size={17} aria-hidden="true" />{location}</span>}</div>
         </header>
@@ -76,7 +77,7 @@ export default function EventDetail({ event, related = [] }) {
                 <h2>{ui('nextStart')}</h2><p>{ui('sourceIntro')}</p>
                 {sourceLink && <><a href={sourceLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>{ui('sourceAction')}<ArrowUpRight size={16} aria-hidden="true" /></a><small>{ui('organiserSite')} · {sourceHost}</small></>}
                 <hr />
-                <RegistrationBadge event={event} />
+                <RegistrationBadge collection={collection} event={event} />
                 {status && <p className={styles.detailStateLabel}>{ui('yourStatus')}</p>}
                 <EventParticipation event={event} collection={collection} />
                 {status && <p className={styles.detailStateHint}>{ui('stateHint')}</p>}

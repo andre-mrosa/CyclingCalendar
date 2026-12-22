@@ -14,9 +14,9 @@ import { translations } from './translations';
 export function useTranslation() {
     const { language: storedLanguage, setLanguage: setStoreLanguage } = useSettingsStore();
     const mounted = useClientReady();
-    const deviceLang = mounted ? navigator.language.toLowerCase() : 'pt';
-    const detected = ['pt', 'es', 'fr'].find(lang => deviceLang.startsWith(lang)) || 'en';
-    const activeLang = mounted ? (storedLanguage || detected) : 'pt';
+    const deviceLang = mounted ? navigator.language.toLowerCase().split('-')[0] : 'pt';
+    const detected = ['pt', 'es', 'fr'].includes(deviceLang) ? deviceLang : 'en';
+    const activeLang = mounted && ['pt','en','es','fr'].includes(storedLanguage) ? storedLanguage : detected;
     const setLanguage = setStoreLanguage;
     const t = useCallback((key, params = {}) => {
         const langDict = translations[activeLang] || translations.pt;

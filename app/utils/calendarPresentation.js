@@ -3,9 +3,11 @@ import { eventDateDisplay } from './eventDateDisplay.js';
 export function formatCalendarDateRange(start, end, language = 'pt') {
     // ICU versions differ in their use of thin/non-breaking spaces around ranges.
     // Keep the server HTML and browser hydration text identical.
-    return new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' })
-        .formatRange(new Date(`${start}T00:00:00Z`), new Date(`${end || start}T00:00:00Z`))
-        .replace(/\s+/gu, ' ');
+    const formatter=new Intl.DateTimeFormat(language,{dateStyle:'long',timeZone:'UTC'});
+    const first=new Date(`${start}T00:00:00Z`),last=new Date(`${end || start}T00:00:00Z`);
+    const text=formatter.formatRange?formatter.formatRange(first,last):
+        formatter.format(first)+(end&&end!==start?' – '+formatter.format(last):'');
+    return text.replace(/\s+/gu, ' ');
 }
 
 // Some sources publish shouting capitals. Keep mixed-case names and race acronyms intact.
@@ -41,6 +43,19 @@ export function monthDays(month) {
 export function eventOccursOn(event, day) {
     const { start, end } = eventDateDisplay(event);
     return Boolean(start && start <= day && (end || start) >= day);
+}
+
+// Parse each published range once instead of once for each day of the grid.
+export function monthGridDays(month,events,milestones=[]) {
+    const days=monthDays(month).map(day=>({day,events:[],milestones:[]}));
+    const byDate=new Map(days.filter(cell=>cell.day).map(cell=>[cell.day,cell]));
+    for(const event of events){
+        const {start,end}=eventDateDisplay(event);
+        if(!start||start.slice(0,7)>month||(end||start).slice(0,7)<month)continue;
+        for(const [date,cell] of byDate)if(start<=date&&date<=(end||start))cell.events.push(event);
+    }
+    for(const item of milestones)byDate.get(item.day)?.milestones.push(item);
+    return days;
 }
 
 export function eventsInPeriod(events, month, day) {

@@ -6,20 +6,16 @@ import { generateGoogleCalendarUrl } from '../utils/calendarExport';
 import { formatRegistrationDay } from '../utils/registrationDates';
 import { lisbonWallClock } from '../utils/planning';
 import { useClientReady } from '../hooks/useBrowserState';
-import {useParticipationStates,participationFor} from '../hooks/useParticipationStates';
 import {monthlyRegistration,expectedOpeningLabel,monthLabel,raceMonth,monthEnd} from '../utils/partialDates';
-import {useCalendarEvents} from '../hooks/useCalendarEvents';
 import {calendarIdentifiers,registrationCalendarDate} from '../utils/registrationReminders';
 import {removeCalendarEvent} from '../utils/calendarRemoval';
 
-export default function RegistrationBadge({ event, isCancelled }) {
+export default function RegistrationBadge({ event, isCancelled, collection:calendar }) {
     const { language, t } = useTranslation();
     const mounted = useClientReady();
-    const {states}=useParticipationStates();
-    const calendar=useCalendarEvents();
     const [busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
-    
-    if (!mounted || isCancelled || !event.sortDate || participationFor(event,states)?.status==='registered') return null;
+
+    if ((!event.registrationOpensAt && !event.registrationClosesAt && !monthlyRegistration(event)) || !mounted || isCancelled || !event.sortDate || calendar.statusFor(event)==='registered') return null;
     
     const now = new Date(lisbonWallClock());
     const eventDate = new Date(raceMonth(event)?monthEnd(raceMonth(event)):event.sortDate);

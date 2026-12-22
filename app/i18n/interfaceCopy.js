@@ -1,5 +1,6 @@
 const copy = {
-    homeTitle: ['A tua próxima prova.', 'Your next starting line.', 'Tu próxima prueba.', 'Votre prochaine épreuve.'],
+    homeTitle: ['Encontra uma prova', 'Find a cycling event', 'Encuentra una prueba', 'Trouver une épreuve'],
+    leisureShort: ['Lazer', 'Rides', 'Paseos', 'Loisirs'],
     homeIntro: ['Provas e passeios. Escolhe a modalidade e encontra a tua partida.', 'Races and rides. Choose a discipline and find your next event.', 'Pruebas y rutas. Elige la modalidad y encuentra tu próxima salida.', 'Courses et randonnées. Choisissez votre discipline et votre prochain départ.'],
     country: ['Ciclismo em Portugal', 'Cycling in Portugal', 'Ciclismo en Portugal', 'Cyclisme au Portugal'],
     homeAside: ['Da descoberta à linha de partida.', 'From discovery to the starting line.', 'Del descubrimiento a la salida.', 'De la découverte à la ligne de départ.'],

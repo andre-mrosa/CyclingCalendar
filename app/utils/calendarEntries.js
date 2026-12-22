@@ -39,22 +39,44 @@ export function calendarAfterWrite(current, { id, entry, googleEventId, calendar
         markedEventIds:[...ids], markedEntries:entries, markedDates:dates};
 }
 
+// Build from the whole collection before the visible month, search and
+// discipline filters. Unlinked accounts and guest bookmarks count as well.
+export function plannedEntries(events, statusFor, google = {}) {
+    const entries = new Map(Object.entries(google));
+    for (const event of events) {
+        const ids=[event.id,...(event._allIds||[])].map(String);
+        if(isCancelled(event)) {
+            for(const id of ids)entries.delete(id);
+            continue;
+        }
+        if(!statusFor(event))continue;
+        const dates=detectRaceDate(event);
+        if(!dates)continue;
+        // A saved race can have a newer published date than its Google copy.
+        // Retain both commitments without ever comparing it to its own aliases.
+        entries.set(event,{eventId:String(event.id),start:dates.raceDateISO,end:dates.raceEndDateISO,title:event.title});
+    }
+    return entries;
+}
+
 export function findCalendarConflict(event, entries = {}) {
     if (!event || isCancelled(event)) return { hasConflict: false };
     const dates = detectRaceDate(event);
     if (!dates) return { hasConflict: false };
     const ids = new Set([event.id, ...(event._allIds || [])].map(String));
-    for (const [id, entry] of Object.entries(entries)) {
+    for (const [key, entry] of entries instanceof Map ? entries : Object.entries(entries)) {
+        if(!entry)continue;
+        const id=entry.eventId||key;
         if (ids.has(id) || /[_-]reg_(open|close)$/.test(id) || isCancelled({ title: entry.title })) continue;
         const start = entry.start?.slice(0, 10);
         let end = entry.end?.slice(0, 10) || start;
-        if (entry.allDay && end) {
+        if (entry.allDay && end && end>start) {
             const last = new Date(end + 'T00:00:00Z');
             last.setUTCDate(last.getUTCDate() - 1);
             if (Number.isFinite(last.getTime())) end = last.toISOString().slice(0, 10);
         }
         if (start && end && start <= dates.raceEndDateISO && end >= dates.raceDateISO) {
-            return { hasConflict: true, conflictingTitle: entry.title, date: start };
+            return { hasConflict: true, conflictingTitle: entry.title, date: start>dates.raceDateISO?start:dates.raceDateISO };
         }
     }
     return { hasConflict: false };

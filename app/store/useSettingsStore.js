@@ -65,6 +65,18 @@ export const useSettingsStore = create(
         {
             name: SETTINGS_STORAGE_KEY,
             version: 4,
+            merge:(stored,state)=>{
+                const next={...state};
+                if(!stored||typeof stored!=='object')return next;
+                for(const key of Object.keys(state)){
+                    const value=stored[key];
+                    if(typeof state[key]==='function'||value===undefined)continue;
+                    if(Array.isArray(state[key])){
+                        if(Array.isArray(value)) next[key]=[...new Set(value.filter(item=>typeof item==='string'))];
+                    } else if(state[key]===null || typeof value===typeof state[key])next[key]=value;
+                }
+                return next;
+            },
             migrate: (state) => {
                 // One-time reset requested by the owner. Subsequent choices are
                 // persisted normally at version 4, including an empty selection.

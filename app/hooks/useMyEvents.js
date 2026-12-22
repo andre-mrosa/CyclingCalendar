@@ -6,7 +6,8 @@ import { personalStatus, changePersonalStatus, removePersonalEvent } from '../ut
 import { removeCalendarEvent } from '../utils/calendarRemoval';
 import { useTranslation } from '../i18n/useTranslation';
 import { myEventsText } from '../i18n/myEventsCopy';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import {plannedEntries,findCalendarConflict} from '../utils/calendarEntries';
 import { useOnline } from './useBrowserState';
 import { saveOfflinePersonal } from '../utils/offlineSnapshot';
 
@@ -17,6 +18,8 @@ export function useMyEvents(events) {
     const participation = useParticipationStates();
     const online = useOnline();
     const statusFor = useCallback(event => personalStatus(event, saved.favorites, calendar.markedSet, participation.states), [saved.favorites, calendar.markedSet, participation.states]);
+    const entries=useMemo(()=>plannedEntries(events,statusFor,calendar.markedEntries),[events,statusFor,calendar.markedEntries]);
+    const getDateConflict=useCallback(event=>findCalendarConflict(event,entries),[entries]);
     const offlineScope = participation.user?.id || (saved.isSignedIn ? '' : 'guest');
     useEffect(() => {
         if (!online || !saved.isLoaded || !offlineScope) return;
@@ -49,7 +52,7 @@ export function useMyEvents(events) {
         if (participation.user) await participation.mutate();
         return true;
     }
-    return { ...saved, ...calendar, statusFor, setStatus,
+    return { ...saved, ...calendar, statusFor, setStatus, getDateConflict,
         canEdit: saved.isLoaded && (!participation.user || Boolean(participation.data && !participation.error)),
         personalLoading: !saved.isLoaded || Boolean(participation.user && ((!participation.data && !participation.error) || calendar.isLoading)),
         personalError: participation.error || calendar.error,

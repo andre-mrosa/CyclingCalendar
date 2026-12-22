@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+.calendar-shell { display: contents; }
+html[data-cc-boot] .calendar-shell { visibility: hidden; }
+html[data-cc-boot] body::before {
+  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background:
+    linear-gradient(var(--site-soft) 0 0) 7% 26px / 140px 22px no-repeat,
+    linear-gradient(var(--site-line) 0 0) 0 74px / 100% 1px no-repeat,
+    linear-gradient(var(--site-soft) 0 0) 9% 116px / min(60%,350px) 30px no-repeat,
+    linear-gradient(var(--site-soft) 0 0) center 185px / 88% 48px no-repeat,
+    repeating-linear-gradient(transparent 0 85px,var(--site-line) 85px 86px) center 238px / 88% 100% no-repeat,
+    var(--background);
+}
+
 @layer base {
   :root {
     --background: #f8f9fb;

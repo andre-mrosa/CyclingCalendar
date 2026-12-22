@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useTranslation } from '../i18n/useTranslation';
 import { startAppUpdates } from '../utils/appUpdates';
 import { offlineNavigationUrl } from '../../public/offline-model';
@@ -13,12 +14,20 @@ const labels = {
 };
 
 export default function ServiceWorkerRegistration() {
-    const { language } = useTranslation();
+    const { language, isMounted } = useTranslation();
+    const path=usePathname();
     const [available, setAvailable] = useState(false);
     const updater = useRef(null);
-    useEffect(() => { document.documentElement.lang = language; }, [language]);
     useEffect(() => {
+        if(!isMounted)return;
+        document.documentElement.lang = language;
+        // The layout can hydrate before the streamed calendar page. In that
+        // case only the page knows when its own language and filters are ready.
+        if(/^\/(?:minhas-provas|nacionais|internacionais|tacas|regionais|lazer)?\/?$/.test(path))return;
+        delete document.documentElement.dataset.ccBoot;
         window.dispatchEvent(new Event('cycling-app-ready'));
+    }, [language,isMounted,path]);
+    useEffect(() => {
         try {
             for (const key of Object.keys(localStorage)) {
                 if (/^cycling_calendar_list_|^cycling_calendar_minimal_v[1-4]_|^cycling_favorite_changes_v1_|^cycling_events|^cycling_road/.test(key)) localStorage.removeItem(key);

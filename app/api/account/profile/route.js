@@ -3,7 +3,8 @@ import {auth} from '../../../lib/sessionServer.js';
 import {login} from '../../../lib/login.js';
 import {DAY} from '../../../lib/authConfig.js';
 import {copyCookies} from '../../../lib/loginRequests.js';
-import {publicProfile} from '../../../lib/accountDirectory.js';
+import {getUserRole} from '../../../lib/auth-helpers.js';
+import {accountView,publicProfile} from '../../../lib/accountDirectory.js';
 import {privateJson,sameOriginJson} from '../../../lib/requestBody.js';
 
 export const dynamic='force-dynamic';
@@ -24,7 +25,7 @@ export async function GET(request) {
     }});
     const session=row?.sessions[0];
     if(!session)return privateJson({user:null});
-    const response=privateJson({user:publicProfile(row)});
+    const response=privateJson({user:{...publicProfile(row),role:getUserRole(accountView(row))}});
     // The browser receives the refreshed HttpOnly cookie on the profile call.
     // Read-only API calls must never consume the refresh without sending it.
     if(session.expiresAt-session.createdAt>DAY*1000 && Date.now()-session.updatedAt>=DAY*1000) {

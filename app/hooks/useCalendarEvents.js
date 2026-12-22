@@ -1,5 +1,5 @@
 "use client";
-import { calendarAfterWrite, findCalendarConflict } from "../utils/calendarEntries";
+import { calendarAfterWrite } from "../utils/calendarEntries";
 import useSWR from 'swr';
 import { useUser } from '@/app/components/SessionProvider';
 import { useMemo, useCallback, useEffect } from 'react';
@@ -7,6 +7,7 @@ import { useOnline, useStoredString, writeStored } from './useBrowserState';
 import {calendarMarked} from '../utils/registrationReminders';
 import {calendarKey,fetchCalendar} from '../utils/calendarConnection';
 
+const EMPTY_ENTRIES={};
 export function useCalendarEvents() {
     const { isSignedIn, user } = useUser();
     const userId = isSignedIn && user?.calendarConnected ? user.id : null;
@@ -58,9 +59,8 @@ export function useCalendarEvents() {
         return calendarMarked(markedSet,String(eventId),target,allIds||[]);
     }, [isSignedIn, markedSet]);
 
-    const markedEntries = data?.markedEntries || {};
+    const markedEntries = data?.markedEntries || EMPTY_ENTRIES;
     const getCalendarEntry = (eventId, allIds = []) => remoteData?.success ? (markedEntries[eventId] || allIds.map(id => markedEntries[id]).find(Boolean) || null) : null;
-    const getDateConflict = useCallback(event => isSignedIn ? findCalendarConflict(event, data?.markedEntries) : { hasConflict: false }, [isSignedIn, data?.markedEntries]);
 
     return {
         isSignedIn,
@@ -68,7 +68,6 @@ export function useCalendarEvents() {
         markedDates,
         markedEntries,
         isMarked,
-        getDateConflict,
         getCalendarEntry,
         refreshCalendar: mutate,
         confirmCalendarWrite,

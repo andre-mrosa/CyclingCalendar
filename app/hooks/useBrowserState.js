@@ -13,6 +13,7 @@ export function readStored(key, fallback = null) {
     catch { return memory.get(key) ?? fallback; }
 }
 export function writeStored(key, value) {
+    if(readStored(key)===value)return;
     memory.set(key, value);
     try { localStorage.setItem(key, value); } catch {}
     window.dispatchEvent(new Event('cycling-storage'));

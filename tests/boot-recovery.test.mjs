@@ -12,7 +12,7 @@ import {fetchJsonDeadline} from '../app/utils/fetchJsonDeadline.js';
 test('the independent recovery UI appears without React and disappears if hydration recovers',()=>{
  let timer,ready,cleared=false;const children=[];
  const document={body:{append:node=>children.push(node)},createElement:tag=>({tag,style:{},setAttribute(){},append(...nodes){this.children=nodes;},remove(){children.splice(children.indexOf(this),1);}}),getElementById:id=>children.find(node=>node.id===id)};
- vm.runInNewContext(bootRecovery,{document,location:{href:'https://calendar.test/'},window:{addEventListener:(name,fn)=>{assert.equal(name,'cycling-app-ready');ready=fn;}},setTimeout:(fn,ms)=>{assert.equal(ms,12000);timer=fn;return 1;},clearTimeout:()=>{cleared=true;}});
+ vm.runInNewContext(bootRecovery,{document,location:{href:'https://calendar.test/'},window:{addEventListener:(name,fn)=>{assert.equal(name,'cycling-app-ready');ready=fn;}},setTimeout:(fn,ms)=>{assert.equal(ms,6000);timer=fn;return 1;},clearTimeout:()=>{cleared=true;}});
  timer();assert.equal(children.length,1);assert.equal(children[0].children[2].href,'/offline.html');ready();assert.equal(cleared,true);assert.equal(children.length,0);
 });
 

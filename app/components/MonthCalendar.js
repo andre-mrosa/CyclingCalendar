@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from '../i18n/useTranslation';
-import { monthDays, eventOccursOn, shiftMonth } from '../utils/calendarPresentation';
+import { monthGridDays, shiftMonth } from '../utils/calendarPresentation';
 import styles from './site.module.css';
 import Link from 'next/link';
 import {eventDateDisplay} from '../utils/eventDateDisplay';
@@ -13,7 +13,7 @@ import {milestoneLabel} from '../utils/calendarMilestones';
 const EMPTY=[];
 export default function MonthCalendar({ month, events, milestones=EMPTY, selectedDay, onDay, onMonth, expanded = false, showHeader = true }) {
     const { t, language } = useTranslation();
-    const days = useMemo(() => monthDays(month).map(day => ({ day, events: day ? events.filter(event => eventOccursOn(event, day)) : [],milestones:day?milestones.filter(item=>item.day===day):[] })), [month, events,milestones]);
+    const days = useMemo(() => monthGridDays(month,events,milestones), [month,events,milestones]);
     const label = new Intl.DateTimeFormat(language, { month: 'long', timeZone: 'UTC' }).format(new Date(month + '-01T12:00:00Z')) + ' ' + month.slice(0, 4);
     const weekdays = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + index))));
     return <section className={`${styles.monthCalendar} ${expanded ? styles.expandedCalendar : ''}`} aria-label={t('ui_month_calendar')}>

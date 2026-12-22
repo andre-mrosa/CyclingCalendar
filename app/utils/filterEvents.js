@@ -1,3 +1,4 @@
+import {eventSearchLabels} from '../i18n/eventLabels.js';
 import { isStageRace, getEventCategories, getEventDiscipline, getEventRaceTypes, getEventDisciplineFamilies, getRaceTypeFamily, isOfficialNationalChampionship } from './eventClassifier.js';
 import { eventDateDisplay } from './eventDateDisplay.js';
 import {categoryStatus} from './categoryEvidence.js';
@@ -65,7 +66,7 @@ export function filterEvents(events, filters) {
                 const distritoNorm = normalizeSearchString(event._mergedLocations?.join(' ') || event.distrito);
                 const regiaoNorm = normalizeSearchString(event.regiao);
                 const organizadorNorm = normalizeSearchString(event.organizador);
-                const tagNorm = normalizeSearchString(event.tag) + ' ' + normalizeSearchString(effectiveTag);
+                const tagNorm = normalizeSearchString([event.tag,effectiveTag,eventSearchLabels(event,effectiveTag)].join(' ')).replace(/['’]/g,'');
                 const sourceNorm = normalizeSearchString(event._mergedSources?.join(' ') || event.source);
                 const descNorm = normalizeSearchString(event.description);
                 const dateNorm = normalizeSearchString(event.date);
@@ -76,7 +77,7 @@ export function filterEvents(events, filters) {
                         distritoNorm.includes(token) ||
                         regiaoNorm.includes(token) ||
                         organizadorNorm.includes(token) ||
-                        tagNorm.includes(token) ||
+                        tagNorm.includes(token.replace(/['’]/g,'')) ||
                         sourceNorm.includes(token) ||
                         descNorm.includes(token) ||
                         dateNorm.includes(token);

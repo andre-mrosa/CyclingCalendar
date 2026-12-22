@@ -27,8 +27,7 @@ export default function Navigation() {
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
     const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
     const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
-    const [adminIdentity, setAdminIdentity] = useState(null);
-    const isAdmin = isSignedIn && adminIdentity === user?.id;
+    const isAdmin = isSignedIn && ['admin','master_admin'].includes(user?.role);
     const [adminPendingCount, setAdminPendingCount] = useState(0);
     const [dismissedAdminBanner, setDismissedAdminBanner] = useState(false);
     const mounted = useClientReady();
@@ -47,33 +46,22 @@ export default function Navigation() {
 
 
     useEffect(() => {
-        if (!isLoaded || !isSignedIn) return;
+        if (!isAdmin) return;
         let cancelled = false;
-        let authorized = false;
+
         const fetchNotifications = async () => {
-            if (!authorized || cancelled || document.visibilityState !== 'visible') return;
+            if (cancelled || document.visibilityState !== 'visible') return;
             try {
                 const response = await fetch('/api/admin/notifications');
                 const data = await response.json();
                 if (!cancelled && response.ok && data.success) setAdminPendingCount(data.notifications?.deletionRequests?.count || 0);
             } catch {}
         };
-        const verify = async () => {
-            try {
-                const response = await fetch('/api/admin/me' , {cache:'no-store'});
-                const data = await response.json();
-                if (cancelled) return;
-                authorized = response.ok && data.success && data.isAdmin;
-                setAdminIdentity(authorized ? user.id : null);
-                setAdminPendingCount(0);
-                if (authorized) await fetchNotifications();
-            } catch { if (!cancelled) setAdminIdentity(null); }
-        };
-        verify();
+        fetchNotifications();
         const timer = setInterval(fetchNotifications, 60000);
         window.addEventListener('admin-notif-update', fetchNotifications);
         return () => { cancelled = true; clearInterval(timer); window.removeEventListener('admin-notif-update', fetchNotifications); };
-    }, [isLoaded, isSignedIn, user?.id, pathname]);
+    }, [isAdmin, user?.id]);
 
     const isDarkMode = mounted ? resolvedTheme === 'dark' : true;
 
@@ -229,7 +217,7 @@ export default function Navigation() {
         <>
             {/* Top Admin Alert Banner for Pending Requests */}
             {isAdmin && adminPendingCount > 0 && !dismissedAdminBanner && pathname !== '/admin' && (
-                <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-md relative z-50 animate-fade-in">
+                <div className="fixed top-20 left-4 right-4 z-[60] rounded-xl bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-md animate-fade-in">
                     <div className="flex items-center gap-2 max-w-7xl mx-auto flex-1">
                         <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-950 text-amber-400 text-[10px] font-black shrink-0">
                             {adminPendingCount}
@@ -290,6 +278,8 @@ export default function Navigation() {
                         {renderLanguageDropdown()}
                         {renderThemeToggle()}
                         
+                        <div className={styles.accountSlot}>
+                        {!isLoaded&&<span className={styles.pendingAccount} aria-hidden="true"/>}
                         <Show when="signed-out">
                             {rightLinks.map(renderLink)}
                             <SignInButton mode="modal">
@@ -317,6 +307,7 @@ export default function Navigation() {
                             )}
                             <AccountButton settings={() => {setIsMobileMenuOpen(false);setIsSettingsModalOpen(true);}} help={() => {setIsMobileMenuOpen(false);setIsHelpModalOpen(true);}} />
                         </Show>
+                        </div>
                     </div>
                 </div>
                 
