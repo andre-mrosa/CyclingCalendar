@@ -4,6 +4,8 @@ const copy={
     short:['Percurso curto','Short course','Recorrido corto','Parcours court'],
     partial:['Só estão indicados os percursos confirmados.','Only confirmed routes are listed.','Solo se muestran los recorridos confirmados.','Seuls les parcours confirmés sont affichés.'],
     published:['Tarifa publicada','Published fee','Tarifa publicada','Tarif publié'],
+    rules:['Regulamento','Regulations','Reglamento','Règlement'],
+    overview:['Apresentação','Overview','Presentación','Présentation'],
     heading:['Percursos e inscrição','Routes and entry fee','Recorridos e inscripción','Parcours et inscription'],
     routes:['Percursos','Routes','Recorridos','Parcours'],
     distance:['Distância (km)','Distance (km)','Distancia (km)','Distance (km)'],

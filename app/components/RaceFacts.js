@@ -22,8 +22,10 @@ export function RaceFacts({event,today,language,detail=false}){
     const values=<div className={styles.values}>
         {routes.map(({km,gainM,kind})=><span key={km}><Route size={14} aria-hidden="true"/>{kind&&tr(kind)+' · '}{km.toLocaleString(language)} km
             {gainM!=null&&<><Mountain size={14} aria-hidden="true"/>{gainM.toLocaleString(language)} m D+</>}</span>)}
-        {fee&&<span className={styles.fee}><Ticket size={14} aria-hidden="true"/>{tr(fee.time?'published':'from')} {money(fee.cents,language)}
-            {detail&&<> · {tr('until')} {date(fee.until,language)}{fee.time&&' · '+fee.time+' (Lisboa)'}</>}</span>}
+        {fee&&<span className={styles.fee}>
+            <span><Ticket size={14} aria-hidden="true"/>{tr(fee.time?'published':'from')} {money(fee.cents,language)}</span>
+            {detail&&<span>{tr('until')} {date(fee.until,language)}{fee.time&&' · '+fee.time+' (Lisboa)'}</span>}
+        </span>}
     </div>;
     if(!detail)return <>{values}{changesSoon&&<small className={styles.notice}>{tr('next')} · {date(next.from,language)} · {money(next.cents,language)}</small>}</>;
     return <section className={styles.panel}>
@@ -31,9 +33,15 @@ export function RaceFacts({event,today,language,detail=false}){
         {source.partial&&<p>{tr('partial')}</p>}
         {next&&<p>{tr('next')} · {date(next.from,language)} · {money(next.cents,language)}</p>}
         {(fee||next)&&<p>{tr('confirm')}</p>}
-        <a href={source.sourceUrl} rel="noreferrer" target="_blank">{new URL(source.sourceUrl).hostname} ↗</a>
-        {source.secondUrl&&<> · <a href={source.secondUrl} rel="noreferrer" target="_blank">{new URL(source.secondUrl).hostname} ↗</a></>}
-        <small> · {tr('checked')} {date(source.checkedAt,language)}</small>
+        <div className={styles.sources}>
+            {[source.sourceUrl,source.secondUrl].filter(Boolean).map(href=>{
+                const {hostname,pathname}=new URL(href);
+                const label=hostname==='bikeservice.pt'&&pathname.includes('/regulamento-')?tr('rules'):
+                    hostname==='bikeservice.pt'&&pathname.includes('/inicial-')?tr('overview'):hostname;
+                return <a key={href} href={href} rel="noreferrer" target="_blank">{label} ↗</a>;
+            })}
+        </div>
+        <small>{tr('checked')} {date(source.checkedAt,language)}</small>
     </section>;
 }
 
