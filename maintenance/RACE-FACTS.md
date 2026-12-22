@@ -1,6 +1,6 @@
 # Percursos e tarifas individuais
 
-A recolha mínima existente e os novos dados têm regras independentes. O GitHub verifica oito edições de 2027 em páginas individuais. A lista de feeds com licença ou autorização escrita continua vazia. O formulário /organizador também aceita distâncias, D+ e fases de inscrição declarados pelo próprio organizador. Exige autorização expressa e revisão administrativa antes de gravar os valores na prova.
+A recolha mínima existente e os novos dados têm regras independentes. O GitHub verifica catorze edições de 2027 em páginas individuais. A lista de feeds com licença ou autorização escrita continua vazia. O formulário /organizador também aceita distâncias, D+ e fases de inscrição declarados pelo próprio organizador. Exige autorização expressa e revisão administrativa antes de gravar os valores na prova.
 
 ## Publicação
 
@@ -14,9 +14,17 @@ A recolha mínima existente e os novos dados têm regras independentes. O GitHub
 - Na [Rota das Capelas](https://www.recordepessoal.pt/evento/ixrotadascapelas-maceira) só entra o preço de BTT identificado na secção de valores. A distância é aproximada. A tarifa não comprova existência de vagas nem tem um prazo inventado.
 - Para retirar uma edição, remover a referência em `primarySources`, retirar o campo na base de dados e reconstruir o catálogo. Confirmar a lista e o detalhe após expiração da cache.
 
+## Ampliação de 22 de dezembro
+
+- A diretiva Host é uma indicação do domínio preferido. Nunca muda o destino de um pedido nem substitui uma regra de acesso. O [RFC 9309, secção 2.2.4](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.4) admite outros registos. O diagnóstico manual robots.yml não acede à base, às páginas de inscrição ou a segredos.
+- Nos regulamentos da BikeService, uma cláusula de força maior não é um anúncio de cancelamento. É necessário reconhecer a data e os três percursos de cada edição. Só se apresentam os preços com e sem licença FPC em conjunto, com hora e prazo coincidentes. O filtro e o total usam o preço sem desconto. O preço não garante vagas ou elegibilidade.
+- A [Serra da Estrela](https://granfondoserradaestrela.com/) publica dois acumulados e dois totais confirmados pela soma das parcelas. Na [UMPK](https://www.recordepessoal.pt/evento/umpk2027) só se mostra o percurso em quilómetros e as fases com datas completas. O [ACDL](https://desafioacdl.pt/pt/regulamento) dá distâncias e altimetrias aproximadas. Só se lê o preço individual mais baixo por fase, a partir do primeiro dia completo.
+- A [114 Gravel](https://114gravelrace.com/pt/regulamento/) identifica os percursos de 2027 como provisórios e o preço final depende da licença. A [ficha do circuito](https://ucigravelworldseries.com/en/elvas/) indica um acumulado diferente. Não publicar.
+- A seleção não se expande para listagens, edições futuras ou outros regulamentos do mesmo domínio por associação. Para aumentar a cobertura de forma sustentável, dar prioridade a submissões autorizadas e feeds com licença.
+
 ## Rever uma nova fonte
 
-A revisão individual de dezembro de 2026 limita-se aos regulamentos da BikeService, às fichas oficiais dos circuitos UCI, à página da Trans Madeira e à tarifa de BTT de uma única edição na Recorde Pessoal. Não há licença expressa nestas páginas. Antes de acrescentar ou renovar uma edição, rever as condições aplicáveis, a frequência cumulativa, a dimensão da extração, a finalidade de reutilização e eventuais restrições. O robots.txt é um controlo técnico. Uma resposta positiva não concede direitos. Em caso de dúvida, deixar de fora e procurar autorização. Não expandir a lista por descoberta automática de URLs.
+A revisão individual de dezembro de 2026 limita-se aos regulamentos da BikeService, às fichas oficiais dos circuitos UCI, às páginas da Trans Madeira, da Serra da Estrela e do Desafio ACDL e a duas fichas na Recorde Pessoal. Não há licença expressa nestas páginas. Antes de acrescentar ou renovar uma edição, rever as condições aplicáveis, a frequência cumulativa, a dimensão da extração, a finalidade de reutilização e eventuais restrições. O robots.txt é um controlo técnico. Uma resposta positiva não concede direitos. Em caso de dúvida, deixar de fora e procurar autorização. Não expandir a lista por descoberta automática de URLs.
 
 Verificar quem tem poderes para autorizar, a licença ou o acordo, os campos permitidos, o prazo, frequência e finalidade, as condições de atribuição, armazenamento, republicação, histórico e retirada. Verificar os termos e o robots.txt do domínio. O código de evidência remete para documentação privada. Nunca colocar contratos, chaves ou dados pessoais neste repositório. A identificação da fonte no produto inclui uma ligação e data de verificação. Se a licença exigir créditos adicionais, implementá-los antes de ativar.
 

@@ -1,4 +1,7 @@
 const copy={
+    standard:['Sem licença FPC','Without FPC licence','Sin licencia FPC','Sans licence FPC'],
+    fpc:['Com licença FPC elegível','Eligible FPC licence','Con licencia FPC válida','Licence FPC éligible'],
+    standardTotal:['Total sem desconto FPC','Total without FPC discount','Total sin descuento FPC','Total sans réduction FPC'],
     tt:['Contrarrelógio','Time trial','Contrarreloj','Contre-la-montre'],
     total:['Total das etapas','All stages combined','Total de etapas','Total des étapes'],
     short:['Percurso curto','Short course','Recorrido corto','Parcours court'],
@@ -21,7 +24,7 @@ const copy={
     maxKm:['Distância máxima (km)','Max distance (km)','Distancia máxima (km)','Distance maximale (km)'],
     maxGain:['Desnível máximo (m D+)','Max elevation gain (m)','Desnivel máximo (m D+)','Dénivelé maximal (m D+)'],
     maxEuro:['Preço base até (€)','Base fee up to (€)','Precio base hasta (€)','Tarif de base maximal (€)'],
-    known:['Só entram provas com dados publicados para os limites escolhidos.','Only events with published values for the selected limits are included.','Solo se incluyen pruebas con datos publicados para los límites elegidos.','Seules les épreuves avec des données publiées pour les limites choisies sont incluses.'],
+    known:['Só entram provas com valores publicados. O filtro de preço usa a tarifa sem desconto FPC.','Only published values count. The price filter excludes FPC discounts.','Solo se incluyen valores publicados. El filtro usa el precio sin descuento FPC.','Seules les valeurs publiées comptent. Le filtre utilise le tarif sans réduction FPC.'],
     compare:['Comparar provas','Compare events','Comparar pruebas','Comparer les épreuves'],
     pick:['Escolhe até 4 provas na lista, mesmo de meses diferentes.','Pick up to 4 events in the list, even across months.','Elige hasta 4 pruebas, incluso de meses diferentes.','Choisissez jusqu’à 4 épreuves, même sur plusieurs mois.'],
     minimum:['Total mínimo de inscrições','Minimum entry total','Total mínimo de inscripciones','Total minimum des inscriptions'],

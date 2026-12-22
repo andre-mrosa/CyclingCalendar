@@ -23,6 +23,18 @@ export const primarySources=[
     reviewed('masseiras','stopandgo-raid-das-masseiras-2027'),
     reviewed('viana','sg_viana-granfondo-by-ktm-2027'),
     reviewed('douro','stopandgo-uci-love-tiles-douro-granfondo-2027'),
+    {parser:'eurobec',eventId:'sg_eurobec-granfondo-2027',day:'2027-04-11',
+        url:'https://bikeservice.pt/event/eurobec-granfondo/regulamento-eurobec-granfondo/'},
+    {parser:'geres',eventId:'stopandgo-geres-granfondo-2027',day:'2027-06-06',
+        url:'https://bikeservice.pt/event/geres-granfondo/regulamento-geres-granfondo/'},
+    {parser:'ourem',eventId:'stopandgo-ourem-fatima-granfondo-2027',day:'2027-07-11',
+        url:'https://bikeservice.pt/event/ourem-fatima-granfondo/regulamento-ourem-fatima-granfondo/'},
+    {parser:'umpk',eventId:'recordepessoal-umpk2027-22-mai-2027',day:'2027-05-22',
+        url:'https://www.recordepessoal.pt/evento/umpk2027'},
+    {parser:'acdl',eventId:'sg_desafio-acdl-2027',day:'2027-07-17',end:'2027-07-18',
+        url:'https://desafioacdl.pt/pt/regulamento'},
+    {parser:'estrela',eventId:'sg_granfondo-serra-da-estrela-2027',day:'2027-06-27',
+        url:'https://granfondoserradaestrela.com/'},
 ];
 
 // Respect restrictions for CyclingCalendar and the general group. A rule
@@ -34,7 +46,9 @@ export function accessPolicy(robots,path){
     for(const raw of robots.replaceAll('\u00ad','').split(/\r?\n/)){
         const line=raw.split('#')[0].trim();
         if(!line)continue;
-        if(/^sitemap\s*:/i.test(line))continue;
+        // Host is a canonical-host hint, never a request target or permission.
+        // Only accept a bare hostname or HTTP(S) origin. Keep reading all rules.
+        if(/^sitemap\s*:/i.test(line)||/^host\s*:\s*(?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(line))continue;
         const agent=line.match(/^user-agent\s*:\s*([a-z0-9._*-]+)$/i);
         if(agent){
             if(hasRules)group=[];
@@ -144,7 +158,7 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             if(!prior)continue;
         }else{
             report('confirmed',facts.routes.length+' distâncias · '+facts.routes.filter(r=>r.gainM!=null).length+
-                ' D+ · '+Number(!!facts.quote)+' tarifas');
+                ' D+ · '+(facts.fees.length+(facts.quote?.fpcCents?2:Number(!!facts.quote)))+' tarifas');
         }
         if(preview)continue;
         // A readable page that no longer confirms this edition must not cause

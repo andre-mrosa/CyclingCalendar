@@ -13,6 +13,58 @@ const capelas={...event('maceira','10 JAN 2027'),source:'Recorde Pessoal',link:s
 const entry='<title>IX Rota das Capelas - Maceira</title>IX Rota das Capelas - Maceira realiza-se no dia 10 de Janeiro de 2027. +/- 30km Valores: <ul><li>BTT 9€</li><li>Caminhada 5€</li><li>Almoço 7€</li></ul>';
 const trans='<title>Trans Madeira</title>Two events lined up for 2027! Summer edition (24th to 29th May 2027) Autumn edition (27th September to 2nd October 2027) ahead of you 250km of riding in a 250km route, divided into 6 days. Daily average 1150m ascent. Package value 2300 €';
 const allowedPath=(robots,path)=>accessPolicy(robots,path).allowed;
+test('Host is only a hint, never a target or override of crawler restrictions',()=>{
+    const r='User-agent: *\nAllow: /\nHost: https://bikeservice.pt\nSitemap: https://bikeservice.pt/sitemap.xml';
+    assert.equal(allowedPath(r,'/event/foo/'),true);
+    assert.equal(allowedPath(r+'\nDisallow: /event','/event/foo/'),false);
+    assert.equal(allowedPath(r+'\nHost: https://invalid.example/path','/'),false);
+    assert.equal(allowedPath(r+'\nUnknown-Policy: anything','/'),false);
+    assert.equal(allowedPath('Host: bikeservice.pt','/'),false);
+});
+test('a contingency does not mask a real postponement',()=>{
+    const page='caso o passeio (prova aberta) seja adiado ou cancelado por motivos de força maior';
+    assert.ok(primaryPage(page));
+    assert.equal(primaryPage(page+' Evento adiado'),null);
+    assert.equal(primaryPage('O evento foi cancelado em virtude de causas naturais'),null);
+});
+test('two explicitly labelled fees, dated to the same edition, never advertise a conditional minimum',()=>{
+    const text='Gerês Granfondo terá início às 09 horas de domingo 6 de junho de 2027. terá uma distância de 130km na versão Granfondo. Haverá também duas distâncias mais curtas, uma denominada Mediofondo, com a extensão de 100km e o Minifondo, com 60km. Minifondo, Mediofondo e Granfondo| até as 18h00 de 4 de Junho: 44€ - Atletas Federados na Federação Portuguesa de Ciclismo 49€ - Atletas NÃO Federados na Federação Portuguesa de Ciclismo. As inscrições encerram quando atingidas as 1500 ou dia 4 de junho de 2027 às 18h00.';
+    const read=(value,day='2026-12-22')=>parsers.geres({text:value},null,day);
+    const result=read(text);
+    const {day,url}=source('geres');
+    const data={...result,day,version:1,validThrough:day,origin:'primary',checkedAt:now.toISOString()};
+    const raceFacts=projectRaceFacts(data,day,url);
+    assert.deepEqual(raceFacts.quote,{cents:4900,fpcCents:4400,time:'18:00',until:'2027-06-04'});
+    assert.equal(matchesRaceLimits({raceFacts},{maxEuro:45},'2026-12-23'),false);
+    assert.equal(projectRaceFacts({...data,quote:{...data.quote,fpcCents:-30}},day,url),null);
+    assert.equal(read(text.replace('dia 4','dia 5')).quote,undefined);
+    assert.equal(read(text+' Para não federados o custo é de 52 euros').quote,undefined);
+    assert.equal(read(text,'2027-06-04').quote,undefined);
+    assert.equal(read(text.replace('junho de 2027','junho de 2026')),null);
+    assert.equal(parsers.ourem({text}),null);
+    assert.equal(parsers.eurobec({text}),null);
+});
+test('ACDL phases use the minimum per row and never publish approximate elevation',()=>{
+    const page={title:'Regulamento Oficial 2027 | Desafio ACDL',text:'17 e 18 de julho de 2027. Abrem às 12:00H do dia 03 de setembro de 2026. Altimetrias aproximadas',tables:[
+        [['Fase','100 Km','200 Km','400 Km'],['Até 31/12/2026 · 23:59H','20,00 €','30,00 €','35,00 €'],
+            ['Até 01/04/2027 · 23:59H','25,00 €','35,00 €','40,00 €'],['Até 11/07/2027 · 23:59H','30,00 €','40,00 €','45,00 €']]]};
+    const data=parsers.acdl(page);
+    assert.equal(data.routes,undefined);
+    assert.deepEqual(data.fees[1],{from:'2027-01-01',until:'2027-04-01',cents:2500});
+    page.tables[0][1][1]='20,00 €*';
+    assert.equal(parsers.acdl(page),null);
+});
+test('UMPK keeps miles out and requires a separate match in the timetable',()=>{
+    const page={title:'UMPK 2027',text:'Data 22 Maio 2027 UMPK 120 KM (BTT / Gravel) 22 DE MAIO DE 2027 (SÁBADO) PARTIDA UMPK 120 MILHAS PARTIDA UMPK 120 KM'};
+    assert.deepEqual(parsers.umpk(page).routes,[{km:120}]);
+    assert.equal(parsers.umpk({...page,text:page.text.replace('PARTIDA UMPK 120 KM','')}),null);
+});
+test('Serra distances agree with the two published parts, elevation is in metres',()=>{
+    const title='Granfondo Serra da Estrela';
+    const text=title+' terá lugar no dia 27 de Junho de 2027. Granfondo 132Km (110 km + 22 km) Mediofondo 102 km (80 km + 22 km) Granfondo 4.200m (d+) Mediofondo 2.800 m (d+)';
+    assert.deepEqual(parsers.estrela({title,text}).routes,[{km:132,gainM:4200},{km:102,gainM:2800}]);
+    assert.equal(parsers.estrela({title,text:text.replace('132','133')}),null);
+});
 const simple='User-agent: *\nDisallow: /admin/';
 function simulation(rows,html){
     const urls=[],saved=[];
@@ -37,7 +89,7 @@ test('only approved editions use the weekly GitHub step and no aggregator fallba
     for(const s of primarySources){
         assert.ok(parsers[s.parser]);
         for(const url of [s.url,s.secondUrl].filter(Boolean)){
-            assert.match(url,/^https:\/\/(www\.recordepessoal\.pt|bikeservice\.pt|ucigravelworldseries\.com|ucigranfondoworldseries\.com|trans-madeira\.com)\//);
+            assert.match(url,/^https:\/\/(desafioacdl\.pt|granfondoserradaestrela\.com|www\.recordepessoal\.pt|bikeservice\.pt|ucigravelworldseries\.com|ucigranfondoworldseries\.com|trans-madeira\.com)\//);
         }
     }
 });

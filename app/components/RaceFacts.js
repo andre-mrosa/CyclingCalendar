@@ -23,7 +23,8 @@ export function RaceFacts({event,today,language,detail=false}){
         {routes.map(({km,gainM,kind})=><span key={km}><Route size={14} aria-hidden="true"/>{kind&&tr(kind)+' · '}{km.toLocaleString(language)} km
             {gainM!=null&&<><Mountain size={14} aria-hidden="true"/>{gainM.toLocaleString(language)} m D+</>}</span>)}
         {fee&&<span className={styles.fee}>
-            <span><Ticket size={14} aria-hidden="true"/>{tr(source.quote?'published':'from')} {money(fee.cents,language)}</span>
+            <span><Ticket size={14} aria-hidden="true"/>{tr(fee.fpcCents?'standard':source.quote?'published':'from')} {money(fee.cents,language)}</span>
+            {fee.fpcCents!=null&&<span>· {tr('fpc')} {money(fee.fpcCents,language)}</span>}
             {detail&&fee.until&&<span>{tr('until')} {date(fee.until,language)}{fee.time&&' · '+fee.time+' (Lisboa)'}</span>}
         </span>}
     </div>;
@@ -81,6 +82,6 @@ export function Comparison({events,language,today,remove}){
                 {!data?.fee&&<p>{tr('price')} · {tr('unconfirmed')}</p>}
             </article>;
         })}</div>
-        {!!fees.length&&<strong>{tr('minimum')} · {money(fees.reduce((sum,f)=>sum+f.cents,0),language)} ({fees.length}/{events.length})</strong>}
+        {!!fees.length&&<strong>{tr(fees.some(f=>f.fpcCents)?'standardTotal':'minimum')} · {money(fees.reduce((sum,f)=>sum+f.cents,0),language)} ({fees.length}/{events.length})</strong>}
     </section>;
 }

@@ -45,7 +45,8 @@ export function projectRaceFacts(input,day,sourceUrl,secondUrl=null) {
         if(input.quote){
             // A published amount with a closing time is not evidence that
             // registrations opened on the day we consulted the regulations.
-            const {until,time,cents}=input.quote;
+            const {until,time,cents,fpcCents}=input.quote;
+            if(fpcCents!==undefined&&(input.origin!=='primary'||!until||!integer(fpcCents,cents)||fpcCents===0))return null;
             if(input.origin==='primary'&&until===undefined&&time===undefined&&integer(cents,1000000)&&!data.fees.length){
                 facts.quote={cents};
                 return facts;
@@ -53,6 +54,7 @@ export function projectRaceFacts(input,day,sourceUrl,secondUrl=null) {
             if(data.fees.length||!validDay(until)||until>day||until<facts.checkedAt.slice(0,10)||
                 !integer(cents,1000000)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return null;
             facts.quote={until,time,cents};
+            if(fpcCents!==undefined)facts.quote.fpcCents=fpcCents;
         }
     }
     return facts;

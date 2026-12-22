@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import {validDay} from '../app/utils/raceFacts.js';
 
 // Each parser is limited to one reviewed edition and its published units.
 // Never search the entire document for arbitrary distances or euro amounts.
@@ -16,8 +17,13 @@ export function primaryPage(html,header=''){
     $('script,style,noscript,svg,template,nav,footer,[hidden]').remove();
     $('br,p,li,div,h1,h2,h3,h4,h5,h6,section').after(' ');
     const text=clean($('body').text());
-    if(/\b(?:cancelad[ao]|cancelled|canceled|adiad[ao]|postponed|provisóri[ao]s?|provisional|por confirmar|to be confirmed)\b/i.test(text))return null;
-    return {text,title:clean($('title').text()),items:$('li').map((_,el)=>clean($(el).text())).get()};
+    // A contingency clause is not an announcement of a cancellation.
+    const notices=text.replace(/O evento poderá ser cancelado em virtude de causas naturais/gi,'')
+        .replace(/caso o passeio (?:\(prova aberta\) )?seja adiado ou cancelado por motivos de força maior/gi,'');
+    if(/\b(?:cancelad[ao]|cancelled|canceled|adiad[ao]|postponed|provisóri[ao]s?|provisional|por confirmar|to be confirmed)\b/i.test(notices))return null;
+    const tables=$('table').toArray().map(table=>$(table).find('tr').toArray()
+        .map(row=>$(row).children('th,td').toArray().map(cell=>clean($(cell).text()))));
+    return {text,title:clean($('title').text()),tables,items:$('li').map((_,el)=>clean($(el).text())).get()};
 }
 function maceira({title,text,items}){
     if(!/^IX Rota das Capelas - Maceira\b/i.test(title)||
@@ -69,13 +75,76 @@ function masseiras({text},overview,today){
     return data;
 }
 function bikeRoad(text){
-    const tracks=one(text,/terá uma distância de (\d+)\s*km na versão Granfondo\. Haverá também duas distâncias mais curtas, uma denominada Mediofondo, com a extensão de (\d+)\s*km, e o Minifondo, com (\d+)\s*km\./gi);
+    const tracks=one(text,/terá uma distância de (\d+)\s*km na versão Granfondo\. Haverá também duas distâncias mais curtas, uma denominada Mediofondo, com a extensão de (\d+)\s*km,? e o Minifondo, com (\d+)\s*km\./gi);
     return tracks&&tracks.slice(1).map(Number);
 }
-function viana({text}){
-    if(!/Viana Granfondo 2027 terá início às \d+h de domingo 14 de março,/i.test(text))return null;
-    const tracks=bikeRoad(text);
-    return tracks?{routes:tracks.map(km=>({km}))}:null;
+function roadRules(identity,month,monthNo){
+    return ({text},_,today)=>{
+        if(!identity.test(text))return null;
+        const tracks=bikeRoad(text);
+        if(!tracks||!(tracks[0]>tracks[1]&&tracks[1]>tracks[2]))return null;
+        const data={routes:tracks.map(km=>({km}))};
+        // Keep both published classes together. Never use the licence discount
+        // as the default fee for filtering or summing a selection.
+        const price=one(text,/Minifondo, Mediofondo e Granfondo[)|]?\s*até [aà]s 18h00 de (\d+) de (\S+?)(?: de 2027)?:\s*(\d+)\s*€\s*[-–]\s*(?:FEDERADOS\s*[-–]\s*)?Atletas Federados na Federação Portuguesa de Ciclismo\s*(\d+)\s*€\s*[-–]\s*(?:NÃO FEDERADOS\s*[-–]\s*)?Atletas NÃO Federados na Federação Portuguesa de Ciclismo/gi);
+        const close=one(text,/As inscrições encerram quando atingidas as \d+ ou dia (\d+) de (\S+) de 2027 às 18h00/gi);
+        if(!price||!close||close[1]!==price[1]||[close[2],price[2]].some(m=>m.toLowerCase()!==month))return data;
+        const additional=matches(text,/Para não federados o custo é de (\d+) euros/gi);
+        const licensed=matches(text,/será de (\d+) euros exclusivamente para federados/gi);
+        if(additional.some(m=>m[1]!==price[4])||licensed.some(m=>m[1]!==price[3]))return data;
+        const until='2027-'+monthNo+'-'+price[1].padStart(2,'0');
+        if(today<until)data.quote={until,time:'18:00',cents:+price[4]*100,fpcCents:+price[3]*100};
+        return data;
+    };
+}
+const viana=roadRules(/Viana Granfondo 2027 terá início às \d+h de domingo 14 de março,/i,'março','03');
+const eurobec=roadRules(/Eurobec Granfondo 2027 terá início às \d+h de domingo 11 de abril de 2027/i,'abril','04');
+const geres=roadRules(/Gerês Granfondo terá início às \d+ horas de domingo 6 de junho de 2027/i,'junho','06');
+const ourem=roadRules(/Ourém Fátima Granfondo 2027 realizar-se-á no dia 11 de julho de 2027/i,'julho','07');
+
+function umpk({title,text}){
+    if(!/^UMPK 2027\b/i.test(title)||!/Data 22 Maio 2027/i.test(text)||!/22 DE MAIO DE 2027 \(SÁBADO\)/i.test(text))return null;
+    // The other category is in miles. Never label that distance as kilometres.
+    const data={partial:true,routes:[],fees:[]};
+    const km=one(text,/PARTIDA UMPK (\d+) KM\b/gi);
+    const classKm=one(text,/UMPK (\d+) KM \(BTT \/ Gravel\)/gi);
+    if(km&&km[1]===classKm?.[1])data.routes.push({km:+km[1]});
+    const fees=one(text,/Preços \(Inscrição Individual\): Período de Inscrição Valor Fase Kickoff \(até 30 de novembro de 2026\) - \d+,00 € De 1 a 31 de dezembro de 2026 - (\d+),00 € De 1 de janeiro a 30 de abril de 2027 - (\d+),00 € De 1 a 20 de maio de 2027 - (\d+),00 € A inscrição inclui/gi);
+    if(fees)data.fees=[{from:'2026-12-01',until:'2026-12-31',cents:+fees[1]*100},
+        {from:'2027-01-01',until:'2027-04-30',cents:+fees[2]*100},
+        {from:'2027-05-01',until:'2027-05-20',cents:+fees[3]*100}];
+    return data.routes.length||data.fees.length?data:null;
+}
+function acdl({title,text,tables}){
+    if(!/Regulamento Oficial 2027 \| Desafio ACDL/i.test(title)||!/17 e 18 de julho de 2027/i.test(text)||
+        !/Abrem às 12:00H do dia 03 de setembro de 2026/i.test(text))return null;
+    // Course lengths and gains are explicitly approximate. Read only the
+    // minimum individual fee in each full-day phase, never the course table.
+    const grids=tables.filter(t=>t[0]?.join('|')==='Fase|100 Km|200 Km|400 Km');
+    if(grids.length!==1||grids[0].length!==4)return null;
+    const fees=[];
+    // Omit the partial opening day. These phases cover complete Lisbon days.
+    let from='2026-09-04';
+    for(const [deadline,...values] of grids[0].slice(1)){
+        const end=deadline.match(/^Até (\d\d)\/(\d\d)\/(202[67]) · 23:59H$/);
+        if(!end||values.length!==3||values.some(v=>!/^\d{1,4},\d\d €$/.test(v)))return null;
+        const until=end[3]+'-'+end[2]+'-'+end[1];
+        if(!validDay(until)||until<from||until>'2027-07-17')return null;
+        fees.push({from,until,cents:Math.min(...values.map(v=>Number(v.replace(',','').replace(' €',''))))});
+        from=new Date(Date.parse(until)+86400000).toISOString().slice(0,10);
+    }
+    return {fees};
+}
+function estrela({text,title}){
+    if(!/^Granfondo Serra da Estrela/i.test(title)||!/Granfondo Serra da Estrela terá lugar no dia 27 de Junho de 2027/i.test(text))return null;
+    const routes=[];
+    for(const category of ['Granfondo','Mediofondo']){
+        const distance=one(text,new RegExp(category+' (\\d+)\\s*km \\((\\d+)\\s*km \\+ (\\d+)\\s*km\\)','gi'));
+        const gain=one(text,new RegExp(category+' (\\d{1,2}\\.\\d{3})\\s*m \\(d\\+\\)','gi'));
+        if(!distance||!gain||Number(distance[1])!==Number(distance[2])+Number(distance[3]))return null;
+        routes.push({km:+distance[1],gainM:Number(gain[1].replace('.',''))});
+    }
+    return {routes};
 }
 function douro({text},rules){
     if(!/Douro Granfondo 2027/i.test(rules.text)||!/dias 1 e 2 de maio de 2027/i.test(rules.text))return null;
@@ -87,5 +156,5 @@ function douro({text},rules){
     return {routes:[{km:+dates[1],kind:'tt',gainM:+tt[1]},{km:tracks[2]},
         ...road.map(m=>({km:+m[1],gainM:Number(m[2].replace(',',''))}))]};
 }
-export const parsers={maceira,leiria,ourique,masseiras,viana,douro,
+export const parsers={maceira,leiria,ourique,masseiras,viana,douro,eurobec,geres,ourem,umpk,acdl,estrela,
     summer:page=>madeira(page,'summer'),autumn:page=>madeira(page,'autumn')};
