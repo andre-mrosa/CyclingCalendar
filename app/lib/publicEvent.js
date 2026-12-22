@@ -132,7 +132,8 @@ export function toPublicEvent(event) {
     }
     const row=withRaceDay(result);
     if(event.raceFacts&&!isCancelled(row)){
-        const facts=projectRaceFacts(event.raceFacts,eventDateDisplay(row).start,originalEventUrl(event.raceFacts.sourceUrl));
+        const facts=projectRaceFacts(event.raceFacts,eventDateDisplay(row).start,originalEventUrl(event.raceFacts.sourceUrl),
+            originalEventUrl(event.raceFacts.secondUrl));
         if(facts)row.raceFacts=facts;
     }
     return row;

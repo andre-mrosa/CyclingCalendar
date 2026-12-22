@@ -21,6 +21,9 @@ export function isStageRace(event) {
     const dates = eventDateDisplay(event);
     // A one-day GP or cycling tour is not a multi-stage race merely by name.
     if (dates.start && dates.end === dates.start) return false;
+    // A verified total across stages also covers races crossing a month boundary.
+    if (dates.start && dates.end > dates.start && event.raceFacts?.day === dates.start &&
+        event.raceFacts.routes?.some(route => route.kind === 'total')) return true;
     const details = (event.details || '').toLowerCase();
     const rawDate = (event.date || '').toLowerCase();
     const programa = (event.programa || '').toLowerCase();

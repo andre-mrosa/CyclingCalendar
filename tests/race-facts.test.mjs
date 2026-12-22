@@ -5,6 +5,8 @@ import {normalizeSearch,savedSearchMatches} from '../app/utils/savedSearches.js'
 import {filterEvents} from '../app/utils/filterEvents.js';
 import {toPublicEvent} from '../app/lib/publicEvent.js';
 import {mergeEvents} from '../app/utils/mergeEvents.js';
+import {withCalendarAliases} from '../app/utils/calendarInterface.js';
+import {isStageRace} from '../app/utils/eventClassifier.js';
 import {approvedSource,parseSource,collectRaceFacts} from '../maintenance/race-sources.mjs';
 import {publishReviewedRoutes} from '../maintenance/reviewed-routes.mjs';
 import {normalizeSubmission,reviewSubmission} from '../app/lib/organizerSubmissions.js';
@@ -93,9 +95,65 @@ test('declaration, authorization and manual review are required for an organizer
     assert.equal(saved.raceFacts.origin,'organizer');
 });
 test('a one-off check cannot overwrite, roll dates or reverify an edition',async()=>{
-    let row={...event,date:'14 MAR 2027',sortDate:'2027-03-14',raceFacts:null};
-    const db={event:{findUnique:async()=>row,updateMany:async({data})=>{row.raceFacts=data.raceFacts;return {count:1};}}};
+    let row={...event,id:'sg_viana-granfondo-by-ktm-2027',date:'14 MAR 2027',sortDate:'2027-03-14',raceFacts:null};
+    const db={event:{findMany:async()=>[row],updateMany:async({data})=>{row.raceFacts=data.raceFacts;return {count:1};}}};
     assert.equal(await publishReviewedRoutes(db,now),1);
     assert.equal(await publishReviewedRoutes(db,now),0);
     assert.deepEqual(row.raceFacts.fees,[]);
+});
+test('only the confirmed short course and a dated public fee survive the two Masseiras listings',async()=>{
+    const row={...event,id:'stopandgo-raid-das-masseiras-2027',title:'Raid das Masseiras 2027',source:'Stop and Go, FPC',
+        date:'07 FEV 2027',sortDate:'2027-02-07',raceFacts:null};
+    const db={event:{findMany:async()=>[row],updateMany:async({data})=>{Object.assign(row,data);return {count:1};}}};
+    assert.equal(await publishReviewedRoutes(db,now),1);
+    const projected=toPublicEvent(toPublicEvent(row));
+    assert.deepEqual(projected.raceFacts.routes,[{km:35,gainM:110,kind:'short'}]);
+    assert.equal(projected.raceFacts.partial,true);
+    assert.equal(activeFacts(projected,'2027-02-04').fee.cents,1600);
+    assert.equal(activeFacts(projected,'2027-02-05').fee,null);
+    assert.equal(activeFacts(projected,'2026-12-01').fee,null);
+    assert.equal(projected.registrationOpensAt,undefined);
+    assert.equal(toPublicEvent({...row,raceFacts:{...row.raceFacts,secondUrl:'javascript:123'}}).raceFacts.secondUrl,undefined);
+    assert.equal(toPublicEvent({...row,raceFacts:{...row.raceFacts,quote:{...row.raceFacts.quote,time:'27:00'}}}).raceFacts,undefined);
+});
+test('Douro preserves both IDs, a timed trial, a route without known ascent and a single weekend',async()=>{
+    const a={...event,id:'fpc-douro-granfondo-09-MAI-2027',title:'Douro Granfondo',source:'FPC',
+        date:'09 MAI 2027',sortDate:'2027-05-09',raceFacts:null};
+    const b={...event,id:'stopandgo-uci-love-tiles-douro-granfondo-2027',title:'Uci Love Tiles Douro Granfondo 2027',
+        source:'Stop and Go',date:'01 MAI 2027 a 02 MAI 2027',sortDate:'2027-05-01',raceFacts:null};
+    const db={event:{findMany:async()=>[a,b],updateMany:async({data})=>{Object.assign(b,data);return {count:1};}}};
+    assert.equal(await publishReviewedRoutes(db,now),1);
+    for(const ordered of [[a,b],[b,a]]){
+        const merged=mergeEvents(ordered.map(toPublicEvent));
+        assert.equal(merged.length,1);
+        assert.equal(merged[0].date,b.date);
+        assert.equal(merged[0]._allIds.length,2);
+        const facts=withCalendarAliases(toPublicEvent(a),merged).raceFacts;
+        assert.equal(facts.routes[0].kind,'tt');
+        assert.equal(facts.routes[1].gainM,undefined);
+        assert.equal(facts.routes[3].gainM,3250);
+    }
+    assert.equal(mergeEvents([{...a,id:'other'},b]).length,2);
+});
+test('Trans Madeira follows the 2027 organizer dates only for the old summer listing',async()=>{
+    const a={...event,id:'fpc-trans-madeira-summer-2027-17-MAI-2027-a-22-MAI-2027',title:'TRANS MADEIRA SUMMER 2027',
+        source:'FPC',date:'17 MAI 2027 a 22 MAI 2027',sortDate:'2027-05-17',raceFacts:null};
+    const db={event:{findMany:async()=>[a],updateMany:async({data})=>{Object.assign(a,data);return {count:1};}}};
+    assert.equal(await publishReviewedRoutes(db,now),1);
+    const result=toPublicEvent(a);
+    assert.equal(result.date,'24 MAI 2027 a 29 MAI 2027');
+    assert.equal(result.id,a.id);
+    assert.deepEqual(result.raceFacts.routes,[{kind:'total',km:250}]);
+    const revised=toPublicEvent({...a,date:'31 MAI 2027 a 05 JUN 2027',sortDate:'2027-05-31'});
+    assert.equal(revised.raceFacts,undefined);
+    assert.equal(revised.sortDate,'2027-05-31');
+});
+test('a verified total covers stages spanning September and October but never an unrelated one-day ride',async()=>{
+    const row={...event,id:'fpc-trans-madeira-autumn-2027-27-SET-2027-a-02-OUT-2027',title:'TRANS MADEIRA AUTUMN 2027',
+        source:'FPC',date:'27 SET 2027 a 02 OUT 2027',sortDate:'2027-09-27',raceFacts:null};
+    const db={event:{findMany:async()=>[row],updateMany:async({data})=>{Object.assign(row,data);return {count:1};}}};
+    assert.equal(await publishReviewedRoutes(db,now),1);
+    assert.ok(isStageRace(toPublicEvent(row)));
+    assert.equal(isStageRace({...row,date:'27 SET 2027'}),false);
+    assert.equal(isStageRace({...row,raceFacts:null}),false);
 });

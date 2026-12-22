@@ -16,6 +16,17 @@ Verificar quem tem poderes para autorizar, a licença ou o acordo, os campos per
 
 O ficheiro `approved-race-sources.json` contém uma lista de registos revistos. As opções de parser são `feed`, `mq` e `bairrada`. Os dois últimos validam o formato das páginas específicas com exemplos sintéticos. Nenhum parser habilita por si só um domínio. As bases configuráveis são `written` e `open-license`. O processo verifica a configuração, não consegue verificar a validade de um contrato.
 
+## Verificações editoriais de 22 de dezembro de 2026
+
+Os registos em `reviewed-routes.mjs` são verificações pontuais. A tarefa compara o identificador e as datas de início e fim antes de preencher uma edição. Não renova os valores existentes. Uma revisão futura deve voltar à fonte e verificar o ano, as unidades, a modalidade e a validade dos preços.
+
+- No [Raid das Masseiras](https://bikeservice.pt/event/raid-das-masseiras/regulamento-raid-das-masseiras/), o percurso longo diverge da [apresentação](https://bikeservice.pt/event/raid-das-masseiras/inicial-raid-das-masseiras/). Omitido. A tarifa tem um limite de vagas e uma hora de fecho. A aplicação oculta o preço logo no início do dia de fecho para não o apresentar após a hora limite. Não há inferência de data de abertura nem de vagas disponíveis.
+- Em [Leiria](https://ucigranfondoworldseries.com/en/granfondo-leiria-region/), o cabeçalho e a descrição do contrarrelógio divergem. Só foram registadas as duas distâncias da corrida de fundo.
+- No [Douro](https://ucigranfondoworldseries.com/en/douro/), o [regulamento](https://bikeservice.pt/event/douro-granfondo/regulamento-douro-granfondo/) identifica a edição UCI e a edição local como a mesma prova. Preservam-se o contrarrelógio e o Minifondo. O Minifondo não tem desnível confirmado.
+- Na [Trans Madeira](https://trans-madeira.com/), o total publicado refere-se a seis dias. Não se multiplica o desnível médio diário nem se trata o preço de um pacote como uma inscrição simples. A data de verão segue o anúncio e a área de inscrições da edição de 2027.
+- Em [Ourique](https://ucigravelworldseries.com/en/ourique-2027/), as duas distâncias correspondem a grupos diferentes para qualificação. A sua apresentação não determina a elegibilidade de cada atleta.
+- O [guia da 114 Gravel Race](https://114gravelrace.com/guiatecnica/) ainda indica valores provisórios de 2026. Não os publicar como dados de 2027.
+
 Exemplo fictício de configuração
 
 ```json

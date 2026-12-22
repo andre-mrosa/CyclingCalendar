@@ -37,7 +37,12 @@ export function withCalendarAliases(event, catalogue) {
     const edition = catalogue.find(row => row.id === event.id || row._allIds?.includes(event.id));
     if (!edition?._allIds?.length) return event;
     const dates = edition.date && edition.sortDate ? { date:edition.date, sortDate:edition.sortDate } : {};
-    return { ...event, ...dates, _allIds: [...new Set([event.id, ...edition._allIds])] };
+    const result={ ...event, ...dates, _allIds: [...new Set([event.id, ...edition._allIds])] };
+    if(edition.raceFacts&&edition.raceFacts.day===eventDateDisplay(result).start&&
+        (!result.raceFacts||Date.parse(edition.raceFacts.checkedAt)>Date.parse(result.raceFacts.checkedAt))){
+        result.raceFacts=edition.raceFacts;
+    }
+    return result;
 }
 export function upcomingRelatedEvents(event, catalogue, today, limit = 3) {
     const discipline = getEventDiscipline(event);

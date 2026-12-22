@@ -14,7 +14,9 @@ export function raceNumbers(input,day) {
         const {km,gainM}=route||{};
         if(!Number.isFinite(km)||km<=0||km>10000||Number(km.toFixed(2))!==km||
             tracks.some(track=>track.km===km)||gainM!=null&&!integer(gainM,150000))return null;
-        tracks.push(gainM==null?{km}:{km,gainM});
+        const track=gainM==null?{km}:{km,gainM};
+        if(input.origin==='editorial'&&['tt','total','short'].includes(route.kind))track.kind=route.kind;
+        tracks.push(track);
     }
     for(const fee of fees) {
         const {from,until,cents}=fee||{};
@@ -25,14 +27,27 @@ export function raceNumbers(input,day) {
     return {routes:tracks.sort((a,b)=>a.km-b.km),fees:phases.sort((a,b)=>a.from.localeCompare(b.from))};
 }
 
-export function projectRaceFacts(input,day,sourceUrl) {
+export function projectRaceFacts(input,day,sourceUrl,secondUrl=null) {
     if(!sourceUrl||input?.version!==1||input.day!==day||!['organizer','feed','editorial'].includes(input.origin)||
         !validDay(input.validThrough)||input.validThrough>day||
         typeof input.checkedAt!=='string'||!Number.isFinite(Date.parse(input.checkedAt)))return null;
     const data=raceNumbers(input,day);
     if(!data)return null;
-    return {version:1,origin:input.origin,day,validThrough:input.validThrough,
+    const facts={version:1,origin:input.origin,day,validThrough:input.validThrough,
         sourceUrl,checkedAt:new Date(input.checkedAt).toISOString(),...data};
+    if(input.origin==='editorial'){
+        if(secondUrl)facts.secondUrl=secondUrl;
+        if(input.partial===true)facts.partial=true;
+        if(input.quote){
+            // A published amount with a closing time is not evidence that
+            // registrations opened on the day we consulted the regulations.
+            const {until,time,cents}=input.quote;
+            if(data.fees.length||!validDay(until)||until>day||until<facts.checkedAt.slice(0,10)||
+                !integer(cents,1000000)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return null;
+            facts.quote={until,time,cents};
+        }
+    }
+    return facts;
 }
 
 export function activeFacts(event,today) {
@@ -40,7 +55,8 @@ export function activeFacts(event,today) {
     if(!data||!today||today>data.validThrough)return null;
     // Feed values need fresh verification. Organizer declarations expire with the edition.
     if(data.origin==='feed'&&Date.parse(today)-Date.parse(data.checkedAt)>9*86400000)return null;
-    const fee=data.fees.find(row=>row.from<=today&&today<=row.until);
+    const fee=data.fees.find(row=>row.from<=today&&today<=row.until)||
+        (data.quote&&today>=data.checkedAt.slice(0,10)&&today<data.quote.until?data.quote:null);
     // The calendar ticks at midnight in Lisbon. Do not promise a full day
     // of availability where the published deadline cuts that day short.
     const open=(!event.registrationClosesAt||event.registrationClosesAt.slice(0,10)>today||

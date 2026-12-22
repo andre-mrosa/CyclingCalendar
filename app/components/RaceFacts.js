@@ -8,7 +8,7 @@ import {getEventDiscipline} from '../utils/eventClassifier';
 import {eventLabel} from '../i18n/eventLabels';
 import styles from './raceFacts.module.css';
 
-const money=(cents,lang)=>new Intl.NumberFormat(lang,{style:'currency',currency:'EUR',minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2}).format(cents/100);
+const money=(cents,lang)=>new Intl.NumberFormat(lang==='pt'?'pt-PT':lang,{style:'currency',currency:'EUR',minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2}).format(cents/100);
 const date=(day,lang)=>new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(day));
 export function RaceFacts({event,today,language,detail=false}){
     const data=activeFacts(event,today);
@@ -20,17 +20,19 @@ export function RaceFacts({event,today,language,detail=false}){
     if(!routes.length&&!fee&&!(detail&&next))return null;
     const tr=key=>raceText(language,key);
     const values=<div className={styles.values}>
-        {routes.map(({km,gainM})=><span key={km}><Route size={14} aria-hidden="true"/>{km.toLocaleString(language)} km
+        {routes.map(({km,gainM,kind})=><span key={km}><Route size={14} aria-hidden="true"/>{kind&&tr(kind)+' · '}{km.toLocaleString(language)} km
             {gainM!=null&&<><Mountain size={14} aria-hidden="true"/>{gainM.toLocaleString(language)} m D+</>}</span>)}
-        {fee&&<span className={styles.fee}><Ticket size={14} aria-hidden="true"/>{tr('from')} {money(fee.cents,language)}
-            {detail&&<> · {tr('until')} {date(fee.until,language)}</>}</span>}
+        {fee&&<span className={styles.fee}><Ticket size={14} aria-hidden="true"/>{tr(fee.time?'published':'from')} {money(fee.cents,language)}
+            {detail&&<> · {tr('until')} {date(fee.until,language)}{fee.time&&' · '+fee.time+' (Lisboa)'}</>}</span>}
     </div>;
     if(!detail)return <>{values}{changesSoon&&<small className={styles.notice}>{tr('next')} · {date(next.from,language)} · {money(next.cents,language)}</small>}</>;
     return <section className={styles.panel}>
         <h2>{tr('heading')}</h2>{values}
+        {source.partial&&<p>{tr('partial')}</p>}
         {next&&<p>{tr('next')} · {date(next.from,language)} · {money(next.cents,language)}</p>}
         {(fee||next)&&<p>{tr('confirm')}</p>}
         <a href={source.sourceUrl} rel="noreferrer" target="_blank">{new URL(source.sourceUrl).hostname} ↗</a>
+        {source.secondUrl&&<> · <a href={source.secondUrl} rel="noreferrer" target="_blank">{new URL(source.secondUrl).hostname} ↗</a></>}
         <small> · {tr('checked')} {date(source.checkedAt,language)}</small>
     </section>;
 }

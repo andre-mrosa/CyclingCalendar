@@ -31,6 +31,21 @@ export function verifiedWeekend(event) {
 }
 
 export function withRaceDay(event) {
+    // Narrow corrections for two obsolete 2027 federation dates. Keep the
+    // original IDs for favorites and stop applying the correction on revision.
+    // https://trans-madeira.com/ (2027 registration dates)
+    if(event.source==='FPC'&&event.id==='fpc-trans-madeira-summer-2027-17-MAI-2027-a-22-MAI-2027'&&
+        text(event.title)==='trans madeira summer 2027'&&event.date==='17 MAI 2027 a 22 MAI 2027'){
+        const iso='2027-05-24T00:00:00.000Z';
+        return {...event,date:'24 MAI 2027 a 29 MAI 2027',sortDate:event.sortDate instanceof Date?new Date(iso):iso};
+    }
+    // https://bikeservice.pt/event/douro-granfondo/regulamento-douro-granfondo/
+    // The time trial and the road race both count. Friday is check-in only.
+    if(event.source==='FPC'&&event.id==='fpc-douro-granfondo-09-MAI-2027'&&
+        text(event.title)==='douro granfondo'&&event.date==='09 MAI 2027'){
+        const iso='2027-05-01T00:00:00.000Z';
+        return {...event,date:'01 MAI 2027 a 02 MAI 2027',sortDate:event.sortDate instanceof Date?new Date(iso):iso};
+    }
     // The FPC changed the start date, which also changed the scraper ID.
     // https://www.uci.org/competition-details/2027/ROA/81134
     if (event.id === 'fpc-volta-ao-alentejo-17-MAR-2027-a-21-MAR-2027' &&

@@ -100,6 +100,12 @@ export function samePublishedEdition(a,b,day,forStorage = false) {
     const samePlace = knownVenue(location) && location === venue(b);
     const official = a.source.includes('FPC') && b.source.includes('FPC');
     const bothFpc = a.id?.startsWith('fpc-') && b.id?.startsWith('fpc-');
+    // The organizer identifies the inaugural UCI edition as the 12th Douro
+    // Granfondo. Preserve separate source rows and combine only in the UI.
+    if(!forStorage&&day==='2027-05-01'&&pair==='douro granfondo|uci love tiles douro granfondo'&&
+        [a.id,b.id].sort().join('|')==='fpc-douro-granfondo-09-MAI-2027|stopandgo-uci-love-tiles-douro-granfondo-2027'){
+        return [a,b].every(row=>eventDateDisplay(row).start===day&&eventDateDisplay(row).end==='2027-05-02');
+    }
     let match = false;
     if (bothFpc && official) {
         // These two published 2027 FPC pairs differ only in the competition label.
