@@ -22,7 +22,7 @@ try{
     console.log(message);
     if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,message);
     if(primary.rejected)console.warn('::warning::'+primary.rejected+' edições sem confirmação. Consultar o resumo.');
-    if(stats.failed||(primary.rejected&&!primary.confirmed))process.exitCode=1;
+    if(stats.failed||(primary.rejected&&!primary.confirmed&&!primary.recent))process.exitCode=1;
 }catch(error){
     console.error('Falha nos dados da prova',error.code||error.name);
     process.exitCode=1;

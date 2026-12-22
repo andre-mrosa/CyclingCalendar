@@ -25,21 +25,41 @@ export const primarySources=[
     reviewed('douro','stopandgo-uci-love-tiles-douro-granfondo-2027'),
 ];
 
-// Only simple rules are supported. Refuse ambiguous files, even if an Allow
-// might override a Disallow. Check all groups, including bot-specific ones.
-export function allowedPath(robots,path){
-    let general=false;
+// Respect restrictions for CyclingCalendar and the general group. A rule
+// addressed solely to an unrelated crawler is not a site-wide prohibition.
+// Unknown directives and ambiguous exceptions remain closed.
+export function accessPolicy(robots,path){
+    const deny=reason=>({allowed:false,reason});
+    let applicable=false,group=[],hasRules=false,delay=2500;
     for(const raw of robots.replaceAll('\u00ad','').split(/\r?\n/)){
         const line=raw.split('#')[0].trim();
         if(!line)continue;
-        if(/^user-agent:\s*\*$/i.test(line))general=true;
-        if(/^(user-agent|sitemap|allow):/i.test(line))continue;
-        const rule=line.match(/^disallow:\s*(.*)$/i);
-        if(!rule)return false;
+        if(/^sitemap\s*:/i.test(line))continue;
+        const agent=line.match(/^user-agent\s*:\s*([a-z0-9._*-]+)$/i);
+        if(agent){
+            if(hasRules)group=[];
+            hasRules=false;
+            group.push(agent[1].toLowerCase());
+            continue;
+        }
+        if(!group.length||/^user-agent/i.test(line))return deny('estrutura desconhecida');
+        hasRules=true;
+        if(!group.some(a=>a==='*'||a==='cyclingcalendar'))continue;
+        applicable=true;
+        const pause=line.match(/^crawl-delay\s*:\s*(\d+(?:\.\d+)?)$/i);
+        if(pause){
+            delay=Math.max(delay,Math.ceil(Number(pause[1])*1000));
+            if(delay>30000)return deny('intervalo superior a 30 segundos');
+            continue;
+        }
+        if(/^allow\s*:/i.test(line))continue;
+        if(/^content-signal\s*:/i.test(line))return deny('política de utilização requer revisão');
+        const rule=line.match(/^disallow\s*:\s*(.*)$/i);
+        if(!rule)return deny('diretiva não reconhecida');
         const prefix=rule[1].split(/[*$%]/)[0];
-        if(rule[1]&&path.toLowerCase().startsWith(prefix.toLowerCase()))return false;
+        if(rule[1]&&path.toLowerCase().startsWith(prefix.toLowerCase()))return deny('Disallow aplicável ao endereço');
     }
-    return general;
+    return applicable?{allowed:true,delay}:deny('sem regras aplicáveis confirmadas');
 }
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 class Unavailable extends Error {}
@@ -63,8 +83,9 @@ function reader(read,wait,stats){
         try{
             if(!url.startsWith('https://')||originalEventUrl(url)!==url||url.includes('?'))throw new Unavailable('URL não aceite');
             if(!rules.has(origin))rules.set(origin,await request(origin+'/robots.txt',true));
-            if(!allowedPath(rules.get(origin),pathname))throw new Unavailable('robots.txt não permite a consulta');
-            await wait(2500);
+            const policy=accessPolicy(rules.get(origin),pathname);
+            if(!policy.allowed)throw new Unavailable('robots.txt · '+policy.reason);
+            await wait(policy.delay);
             const result=await request(url,false);
             pages.set(url,result);
             return result;
@@ -79,7 +100,7 @@ function reader(read,wait,stats){
 
 export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicResource,wait=pause,preview=false}={}){
     const today=lisbonWallClock(now).slice(0,10);
-    const stats={requests:0,updated:0,confirmed:0,rejected:0,skipped:0,details:[]};
+    const stats={requests:0,updated:0,confirmed:0,rejected:0,recent:0,skipped:0,details:[]};
     const page=reader(read,wait,stats);
     const active=primarySources.filter(c=>today<=c.day);
     if(!active.length)return stats;
@@ -104,6 +125,7 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             report('skipped','dados protegidos');continue;
         }
         if(['primary','withheld'].includes(prior?.origin)&&Date.parse(prior.checkedAt)>now.getTime()-6*86400000){
+            if(prior.origin==='primary')stats.recent++;
             report('skipped','já consultada esta semana');continue;
         }
         let data;

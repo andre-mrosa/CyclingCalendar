@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {allowedPath,primarySources,collectPrimaryFacts} from '../maintenance/primary-facts.mjs';
+import {accessPolicy,primarySources,collectPrimaryFacts} from '../maintenance/primary-facts.mjs';
 import {primaryPage,parsers} from '../maintenance/primary-parsers.mjs';
 import {toPublicEvent} from '../app/lib/publicEvent.js';
 import {activeFacts,projectRaceFacts,matchesRaceLimits} from '../app/utils/raceFacts.js';
@@ -12,6 +12,7 @@ const event=(name,date)=>({id:source(name).eventId,title:name,source:'FPC',sortD
 const capelas={...event('maceira','10 JAN 2027'),source:'Recorde Pessoal',link:source('maceira').url};
 const entry='<title>IX Rota das Capelas - Maceira</title>IX Rota das Capelas - Maceira realiza-se no dia 10 de Janeiro de 2027. +/- 30km Valores: <ul><li>BTT 9€</li><li>Caminhada 5€</li><li>Almoço 7€</li></ul>';
 const trans='<title>Trans Madeira</title>Two events lined up for 2027! Summer edition (24th to 29th May 2027) Autumn edition (27th September to 2nd October 2027) ahead of you 250km of riding in a 250km route, divided into 6 days. Daily average 1150m ascent. Package value 2300 €';
+const allowedPath=(robots,path)=>accessPolicy(robots,path).allowed;
 const simple='User-agent: *\nDisallow: /admin/';
 function simulation(rows,html){
     const urls=[],saved=[];
@@ -43,9 +44,12 @@ test('only approved editions use the weekly GitHub step and no aggregator fallba
 test('refuse unknown rules, bot-specific bans, wildcards, protected or provisional pages',()=>{
     assert.ok(allowedPath(simple,'/race'));
     assert.ok(allowedPath('User\u00ad-agent: *\nDisallow: /wp\u00ad-admin/','/'));
-    for(const file of ['','<html>',simple+'\nDisallow: /*',simple+'\nUser-agent: CyclingCalendar\nDisallow: /race',simple+'\nCrawl-delay: 15']){
+    for(const file of ['','<html>',simple+'\nDisallow: /*',simple+'\nUser-agent: CyclingCalendar\nDisallow: /race',simple+'\nCrawl-delay: 45']){
         assert.equal(allowedPath(file,'/race'),false);
     }
+    assert.deepEqual(accessPolicy(simple+'\nCrawl-delay: 15\nUser-agent: OtherBot\nDisallow: /','/race'),{allowed:true,delay:15000});
+    assert.match(accessPolicy(simple+'\nUser-agent: OtherBot\nUser-agent: CyclingCalendar\nDisallow: /','/race').reason,/Disallow/);
+    assert.ok(!allowedPath(simple+'\nContent-Signal: search=no','/race'));
     assert.equal(primaryPage(entry,'noindex'),null);
     assert.equal(primaryPage('<meta name="robots" content="nosnippet">'+entry),null);
     assert.equal(primaryPage(entry+' Dados provisórios'),null);
