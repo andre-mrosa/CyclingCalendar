@@ -2,6 +2,8 @@ import {eventSearchLabels} from '../i18n/eventLabels.js';
 import { isStageRace, getEventCategories, getEventDiscipline, getEventRaceTypes, getEventDisciplineFamilies, getRaceTypeFamily, isOfficialNationalChampionship } from './eventClassifier.js';
 import { eventDateDisplay } from './eventDateDisplay.js';
 import {categoryStatus} from './categoryEvidence.js';
+import {matchesRaceLimits} from './raceFacts.js';
+import {lisbonWallClock} from './planning.js';
 
 export function normalizeSearchString(str) {
     if (!str) return '';
@@ -14,6 +16,10 @@ export function normalizeSearchString(str) {
 
 export function filterEvents(events, filters) {
     let filtered = events;
+    if(filters.maxKm!=null||filters.maxGain!=null||filters.maxEuro!=null){
+        const today=filters.today||lisbonWallClock().slice(0,10);
+        filtered=filtered.filter(event=>matchesRaceLimits(event,filters,today));
+    }
     const {
         filterByFavorites, favorites,
         filterByAgenda, markedSet, filterLeisure,

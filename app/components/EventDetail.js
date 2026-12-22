@@ -1,4 +1,6 @@
 'use client';
+import {RaceFacts} from './RaceFacts';
+import {useToday} from '../hooks/useToday';
 import {eventLabel} from '../i18n/eventLabels';
 import Link from 'next/link';
 import { useMemo } from 'react';
@@ -25,6 +27,7 @@ import styles from './site.module.css';
 
 export default function EventDetail({ event, related = [] }) {
     const { language, t } = useTranslation();
+    const today=useToday();
     const ui = key => interfaceText(language, key);
     const personalText = key => myEventsText(language, key);
     const collectionEvents = useMemo(() => [event], [event]);
@@ -57,6 +60,7 @@ export default function EventDetail({ event, related = [] }) {
         </header>
         <div className={styles.detailLayout}>
             <div className={styles.detailContent}>
+                <RaceFacts event={event} today={today} language={language} detail/>
                 <dl className={styles.detailFacts}>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                 <section className={styles.detailSection}><h2>{ui('aboutEvent')}</h2><p>{ui('sourceFacts')}</p>
                     <div className={styles.detailNotice}><Info size={18} aria-hidden="true" /><p><strong>{ui('confirmBefore')}</strong><br />{ui('sourceWarning')}</p></div>

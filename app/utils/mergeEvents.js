@@ -140,6 +140,9 @@ export function mergeEvents(records) {
             bestEvent._mergedLocations = [...new Set(duplicates.flatMap(d => d._mergedLocations || [d.distrito]).filter(Boolean))];
             const confirmed=duplicates.filter(event=>categoryStatus(event).status==='published').sort((a,b)=>Date.parse(b.categoryEvidence.checkedAt)-Date.parse(a.categoryEvidence.checkedAt))[0];
             if(confirmed)bestEvent.categoryEvidence=confirmed.categoryEvidence;
+            const facts=duplicates.map(d=>d.raceFacts).filter(f=>f && f.day===eventDateDisplay(bestEvent).start)
+                .sort((a,b)=>Number(b.origin==='organizer')-Number(a.origin==='organizer')||Date.parse(b.checkedAt)-Date.parse(a.checkedAt));
+            if(facts.length)bestEvent.raceFacts=facts[0];
             const checked=duplicates.filter(event=>event.lastVerifiedAt).sort((a,b)=>Date.parse(b.lastVerifiedAt)-Date.parse(a.lastVerifiedAt))[0];
             if(checked){bestEvent.lastVerifiedAt=checked.lastVerifiedAt;bestEvent.lastVerifiedSource=checked.lastVerifiedSource;}
         } else {

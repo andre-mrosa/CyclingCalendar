@@ -10,6 +10,9 @@ export function normalizeSearch(value) {
     for (const key of lists) if (Array.isArray(value[key])) result[key] = [...new Set(value[key].filter(v => typeof v === 'string' && v.length <= 80))].slice(0, 30);
     for (const key of ['monthFrom', 'monthTo']) if (Number.isInteger(value[key]) && value[key] >= 1 && value[key] <= 12) result[key] = value[key];
     if (result.monthFrom > result.monthTo) result.monthTo = result.monthFrom;
+    for(const [key,limit] of Object.entries({maxKm:10000,maxGain:150000,maxEuro:10000})){
+        if(Number.isFinite(value[key])&&value[key]>=0&&value[key]<=limit)result[key]=value[key];
+    }
     for (const [key, allowed] of Object.entries({ pastEventsFilter: ['todos', 'futuros', 'passados'], quickPeriod: ['', 'open', 'month', 'weekend'], viewMode: ['list', 'calendar'] })) {
         if (allowed.includes(value[key])) result[key] = value[key];
     }
@@ -48,6 +51,7 @@ export function savedSearchMatches(current, saved, defaultSources = CALENDAR_SOU
         for (const key of lists) result[key] = [...(filters[key] || (key === 'sources' ? defaultSources : []))].sort();
         result.includeUnknownCategories = filters.includeUnknownCategories;
         result.maxDistanceFilter = filters.maxDistanceFilter;
+        for(const key of ['maxKm','maxGain','maxEuro'])result[key]=filters[key]??null;
         result.origin = filters.origin ? {lat:filters.origin.lat,lng:filters.origin.lng} : null;
         return JSON.stringify(result);
     };

@@ -3,10 +3,13 @@
 import {categoryStatus} from '../utils/categoryEvidence.js';
 import {cleanTemporalEvidence} from '../utils/partialDates.js';
 import { withRaceDay } from './merging/raceWeekend.js';
+import {projectRaceFacts} from '../utils/raceFacts.js';
+import {eventDateDisplay} from '../utils/eventDateDisplay.js';
+import {isCancelled} from '../utils/planning.js';
 export const PUBLIC_EVENT_SELECT = Object.freeze(Object.fromEntries([
     'id', 'title', 'date', 'sortDate', 'tag', 'ambito', 'escaloes', 'licenca',
     'regiao', 'distrito', 'source', 'link', 'registrationOpensAt', 'registrationClosesAt',
-    'categoryEvidence','lastVerifiedAt','lastVerifiedSource','temporalEvidence',
+    'categoryEvidence','lastVerifiedAt','lastVerifiedSource','temporalEvidence','raceFacts',
 ].map(key => [key, true])));
 
 export const SOURCE_HOSTS = ['fpciclismo.pt', 'cabreirasolutions.com', 'stopandgo.net',
@@ -127,7 +130,12 @@ export function toPublicEvent(event) {
     if (event.registrationClosesAt) {
         result.registrationClosesAt = event.registrationClosesAt instanceof Date ? event.registrationClosesAt.toISOString() : event.registrationClosesAt;
     }
-    return withRaceDay(result);
+    const row=withRaceDay(result);
+    if(event.raceFacts&&!isCancelled(row)){
+        const facts=projectRaceFacts(event.raceFacts,eventDateDisplay(row).start,originalEventUrl(event.raceFacts.sourceUrl));
+        if(facts)row.raceFacts=facts;
+    }
+    return row;
 }
 
 export function retiredContentResponse() {

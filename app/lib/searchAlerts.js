@@ -22,7 +22,7 @@ export function normalizeSearchAlert(body){
 }
 export function searchMatches(events,row,now=new Date()){
     const selected=selectCalendarSources(events,row.filters.sources||CALENDAR_SOURCES);
-    let result=filterEvents(mergeEvents(selected),{...row.filters,filterLeisure:row.path==='/lazer'});
+    let result=filterEvents(mergeEvents(selected),{...row.filters,today:lisbonWallClock(now).slice(0,10),filterLeisure:row.path==='/lazer'});
     result=filterCalendarByDate(result,'futuros',lisbonWallClock(now).slice(0,10));
     result=result.filter(event=>matchesPeriod(event,row.filters.quickPeriod,now));
     return eventsInPeriod(result,row.filters.selectedMonth,row.filters.selectedDay);

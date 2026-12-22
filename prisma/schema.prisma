@@ -45,6 +45,7 @@ model Event {
   lastVerifiedSource   String?
   temporalEvidence     Json?
   categoryEvidence     Json?
+  raceFacts            Json?
   
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
