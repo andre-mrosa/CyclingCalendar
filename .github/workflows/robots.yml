@@ -1,0 +1,35 @@
+name: Diagnóstico de acesso da BikeService
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  policy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ler apenas as regras públicas do domínio
+        shell: bash
+        run: |
+          curl --silent --show-error --fail --max-filesize 512000 --max-time 15 \
+            -A 'CyclingCalendar/2.0' -H 'Accept: text/plain' \
+            -w 'HTTP %{response_code} %{content_type}\n' -o robots.txt https://bikeservice.pt/robots.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for i, raw in enumerate(Path('robots.txt').read_text(encoding='utf-8-sig',errors='replace').splitlines()[:250]):
+              line = raw.partition('#')[0].strip()
+              if not line:
+                  continue
+              # Never output arbitrary response text, URLs, query strings or comments.
+              key, _, arg = line.partition(':')
+              key = re.sub('[^A-Za-z0-9_ -]', '?', key[:36])
+              detail = ''
+              if key.lower().strip() in ('user-agent','crawl-delay','request-rate','visit-time'):
+                  detail = re.sub('[^A-Za-z0-9_ .*/-]', '?', arg[:50])
+              if key.lower().strip() in ('allow','disallow'):
+                  detail = ' ' + ('root' if arg.strip()=='/' else 'empty' if not arg.strip() else 'event' if arg.strip().startswith('/event') else 'other path')
+              print(f'Rule {i+1} {key}{detail}')
+          PY
