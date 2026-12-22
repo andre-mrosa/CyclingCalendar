@@ -178,6 +178,15 @@ test('one denied request stops a domain without deleting anything or following a
     assert.equal(s.saved.length,0);
     assert.doesNotMatch(JSON.stringify(result),/private/);
 });
+test('a document restriction is respected without hiding unrelated editions on the same host',async()=>{
+    const s=simulation([event('masseiras','07 FEV 2027'),event('viana','14 MAR 2027')],'<meta name="robots" content="noindex">');
+    const r=await s.run();
+    assert.equal(r.rejected,2);
+    assert.equal(s.urls.length,3);
+    assert.equal(s.saved.length,0);
+    assert.match(r.details.join(' '),/viana .*noindex/);
+    assert.match(r.details.join(' '),/masseiras .*noindex/);
+});
 test('changed edition cannot republish old values or leak raw page data, preview has no writes',async()=>{
     const s=simulation([{...capelas,raceFacts:{origin:'editorial'}}],entry.replace('2027','2026'));
     await s.run({preview:true});

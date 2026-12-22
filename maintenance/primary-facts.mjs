@@ -77,18 +77,20 @@ export function accessPolicy(robots,path){
 }
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 class Unavailable extends Error {}
+class PageNotice extends Unavailable {}
 function reader(read,wait,stats){
     const rules=new Map(),pages=new Map(),blocked=new Set();
     async function request(url,robots){
         stats.requests++;
         const type=robots?'text/plain':'text/html';
         const response=await read(url,{timeoutMs:10000,redirects:0,maxBytes:robots?512000:2000000,accept:type});
-        if(response.contentType!==type)throw new Unavailable('formato inesperado');
+        if(response.contentType.trim()!==type){
+            const mime=/^[a-z-]+\/[a-z0-9.+-]{1,36}$/.test(response.contentType)?response.contentType:'não identificado';
+            throw new Unavailable((robots?'robots.txt':'página')+' · formato '+mime);
+        }
         const text=response.buffer.toString('utf8');
         if(robots)return text;
-        const page=primaryPage(text,response.robots);
-        if(!page)throw new Unavailable('restrição ou edição por confirmar');
-        return page;
+        return primaryPage(text,response.robots,reason=>{throw new PageNotice(reason);});
     }
     return async function page(url){
         if(pages.has(url))return pages.get(url);
@@ -104,10 +106,12 @@ function reader(read,wait,stats){
             pages.set(url,result);
             return result;
         }catch(error){
-            blocked.add(origin);
+            // A document-specific notice (e.g. provisional course) applies
+            // only to that document. Access errors suspend the whole host.
+            if(!(error instanceof PageNotice))blocked.add(origin);
             const reason=error instanceof Unavailable?error.message:error.status?'HTTP '+error.status:
                 ['ETIMEDOUT','ECONNRESET','ENOTFOUND','ECONNREFUSED'].includes(error.code)?error.code:'acesso indisponível';
-            throw new Unavailable(hostname+' · '+reason);
+            throw new Unavailable(hostname+' · '+(error instanceof PageNotice?pathname+' · ':'')+reason);
         }
     };
 }

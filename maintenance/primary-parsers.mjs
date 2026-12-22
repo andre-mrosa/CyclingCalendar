@@ -9,18 +9,20 @@ function one(text,pattern){
     const hits=matches(text,pattern);
     return hits.length===1?hits[0]:null;
 }
-export function primaryPage(html,header=''){
+export function primaryPage(html,header='',reject=()=>null){
     const $=cheerio.load(html);
     const directives=$('meta[name]').filter((_,e)=>/^(robots|cyclingcalendar)$/i.test($(e).attr('name')))
         .map((_,e)=>$(e).attr('content')).get().join(' ');
-    if(/\b(?:none|noindex|nofollow|nosnippet|noarchive|noai|notrain)\b|max-snippet:\s*0/i.test(header+' '+directives))return null;
+    const meta=(header+' '+directives).match(/\b(?:none|noindex|nofollow|nosnippet|noarchive|noai|notrain)\b|max-snippet:\s*0/i);
+    if(meta)return reject('restrição da página · '+clean(meta[0]));
     $('script,style,noscript,svg,template,nav,footer,[hidden]').remove();
     $('br,p,li,div,h1,h2,h3,h4,h5,h6,section').after(' ');
     const text=clean($('body').text());
     // A contingency clause is not an announcement of a cancellation.
     const notices=text.replace(/O evento poderá ser cancelado em virtude de causas naturais/gi,'')
         .replace(/caso o passeio (?:\(prova aberta\) )?seja adiado ou cancelado por motivos de força maior/gi,'');
-    if(/\b(?:cancelad[ao]|cancelled|canceled|adiad[ao]|postponed|provisóri[ao]s?|provisional|por confirmar|to be confirmed)\b/i.test(notices))return null;
+    const warning=notices.match(/\b(?:cancelad[ao]|cancelled|canceled|adiad[ao]|postponed|provisóri[ao]s?|provisional|por confirmar|to be confirmed)\b/i);
+    if(warning)return reject('aviso na edição · '+warning[0]);
     const tables=$('table').toArray().map(table=>$(table).find('tr').toArray()
         .map(row=>$(row).children('th,td').toArray().map(cell=>clean($(cell).text()))));
     return {text,title:clean($('title').text()),tables,items:$('li').map((_,el)=>clean($(el).text())).get()};
