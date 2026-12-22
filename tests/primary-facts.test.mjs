@@ -24,6 +24,9 @@ test('Host is only a hint, never a target or override of crawler restrictions',(
 test('a contingency does not mask a real postponement',()=>{
     const page='caso o passeio (prova aberta) seja adiado ou cancelado por motivos de força maior';
     assert.ok(primaryPage(page));
+    const hypothetical='caso se verifiquem estas condições a prova é cancelada ou reagendada por decisão da organização';
+    assert.ok(primaryPage(page+' '+hypothetical));
+    assert.equal(primaryPage(hypothetical+'. A prova foi cancelada.'),null);
     assert.equal(primaryPage(page+' Evento adiado'),null);
     assert.equal(primaryPage('O evento foi cancelado em virtude de causas naturais'),null);
 });

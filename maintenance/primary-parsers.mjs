@@ -20,7 +20,8 @@ export function primaryPage(html,header='',reject=()=>null){
     const text=clean($('body').text());
     // A contingency clause is not an announcement of a cancellation.
     const notices=text.replace(/O evento poderá ser cancelado em virtude de causas naturais/gi,'')
-        .replace(/caso o passeio (?:\(prova aberta\) )?seja adiado ou cancelado por motivos de força maior/gi,'');
+        .replace(/caso o passeio (?:\(prova aberta\) )?seja adiado ou cancelado por motivos de força maior/gi,'')
+        .replace(/caso se verifiquem estas condições a prova é cancelada ou reagendada por decisão da organização/gi,'');
     const warning=notices.match(/\b(?:cancelad[ao]|cancelled|canceled|adiad[ao]|postponed|provisóri[ao]s?|provisional|por confirmar|to be confirmed)\b/i);
     if(warning)return reject('aviso na edição · '+warning[0]);
     const tables=$('table').toArray().map(table=>$(table).find('tr').toArray()
