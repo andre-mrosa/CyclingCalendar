@@ -16,6 +16,25 @@ const race = {
 };
 const updated = { ...race, id: 'sg-updated', link: race.link + '-2027-2027', lastVerifiedAt: '2026-12-10T00:00:00Z' };
 
+test('a joint FPC listing with only the organizer URL preserves the matching race day and both IDs',()=>{
+    const a={...race,id:'cabreira-granfondo-serra-dossa-2027-2027',source:'Cabreira, FPC, Stop and Go',
+        date:'10 OUT 2027',sortDate:'2027-10-10',distrito:'Redondo',title:'GRANFONDO SERRA D’OSSA 2027',
+        link:'https://cabreirasolutions.com/evento/granfondo-serra-dossa-2027/'};
+    const b={...a,id:'fpc-granfondo-serra-d’ossa-10-OUT-2027',source:'FPC, Stop and Go',
+        distrito:'Redondo, Portugal',title:'Granfondo Serra D’Ossa',link:'https://stopandgo.net/events/granfondo-serra-dossa'};
+    for(const pair of [[a,b],[b,a]]){
+        const merged=mergeEvents(pair);
+        assert.equal(merged.length,1);
+        assert.deepEqual(new Set(merged[0]._allIds),new Set([a.id,b.id]));
+        assert.equal(isIngestionAlias(...pair),true);
+    }
+    for(const change of [{distrito:'Borba'},{link:b.link+'-2028'},{link:b.link+'-2'},
+        {escaloes:['Sub-23']},{title:b.title+' Kids'},{extraLinks:[{link:b.link+'-outro'}]}]){
+        assert.equal(isIngestionAlias(a,{...b,...change}),false);
+        assert.equal(mergeEvents([a,{...b,...change}]).length,2);
+    }
+});
+
 test('the revised 2027 Volta ao Alentejo retains both FPC IDs and the UCI dates', () => {
     const volta = day => ({id:'fpc-volta-ao-alentejo-'+day+'-MAR-2027-a-21-MAR-2027',source:'FPC',title:'Volta ao Alentejo',
         date:day+' MAR 2027 a 21 MAR 2027',sortDate:'2027-03-'+day,tag:'Estrada',link:'https://www.fpciclismo.pt/calendario'});

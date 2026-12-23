@@ -66,6 +66,20 @@ function registrationSlugs(event, year) {
     return new Set(links.filter(link => typeof link === 'string').map(link => editionSlug(link, year)).filter(Boolean));
 }
 
+// An already merged organizer listing can expose only the organizer URL
+// after public projection. Require the exact edition slug on both hosts.
+function sharedGranfondoPage(a,b,year) {
+    const organizer=a.id?.startsWith('cabreira-')?a:b;
+    const federation=organizer===a?b:a;
+    if(!organizer.id?.startsWith('cabreira-')||!federation.id?.startsWith('fpc-')||
+        ![a,b].every(row=>hasFpc(row)&&row.tag==='Granfondo'&&row.ambito==='Prova Aberta'&&!row.escaloes?.length))return false;
+    const slug=organizer.link?.match(/^https:\/\/(?:www\.)?cabreirasolutions\.com\/evento\/([\w-]+)\/?$/i)?.[1];
+    if(!slug?.endsWith('-'+year))return false;
+    const base=slug.slice(0,-5);
+    if(!base.includes('granfondo')||base!==editionSlug(federation.link,year))return false;
+    return [a,b].every(row=>[...registrationSlugs(row,year)].every(s=>s===base));
+}
+
 // Require stronger evidence before writing than when grouping records for display.
 // A pair of official FPC rows can represent different classifications of one race.
 function alentejoRevision(a,b) {
@@ -119,7 +133,7 @@ export function samePublishedEdition(a,b,day,forStorage = false) {
         const samePage = [...one].some(slug => two.has(slug));
         if (forStorage && (one.size > 1 || two.size > 1 || (one.size && two.size && !samePage))) return false;
         const federationAndOrganizer = (hasFpc(a) || hasFpc(b)) && (a.source === 'FPC') !== (b.source === 'FPC');
-        match = (samePage && first === second) || (federationAndOrganizer &&
+        match = ((samePage || sharedGranfondoPage(a,b,year)) && first === second) || (federationAndOrganizer &&
             (first === second || (day === '2027-03-14' && pair === 'viana granfondo|viana granfondo by ktm')));
     }
     if (!match || hasIncompatibleDisciplines(a,b)) return false;
