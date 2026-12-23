@@ -2,13 +2,14 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {useTheme} from 'next-themes';
-import {ArrowLeft, ArrowRight, Bike, Check, ChevronDown, Globe2, LoaderCircle, Mail, Moon, Sun} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Check, ChevronDown, Globe2, LoaderCircle, Mail, Moon, Sun} from 'lucide-react';
 import {useClientReady} from '../hooks/useBrowserState';
 import {useTranslation} from '../i18n/useTranslation';
 import {loginText} from '../i18n/loginCopy';
 import {returnPath} from '../lib/loginReturn';
 import {accountRequest} from './SessionProvider';
 import styles from './AuthForm.module.css';
+import DynamicLogo from './DynamicLogo';
 
 function GoogleMark(){
     return <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -21,7 +22,7 @@ function GoogleMark(){
 
 function Cover({tr}){
     return <div className={styles.cover}>
-        <Link prefetch={false} href="/" className={styles.brand}><Bike size={35} strokeWidth={1.7}/>Cycling Calendar</Link>
+        <Link prefetch={false} href="/" className={styles.brand}><DynamicLogo/>Cycling Calendar</Link>
         <div className={styles.caption}>
             <p>{tr('title')}<br/><span>{tr('finish')}</span></p>
             <svg viewBox="0 0 480 54" fill="none" aria-hidden="true">

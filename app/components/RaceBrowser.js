@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowUpRight, CalendarDays, Check, ChevronRight, MapPin, X } from 'lucide-react';
+import { raceCover } from '../utils/raceCover';
 import { eventPath } from '../lib/eventDiscovery';
 import { originalEventUrl } from '../lib/publicEvent';
 import { formatEventLocation } from '../utils/eventLocation';
@@ -110,9 +111,10 @@ export function RaceRow({ event, active, select, collection, comparing, compared
 }
 
 function Cover({ event, language, dismiss, close }) {
-    const road = getRaceTypeFamily(getEventDiscipline(event)) === 'Estrada';
-    return <div className={layout.cover} data-road={road}>
-        {!road && <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+    const image = raceCover(event);
+    return <div className={layout.cover} data-photo={!!image}
+        style={image ? { backgroundImage: 'url(' + image + ')' } : undefined}>
+        {!image && <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
             {Array.from({ length: 38 }, (_, i) =>
                 <path key={i} d={`M-12 ${10+i*4} C120 ${-60+i*7} 166 ${40+i*1.1} 228 ${12+i*1.5} S350 ${-30+i*3} 415 ${-35+i*2.9}`}/>)}
             <circle cx="276" cy="68" r="11" opacity=".23"/><circle cx="276" cy="68" r="4"/>

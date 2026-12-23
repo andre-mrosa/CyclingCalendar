@@ -31,7 +31,7 @@
     font-weight:690;
     letter-spacing:-.05em;
 }
-.brand svg,.caption span,.caption svg { color:#b9e8c9; }
+.caption span,.caption svg { color:var(--brand-yellow); }
 .caption p {
     font-size:clamp(44px,5vw,97px);
     font-weight:630;
@@ -107,7 +107,6 @@
     .page { display:flex; flex-direction:column; }
     .cover { padding:20px 24px; min-height:clamp(136px,21svh,200px); background-position:center,76% 32%; background-image:linear-gradient(105deg,rgba(3,28,19,.87),rgba(1,20,13,.46) 54%,transparent 95%),url('/cycling-login.webp'); }
     .brand { font-size:18px; gap:8px; }
-    .brand svg { width:30px; }
     .caption { display:none; }
     .panel { position:relative; flex:1; margin-top:-20px; padding:14px 24px max(10px,env(safe-area-inset-bottom)); border-radius:22px 22px 0 0; background:var(--site-surface); }
     .tools,.form { width:min(100%,420px); margin-inline:auto; }

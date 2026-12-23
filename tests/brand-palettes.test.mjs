@@ -91,7 +91,10 @@ test('All four languages include readable palette labels and icon-free UI copy',
     }
 });
 test('Published vector and install metadata use the same new identity', async () => {
-    assert.equal(await readFile(new URL('../public/brand.svg', import.meta.url), 'utf8'), brandSVG());
+    for (const name of ['logo.svg', 'brand.svg']) {
+        const svg = await readFile(new URL('../public/' + name, import.meta.url), 'utf8');
+        assert.equal(svg.replaceAll('\r\n', '\n'), brandSVG());
+    }
     const manifest = JSON.parse(await readFile(new URL('../public/manifest.json', import.meta.url), 'utf8'));
     assert.equal(manifest.theme_color, '#17191d');
     assert.equal(manifest.icons.find(i => i.purpose === 'maskable').src, '/brand-maskable.png');

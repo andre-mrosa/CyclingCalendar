@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { useStoredString, writeStored } from './useBrowserState';
 export const editionPreferenceKey = id => 'cycling_edition_preferences_' + (id || 'guest');
@@ -9,7 +9,7 @@ function parse(value) { try { return { ...initial, ...JSON.parse(value) }; } cat
 export function useFavoriteEditionPreferences(userId, ready) {
     const key = editionPreferenceKey(userId);
     const cached = useStoredString(key, JSON.stringify(initial));
-    const local = parse(cached);
+    const local = useMemo(() => parse(cached), [cached]);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const { data, error, mutate } = useSWR(ready && userId ? ['/api/favorites/editions', userId] : null,

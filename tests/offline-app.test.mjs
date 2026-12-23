@@ -60,14 +60,16 @@ function worker(version='new') {
 }
 test('the worker warms only its own reader and serves a cold navigation and assets with the server offline', async () => {
     const w=worker();await w.run('install');await w.run('activate');assert.deepEqual(w.status(),{claimed:true,installed:true});
-    assert.equal(w.calls.length,6);assert.ok(w.calls.every(call=>call.options.credentials==='omit'));
+    assert.equal(w.calls.length,8);
+    for (const asset of ['/logo.svg','/brand-maskable.png']) assert.ok(w.calls.some(call => new URL(call.url).pathname === asset));
+    assert.ok(w.calls.every(call=>call.options.credentials==='omit'));
     assert.ok(w.calls.every(call=>!new URL(call.url).pathname.startsWith('/api/')));
     w.setOnline(false);const response=await w.request('/minhas-provas');assert.equal(response.headers.get('X-Cycling-Offline'),'1');assert.match(await response.text(),/OFFLINE READER/);
     const calls=w.calls.length;assert.equal(await (await w.request('/offline.js',{mode:'cors'})).text(),'ASSET');assert.equal(w.calls.length,calls);
 });
 test('authenticated pages and APIs never enter the cache; POST, HEAD and third-party requests are untouched',async()=>{
     const w=worker();await w.run('install');const response=await w.request('/admin');assert.equal(await response.text(),'PERSONAL_HTML');
-    for(const bucket of w.buckets.values())assert.ok([...bucket.keys()].every(url=>/^\/(?:offline(?:-model)?\.(?:html|css|js)|icon-(?:192x192|512x512)\.png)$/.test(new URL(url).pathname)));
+    for(const bucket of w.buckets.values())assert.ok([...bucket.keys()].every(url=>/^\/(?:offline(?:-model)?\.(?:html|css|js)|logo\.svg|brand-maskable\.png|icon-(?:192x192|512x512)\.png)$/.test(new URL(url).pathname)));
     assert.equal(w.request('/api/planning/states',{mode:'cors'}),undefined);
     assert.equal(w.request('/api/calendar/add',{method:'POST',mode:'cors'}),undefined);
     assert.equal(w.request('/',{method:'HEAD'}),undefined);

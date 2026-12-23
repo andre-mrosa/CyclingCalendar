@@ -25,9 +25,9 @@ export const metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   icons: {
-    icon: [{ url: "/icon.png", type: "image/png", sizes: "192x192" }, { url: "/favicon.ico" }],
+    icon: [{ url: "/icon-192x192.png", type: "image/png", sizes: "192x192" }, { url: "/logo.svg", type: "image/svg+xml", sizes: "any" }],
     shortcut: "/favicon.ico",
-    apple: "/apple-icon.png",
+    apple: [{ url: "/brand-maskable.png", type: "image/png", sizes: "512x512" }],
   },
   manifest: "/manifest.json",
 };

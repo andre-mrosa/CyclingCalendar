@@ -1,8 +1,8 @@
 // Cache only our independent offline reader. Never cache authenticated HTML,
 // APIs, Clerk, Google responses, imported pages or third-party media.
 const appVersion = new URL(self.location.href).searchParams.get('app') || 'current';
-const OFFLINE_CACHE = 'cycling-offline-shell-v1-' + (/^[a-zA-Z0-9._-]{1,100}$/.test(appVersion) ? appVersion : 'current');
-const OFFLINE_ASSETS = ['/offline.html', '/offline.css', '/offline.js', '/offline-model.js', '/icon-192x192.png', '/icon-512x512.png'];
+const OFFLINE_CACHE = 'cycling-offline-shell-v2-' + (/^[a-zA-Z0-9._-]{1,100}$/.test(appVersion) ? appVersion : 'current');
+const OFFLINE_ASSETS = ['/offline.html', '/offline.css', '/offline.js', '/offline-model.js', '/icon-192x192.png', '/icon-512x512.png', '/logo.svg', '/brand-maskable.png'];
 // Race the complete response, not just its headers. Some mobile connections
 // stay "online" while neither delivering a body nor rejecting the request.
 async function boundedFetch(request, options = {}, milliseconds = 6000) {

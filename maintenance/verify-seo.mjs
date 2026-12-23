@@ -104,7 +104,7 @@ for (const path of ['/agenda', '/favoritos', '/minhas-provas', '/definicoes', '/
 const robotsResponse = await get('/robots.txt');
 assert.equal(robotsResponse.status, 200);
 assert.ok((await robotsResponse.text()).includes('Sitemap: ' + SITE_URL + '/sitemap.xml'));
-for (const path of ['/favicon.ico', '/icon.png', '/apple-icon.png', '/icon-192x192.png', '/icon-512x512.png', '/brand-maskable.png']) {
+for (const path of ['/logo.svg', '/favicon.ico', '/icon.png', '/apple-icon.png', '/icon-192x192.png', '/icon-512x512.png', '/brand-maskable.png']) {
     const response = await get(path);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get('content-type'), /image\//);

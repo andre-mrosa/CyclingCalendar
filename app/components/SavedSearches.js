@@ -35,7 +35,7 @@ export default function SavedSearches({ filters, apply, defaultPastEventsFilter 
         try { await navigator.clipboard.writeText(url); setMessage(t('action_copied')); }
         catch { setMessage(t('planning_select_link')); }
     }
-    return <details className={`${styles.panel} ${styles.searchPanel}`}>
+    return <details name="calendar-options" className={`${styles.panel} ${styles.searchPanel}`}>
         <summary>{t('search_save_share')}{active && <span className={styles.activeSearchSummary}>✓ {active.name}</span>}</summary>
         <p>{busy?tr('syncing'):synced?tr('synced'):t('search_local_note')}</p>
         {failure&&<p role="alert">{tr('syncError')}</p>}

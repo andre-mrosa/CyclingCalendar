@@ -12,6 +12,7 @@ export default async function HomePage() {
     const upcomingEvents = filterUpcomingEvents(editions, 40);
     const websiteSchema = { '@context': 'https://schema.org', '@type': 'WebSite',
         name: 'Cycling Calendar', alternateName: 'Cycling Calendar Portugal',
+        publisher: { '@type': 'Organization', name: 'Cycling Calendar', url: SITE_URL + '/', logo: SITE_URL + '/icon-512x512.png' },
         url: SITE_URL + '/', inLanguage: 'pt-PT', description: PUBLIC_PAGES[0][2] };
     return <>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(websiteSchema) }} />

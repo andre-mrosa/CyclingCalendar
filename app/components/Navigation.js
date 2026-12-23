@@ -266,11 +266,11 @@ export default function Navigation() {
                         <Menu size={24} />
                     </button>
 
-                    <Link prefetch={false} href="/" className={styles.brand}><DynamicLogo className="w-8 h-8" /><span><strong>Cycling Calendar</strong><small>Portugal</small></span></Link>
+                    <Link prefetch={false} href="/" className={styles.brand}><DynamicLogo /><span><strong>Cycling Calendar</strong><small>Portugal</small></span></Link>
                 </div>
 
                 <Link prefetch={false} href="/" className={styles.brand} title="Cycling Calendar">
-                    <DynamicLogo className="w-9 h-9 rounded-xl" />
+                    <DynamicLogo />
                     <span><strong>Cycling Calendar</strong><small>Portugal</small></span>
                 </Link>
 

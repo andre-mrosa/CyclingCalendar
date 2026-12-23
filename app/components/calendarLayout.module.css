@@ -13,8 +13,7 @@
 .page :disabled { cursor:default; opacity:.65; }
 .top { display:grid; grid-template-columns:1fr minmax(210px,29%) 148px auto; align-items:center; gap:10px; }
 .top h1 { display:flex; align-items:center; gap:14px; font-size:clamp(30px,3vw,40px); font-weight:690; letter-spacing:-.045em; line-height:1.13; }
-.top h1::before { content:''; flex:none; width:14px; height:.74em; background:linear-gradient(90deg,var(--green) 41%,transparent 41% 58%,#8bc853 58%); transform:skewX(-16deg); }
-:global(.dark) .top h1::before { background:linear-gradient(90deg,var(--green) 41%,transparent 41% 58%,#82a38f 58%); }
+.top h1::before { content:''; flex:none; width:14px; height:.74em; background:linear-gradient(90deg,var(--green) 41%,transparent 41% 58%,var(--brand-yellow) 58%); transform:skewX(-16deg); }
 .top h1 span + span { display:none; }
 .search,.month,.filter,.grid select,.grid input {
     display:flex; gap:10px; align-items:center; height:46px; border:1px solid var(--line); background:var(--paper);
@@ -95,12 +94,11 @@
 .tools svg { stroke-width:1.7; }
 .tools [role=alert] { position:absolute; right:0; top:100%; background:var(--paper); padding:6px; width:175px; font-size:12px; }
 .aside { min-width:0; position:sticky; top:16px; max-height:calc(100dvh - 32px); overflow:auto; scrollbar-width:thin; border-radius:18px; }
-.cover { position:relative; display:flex; align-items:flex-start; padding:18px 22px; background:linear-gradient(115deg,#073d30,#166651); height:118px; }
-.cover[data-road=true] { background:linear-gradient(90deg,#001f1744,transparent),url(/cycling-login.webp) center 46% / cover; }
-:global(.dark) .cover[data-road=false] { background:linear-gradient(120deg,#1d2022,#353638); }
+.cover { position:relative; display:flex; align-items:flex-start; padding:18px 22px; background:linear-gradient(115deg,#073d30,#166651); height:auto; aspect-ratio:3 / 1; background-position:center; background-size:cover; }
+:global(.dark) .cover[data-photo=false] { background:linear-gradient(120deg,#1d2022,#353638); }
 .cover > svg { position:absolute; inset:0; width:100%; height:100%; fill:#dfff94; }
 .cover > svg path { stroke:#bcf4ad; fill:none; stroke-width:.8px; opacity:.4; }
-.cover .sport { position:relative; background:#e5ff9f; color:#102820; }
+.cover .sport { position:relative; background:var(--brand-yellow); color:#102820; }
 .cover button,.assistant > button { position:absolute; right:15px; top:14px; display:grid; place-items:center; border:1px solid var(--line); background:var(--paper); width:42px; height:42px; border-radius:12px; z-index:2; }
 .info { padding:22px; overflow-wrap:anywhere; }
 .info h2 { font-size:25px; letter-spacing:-.038em; font-weight:680; line-height:1.17; }
@@ -117,17 +115,28 @@
 .links a:hover { text-decoration:underline; }
 
 :global(body):has(.sheet[open]) { overflow:hidden; }
-.sheet { background:var(--paper); color:var(--foreground); border:0; border-radius:20px; margin:auto; padding:0; width:min(94vw,640px); max-width:none; max-height:90dvh; overscroll-behavior:contain; box-shadow:var(--site-shadow-lg); }
+.sheet { background:var(--paper); color:var(--foreground); border:0; border-radius:20px; margin:auto; padding:0; width:min(94vw,544px); max-width:none; max-height:90dvh; overscroll-behavior:contain; box-shadow:var(--site-shadow-lg); }
 .sheet::backdrop { background:#060b0e88; }
 .filters { max-height:90dvh; display:flex; flex-direction:column; }
 .bar,.bottom { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:12px 22px; border-bottom:1px solid var(--line); }
 .bar h2 { font-size:22px; font-weight:680; letter-spacing:-.03em; }
 .bar button { display:grid; place-items:center; width:40px; height:40px; }
-.fields { overflow:auto; overscroll-behavior:contain; padding:20px 22px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; font-size:14px; }
-.fields legend,.fields > details > summary { font-weight:640; font-size:15px; }
-.fields legend,.fields > details[open] > summary { margin-bottom:10px; }
-.fields legend button { padding:5px 10px; vertical-align:middle; color:var(--green); }
-.fields > details { border-top:1px solid var(--line); padding-top:14px; }
+.fields { overflow:auto; overscroll-behavior:contain; padding:0 22px; display:grid; grid-template-columns:minmax(0,1fr); font-size:14px; }
+.fields .group { border-bottom:1px solid var(--line); }
+.group > summary { display:flex; gap:12px; min-height:59px; align-items:center; font-size:15px; font-weight:550; letter-spacing:-.02em; list-style:none; }
+.group > summary::-webkit-details-marker { display:none; }
+.group > summary span { margin-right:auto; }
+.group > summary svg { color:var(--muted); stroke-width:1.75; flex:none; }
+.group > summary small { font-size:12px; color:var(--green); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:42%; }
+.group[open] > summary,.group[open] > summary svg,.group > summary:hover { color:var(--green); }
+.group[open] > summary svg:last-child { transform:rotate(180deg); }
+.groupBody { display:grid; gap:14px; padding:0 0 20px; grid-template-columns:minmax(0,1fr); }
+.groupBody legend { font-weight:560; margin-bottom:8px; }
+.groupBody .help { width:fit-content; color:var(--green); display:flex; gap:6px; align-items:center; min-height:32px; }
+.groupBody .choices button { white-space:normal; }
+.fields > details:last-child:not(.group) { margin:6px 0; padding:0; border:0; box-shadow:none; background:none; }
+.fields > details:last-child > summary { font-size:13px; font-weight:550; color:var(--green); min-height:44px; }
+.fields > details:last-child[open] { padding-bottom:16px; }
 .fields p { font-size:12px; color:var(--muted); margin-top:5px; }
 .include { display:flex; gap:7px; align-items:center; }
 .include input { width:18px; height:18px; accent-color:var(--green); }
@@ -177,11 +186,12 @@
     .sheet { width:100%; margin:auto auto 0; border-radius:20px 20px 0 0; max-height:94dvh; padding-bottom:env(safe-area-inset-bottom); }
     .filters { max-height:calc(94dvh - env(safe-area-inset-bottom)); }
     .sheet .preview { border:0; border-radius:0; }
-    .cover { height:106px; }
+    .cover { max-height:190px; }
     .info { padding:20px; }
     .info h2 { font-size:23px; }
     .bar,.bottom { padding:10px 16px; }
-    .fields { padding:14px 16px 24px; }
+    .fields { padding:0 16px; }
+    .group > summary { gap:9px; min-height:56px; }
     .grid select,.grid input { font-size:16px; height:44px; }
     .links a { min-height:40px; }
 }

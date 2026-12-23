@@ -1,11 +1,29 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { Bike } from 'lucide-react';
-
-// Same bicycle as the site header, with its name in a square composition.
+// Original artwork supplied by Cycling Calendar. Keep both viewBoxes intact.
 export function brandSVG() {
-    const bicycle = renderToStaticMarkup(React.createElement(Bike, {
-        width: 184, height: 184, strokeWidth: 1.5, color: '#35634e',
-    }));
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="#ffffff"/><g transform="translate(164 72)">${bicycle}</g><g fill="#17191d" font-family="Arial, sans-serif" font-weight="600" text-anchor="middle"><text x="256" y="322" font-size="58">Cycling</text><text x="256" y="384" font-size="58">Calendar</text></g></svg>\n`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect x="16" y="32" width="480" height="480" rx="88" fill="#FFC800"/>
+  <g fill="none" stroke="#17191D" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M130 16V68M382 16V68"/>
+    <circle cx="130" cy="388" r="56"/>
+    <circle cx="382" cy="388" r="56"/>
+    <path d="M346 290L292 208L186 258L256 320V408"/>
+  </g>
+  <circle cx="350" cy="168" r="34" fill="#17191D"/>
+</svg>
+`;
+}
+
+export function maskableSVG() {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#FFC800"/>
+  <g transform="translate(25.6 -11.3) scale(.9)">
+    <g fill="none" stroke="#17191D" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="130" cy="388" r="56"/>
+      <circle cx="382" cy="388" r="56"/>
+      <path d="M346 290L292 208L186 258L256 320V408"/>
+    </g>
+    <circle cx="350" cy="168" r="34" fill="#17191D"/>
+  </g>
+</svg>
+`;
 }

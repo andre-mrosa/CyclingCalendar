@@ -15,7 +15,7 @@ import { eventDateDisplay } from "../utils/eventDateDisplay";
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
 import useSWR from 'swr';
-import { AlertTriangle, ArrowRight, Info, Calendar, CalendarClock, Search, X, ChevronLeft, ChevronRight, List, HelpCircle, SlidersHorizontal, CalendarCheck, WifiOff, Download, Globe, Columns2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Info, Calendar, CalendarClock, Search, X, ChevronLeft, ChevronRight, List, HelpCircle, SlidersHorizontal, CalendarCheck, WifiOff, Download, Globe, Columns2, Bike, Trophy, Users, Mountain, MapPin, ChevronDown } from 'lucide-react';
 import { useMyEvents } from '../hooks/useMyEvents';
 import { myEventsText } from '../i18n/myEventsCopy';
 import { interfaceText } from '../i18n/interfaceCopy';
@@ -60,6 +60,21 @@ const fetcher = async (url) => {
     return data.events.map(toCalendarListEvent).filter(Boolean);
 };
 const EMPTY_EVENTS = [];
+
+function FilterGroup({ icon: Icon, label, values, children }) {
+    const active = values.filter(Boolean);
+    return <details name="calendar-options" className={layout.group}>
+        <summary>
+            <Icon size={18} aria-hidden="true"/>
+            <span>{label}</span>
+            {active.length > 0 && <small title={active.join(' · ')}>
+                {active[0]}{active.length > 1 && ' +' + (active.length - 1)}
+            </small>}
+            <ChevronDown size={16} aria-hidden="true"/>
+        </summary>
+        <div className={layout.groupBody}>{children}</div>
+    </details>;
+}
 
 const quickTags = ['BTT', 'Estrada', 'Gravel', 'Granfondo', 'BTT Enduro', 'Passeio / Lazer'];
 const formatMonthHeading = (year, monthIdx, lang) => {
@@ -577,71 +592,67 @@ export default function CalendarView({
                         <button aria-label={t('action_close')} onClick={dismissFilters}><X size={21}/></button>
                     </div>
                     <div className={layout.fields}>
-                        {activeFilters.includes('escalao') && !forceEscalao && <fieldset>
-                            <legend>{t('filter_categories')}
-                                <button onClick={() => setShowEscalaoHelp(true)} aria-label={t('escalao_modal_title')}><HelpCircle size={17}/></button>
-                            </legend>
-                            <div className={layout.choices}>
-                                {uniqueEscaloes.map(esc => <button key={esc} onClick={() => onEscalaoToggle(esc)}
-                                    aria-pressed={selectedEscaloes.includes(esc)}>{translateEscalao(esc, language)}</button>)}
+                        {(activeFilters.includes('escalao') || forceEscalao) &&
+                            <FilterGroup icon={Users} label={t('filter_categories')}
+                                values={selectedEscaloes.map(esc => translateEscalao(esc, language))}>
+                                {!forceEscalao && <>
+                                    <button type="button" className={layout.help} onClick={() => setShowEscalaoHelp(true)}>
+                                        <HelpCircle size={16}/>{t('escalao_modal_title')}
+                                    </button>
+                                    <div className={layout.choices}>
+                                        {uniqueEscaloes.map(esc => <button key={esc} onClick={() => onEscalaoToggle(esc)}
+                                            aria-pressed={selectedEscaloes.includes(esc)}>{translateEscalao(esc, language)}</button>)}
+                                    </div>
+                                </>}
+                                {(selectedEscaloes.length > 0 || forceEscalao) && <div>
+                                    <label className={layout.include}><input type="checkbox" checked={includeUnknownCategories}
+                                        onChange={e => setIncludeUnknownCategories(e.target.checked)}/>{trustText(language,'includeUnknown')}</label>
+                                    <p>{trustText(language,'unknownNote')}</p>
+                                </div>}
+                            </FilterGroup>}
+                        <FilterGroup icon={Trophy} label={copy('type')} values={[
+                            selectedAmbito !== 'Todos' && translateAmbito(selectedAmbito,language),
+                            selectedType !== 'Todos' && (selectedType === 'Etapas' ? ui('stages') : selectedType === 'Vários Dias' ? ui('multiDay') : t('filter_single_day')),
+                            selectedLicenca !== 'Todas' && translateLicenca(selectedLicenca,language),
+                        ]}>
+                            <div className={layout.grid}>
+                                {!forceAmbito && <label>{t('filter_scope')}
+                                    <select value={selectedAmbito} onChange={e => setSelectedAmbito(e.target.value)}>
+                                        {uniqueAmbitos.map(opt => <option key={opt} value={opt}>{opt === 'Todos' ? t('filter_all_scopes') : translateAmbito(opt, language)}</option>)}
+                                    </select>
+                                </label>}
+                                <label>{copy('format')}
+                                    <select value={selectedType} onChange={e => setSelectedType(e.target.value)}>
+                                        <option value="Todos">{t('filter_all_types')}</option>
+                                        <option value="Etapas">{t('filter_stages')}</option>
+                                        <option value="Um Dia">{t('filter_single_day')}</option>
+                                        <option value="Vários Dias">{ui('multiDay')}</option>
+                                    </select>
+                                </label>
+                                {!forceLicenca && <label>{t('filter_license')}
+                                    <select value={selectedLicenca} onChange={e => setSelectedLicenca(e.target.value)}>
+                                        {uniqueLicencas.map(opt => <option key={opt} value={opt}>{opt === 'Todas' ? t('filter_all_licenses') : translateLicenca(opt, language)}</option>)}
+                                    </select>
+                                </label>}
                             </div>
-                        </fieldset>}
-                        {(selectedEscaloes.length > 0 || forceEscalao) && <div>
-                            <label className={layout.include}><input type="checkbox" checked={includeUnknownCategories}
-                                onChange={e => setIncludeUnknownCategories(e.target.checked)}/>{trustText(language,'includeUnknown')}</label>
-                            <p>{trustText(language,'unknownNote')}</p>
-                        </div>}
-                        <div className={layout.grid}>
-                            {!forceAmbito && <label>{copy('type')}
-                                <select value={selectedAmbito} onChange={e => setSelectedAmbito(e.target.value)}>
-                                    {uniqueAmbitos.map(opt => <option key={opt} value={opt}>{opt === 'Todos' ? t('filter_all_scopes') : translateAmbito(opt, language)}</option>)}
-                                </select>
-                            </label>}
-                            <label>{copy('format')}
-                                <select value={selectedType} onChange={e => setSelectedType(e.target.value)}>
-                                    <option value="Todos">{t('filter_all_types')}</option>
-                                    <option value="Etapas">{t('filter_stages')}</option>
-                                    <option value="Um Dia">{t('filter_single_day')}</option>
-                                    <option value="Vários Dias">{ui('multiDay')}</option>
-                                </select>
-                            </label>
-                            {!forceLicenca && <label>{t('filter_license')}
-                                <select value={selectedLicenca} onChange={e => setSelectedLicenca(e.target.value)}>
-                                    {uniqueLicencas.map(opt => <option key={opt} value={opt}>{opt === 'Todas' ? t('filter_all_licenses') : translateLicenca(opt, language)}</option>)}
-                                </select>
-                            </label>}
-                            <label>{t('planning_modality')}
-                                <select value={selectedTags.length > 1 ? 'multi' : selectedTags[0] || ''} onChange={e => setSelectedTags(e.target.value ? [e.target.value] : [])}>
-                                    <option value="">{copy('all')}</option>
-                                    {selectedTags.length > 1 && <option value="multi" disabled>{selectedTags.length} {copy('selected')}</option>}
-                                    {availableTags.map(tag => <option key={tag} value={tag}>{translateTag(tag,language)}</option>)}
-                                </select>
-                            </label>
-                        </div>
-                        <details>
-                            <summary>{copy('combine')} {selectedTags.length > 0 && ' (' + selectedTags.length + ')'}</summary>
+                        </FilterGroup>
+                        <FilterGroup icon={Bike} label={t('planning_modality')}
+                            values={selectedTags.map(tag => translateTag(tag,language))}>
                             <div className={layout.choices}>
+                                <button type="button" onClick={() => setSelectedTags([])} aria-pressed={!selectedTags.length}>{copy('all')}</button>
                                 {availableTags.map(tag => <button key={tag} onClick={() => onTagToggle(tag)}
                                     aria-pressed={selectedTags.includes(tag)}>{translateTag(tag,language)}</button>)}
                             </div>
-                        </details>
-                        <fieldset>
-                            <legend>{copy('where')}</legend>
+                        </FilterGroup>
+                        <FilterGroup icon={MapPin} label={ui('location')} values={[
+                            selectedLocation, selectedDistrito !== 'Todos' && selectedDistrito, selectedRegiao !== 'Todas' && selectedRegiao
+                        ]}>
                             <div className={layout.grid}>
                                 <label>{ui('location')}
                                     <input type="search" list="calendar-published-locations" placeholder={ui('location')}
                                         value={selectedLocation} onChange={e => setSelectedLocation(e.target.value)}/>
                                 </label>
                                 <datalist id="calendar-published-locations">{locationOptions.map(location => <option key={location} value={location} />)}</datalist>
-                                <label>{t('filter_past_upcoming')}<select value={pastEventsFilter} onChange={e => { if (browsingMonth) setSelectedYears(null); setPastEventsFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(''); }}><option value="futuros">{t('filter_upcoming_only')}</option><option value="passados">{t('filter_past_only')}</option><option value="todos">{t('filter_all_events')}</option></select></label>
-                            </div>
-                        </fieldset>
-                        {!personal && <div className={layout.choices}>
-                            {['', 'weekend', 'month', 'open'].map(period => <button key={period} type="button" aria-pressed={quickPeriod === period} onClick={() => { setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(period); setPastEventsFilter('futuros'); setSelectedYears(null); setMonthFrom(1); setMonthTo(12); }}>{period ? t(period === 'weekend' ? 'planning_weekend' : period === 'open' ? 'planning_open' : 'planning_month') : pastEventsFilter === 'futuros' ? ui('upcoming') : ui('allDates')}</button>)}
-                        </div>}
-                        <details>
-                            <summary>{copy("exact")}</summary>
-                            <div className={layout.grid}>
                                 <label>{t('filter_district')}<select value={selectedDistrito} onChange={e => setSelectedDistrito(e.target.value)}>{uniqueDistritos.map(d => <option key={d} value={d}>{d === 'Todos' ? t('filter_all_districts') : d}</option>)}</select></label>
                                 {(activeFilters.includes('regiao') || hero) && <label>{t('filter_region')}
                                     <select value={selectedRegiao} onChange={e => setSelectedRegiao(e.target.value)}>
@@ -649,28 +660,42 @@ export default function CalendarView({
                                     </select>
                                 </label>}
                             </div>
-                        </details>
-                        {activeFilters.includes('year') && <fieldset>
-                            <legend>{t('filter_years')}</legend>
-                            <div className={layout.choices}>{availableYears.map(y =>
-                                <button key={y} onClick={() => onYearToggle(y)} aria-pressed={selectedYears.includes(y)}>{y}</button>)}</div>
-                        </fieldset>}
-                        {activeFilters.includes('month') && <div className={layout.grid}>
-                            <label>{t('filter_start_month')}
-                                <select value={monthFrom} onChange={onMonthFromChange}>
-                                    {monthNames.map((name, i) => <option key={i} value={i+1}>{name}</option>)}
-                                </select>
-                            </label>
-                            <label>{t('filter_end_month')}
-                                <select value={monthTo} onChange={onMonthToChange}>
-                                    {monthNames.map((name, i) => <option key={i} value={i+1}>{name}</option>)}
-                                </select>
-                            </label>
-                        </div>}
-                        <details>
-                            <summary>{copy('limits')}</summary>
-                            <RaceLimits events={scopedEvents} today={today} limits={limits} onChange={value=>{setLimits(value);}} language={language}/>
-                        </details>
+                        </FilterGroup>
+                        <FilterGroup icon={Calendar} label={copy('date')} values={[
+                            selectedDay || (selectedMonth && monthLabel(selectedMonth)),
+                            quickPeriod && t(quickPeriod === 'weekend' ? 'planning_weekend' : quickPeriod === 'open' ? 'planning_open' : 'planning_month'),
+                            !selectedMonth && !quickPeriod && ui(pastEventsFilter === 'futuros' ? 'upcoming' : pastEventsFilter === 'passados' ? 'history' : 'allDates'),
+                            !browsingMonth && explicitYears?.join(', '),
+                            (monthFrom !== 1 || monthTo !== 12) && monthNames[monthFrom-1] + ' – ' + monthNames[monthTo-1],
+                        ]}>
+                            {!personal && <div className={layout.choices}>
+                                {['', 'weekend', 'month', 'open'].map(period => <button key={period} type="button" aria-pressed={quickPeriod === period} onClick={() => { setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(period); setPastEventsFilter('futuros'); setSelectedYears(null); setMonthFrom(1); setMonthTo(12); }}>{period ? t(period === 'weekend' ? 'planning_weekend' : period === 'open' ? 'planning_open' : 'planning_month') : pastEventsFilter === 'futuros' ? ui('upcoming') : ui('allDates')}</button>)}
+                            </div>}
+                            <div className={layout.grid}>
+                                <label>{t('filter_past_upcoming')}<select value={pastEventsFilter} onChange={e => { if (browsingMonth) setSelectedYears(null); setPastEventsFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(''); }}><option value="futuros">{t('filter_upcoming_only')}</option><option value="passados">{t('filter_past_only')}</option><option value="todos">{t('filter_all_events')}</option></select></label>
+                            </div>
+                            {activeFilters.includes('year') && <fieldset>
+                                <legend>{t('filter_years')}</legend>
+                                <div className={layout.choices}>{availableYears.map(y =>
+                                    <button key={y} onClick={() => onYearToggle(y)} aria-pressed={selectedYears.includes(y)}>{y}</button>)}</div>
+                            </fieldset>}
+                            {activeFilters.includes('month') && <div className={layout.grid}>
+                                <label>{t('filter_start_month')}
+                                    <select value={monthFrom} onChange={onMonthFromChange}>
+                                        {monthNames.map((name, i) => <option key={i} value={i+1}>{name}</option>)}
+                                    </select>
+                                </label>
+                                <label>{t('filter_end_month')}
+                                    <select value={monthTo} onChange={onMonthToChange}>
+                                        {monthNames.map((name, i) => <option key={i} value={i+1}>{name}</option>)}
+                                    </select>
+                                </label>
+                            </div>}
+                        </FilterGroup>
+                        <FilterGroup icon={Mountain} label={copy('limits')}
+                            values={Object.keys(limits).filter(key => limits[key] != null).map(key => raceText(language,key) + ' ≤ ' + limits[key])}>
+                            <RaceLimits events={scopedEvents} today={today} limits={limits} onChange={setLimits} language={language}/>
+                        </FilterGroup>
                         <SavedSearches filters={searchFilters} apply={applySearch} defaultPastEventsFilter={defaultPastEventsFilter}/>
                     </div>
                     <div className={layout.bottom}>

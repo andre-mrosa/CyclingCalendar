@@ -17,7 +17,7 @@ test('the independent recovery UI appears without React and disappears if hydrat
 });
 
 test('only boot files bypass authentication; APIs and private routes remain authenticated',()=>{
- for(const path of ['/sw.js','/offline.html','/offline-model.js','/offline.css','/offline.js','/_next/static/chunks/app.js','/manifest.json','/icon-192x192.png'])assert.equal(isPublicBootAsset(path),true,path);
+ for(const path of ['/sw.js','/offline.html','/offline-model.js','/offline.css','/offline.js','/_next/static/chunks/app.js','/manifest.json','/logo.svg','/brand-maskable.png','/icon-192x192.png'])assert.equal(isPublicBootAsset(path),true,path);
  for(const path of ['/api/calendar/events','/admin','/minhas-provas','/definicoes','/offline-secret.js','/_next/data/private.json','/api/sw.js'])assert.equal(isPublicBootAsset(path),false,path);
 });
 
