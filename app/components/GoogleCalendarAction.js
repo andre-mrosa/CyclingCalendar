@@ -8,7 +8,7 @@ import styles from './site.module.css';
 import { trackEvent } from './AnalyticsTracker';
 import {raceMonth} from '../utils/partialDates';
 
-export default function GoogleCalendarAction({ event, inCalendar, collection }) {
+export default function GoogleCalendarAction({ event, inCalendar, collection, caption }) {
     const { language } = useTranslation();
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -49,6 +49,7 @@ export default function GoogleCalendarAction({ event, inCalendar, collection }) 
         <button type="button" className={`${styles.eventExportBtn} ${styles.calendarAction}`} data-remove={inCalendar}
             aria-pressed={inCalendar} aria-label={`${label}: ${event.title}`} title={label} disabled={disabled} onClick={act}>
             {waiting ? <LoaderCircle size={17} className="animate-spin" /> : inCalendar ? <CalendarCheck size={18} /> : <CalendarPlus size={18} />}
+            {caption}
         </button>
         <span className="sr-only" role="status">{inCalendar ? tr('google') : ''}</span>
         {failed && <span role="alert" className={styles.calendarActionError}>{tr(failed === 'personal' ? 'calendarSavedStateError' : 'calendarError')}</span>}

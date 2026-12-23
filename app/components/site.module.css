@@ -732,3 +732,22 @@
   .disciplineChips button { padding-inline:3px; white-space:normal; }
   .disciplineChips + .periods { grid-template-columns:1fr 1fr; }
 }
+
+/* Align the shared navigation with the calendar, including installed mode. */
+.nav .navInner { width:min(92%,1196px); padding-inline:0; min-height:74px; }
+.nav .brand small { display:none; }
+.nav .brand strong { font-size:20px; letter-spacing:-.045em; }
+.nav .navLinks { justify-content:flex-start; gap:6px; }
+.nav .navLinks > .navLink { font-size:14px; min-height:74px; }
+.nav .navLinks > .navLink > svg { display:block; }
+.bottomNav > .navLink { padding:0; box-shadow:none; }
+@media (max-width:1180px) {
+  .nav .navInner { min-height:60px; }
+  .nav .brand strong { font-size:18px; }
+  .bottomNav > * { font-size:12px; }
+  .bottomNav > [aria-current=page] { box-shadow:0 -3px var(--site-accent); }
+}
+@media (max-width:370px) {
+  .nav .brand strong { font-size:15px; }
+  .nav .mobileNav { gap:4px; }
+}

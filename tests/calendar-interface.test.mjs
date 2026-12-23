@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthCollection, nextPersonalEvent, publishedLocationOptions, calendarReturnPath, upcomingRelatedEvents, withCalendarAliases } from '../app/utils/calendarInterface.js';
+import { calendarResults, monthCollection, nextPersonalEvent, publishedLocationOptions, calendarReturnPath, upcomingRelatedEvents, withCalendarAliases } from '../app/utils/calendarInterface.js';
 import { calendarMarked } from '../app/utils/registrationReminders.js';
 
 test('calendar state follows an edition across direct links without changing the displayed record', () => {
@@ -66,4 +66,27 @@ test('personal removal asks first and never hides an event if Google removal fai
     calls.length = 0;
     await removePersonalEvent({ ...operations, inCalendar: false });
     assert.deepEqual(calls, ['confirm', 'personal']);
+});
+
+test('all months, explicit months and day drilldown preserve overlapping and same-day races', () => {
+    const weekend = race('weekend', '31 JAN 2027 a 1 FEV 2027');
+    const monday = race('monday', '1 FEV 2027');
+    const march = race('march', '21 MAR 2027');
+    const events = [weekend, monday, march];
+    assert.deepEqual(calendarResults(events, 'list', '2027-01', null, null), events);
+    assert.deepEqual(calendarResults(events, 'list', '2027-02', '2027-02', null), [weekend, monday]);
+    assert.deepEqual(calendarResults(events, 'calendar', '2027-02', null, '2027-02-01'), [weekend, monday]);
+    assert.deepEqual(calendarResults(events, 'calendar', '2027-03', null, null), [march]);
+});
+
+test('published categories combine with race type, format and location and survive sharing', () => {
+    const categoryEvidence = { version:1, status:'published', labels:['Sub-23'], source:'FPC',
+        checkedAt:'2026-12-01T10:00:00Z', url:'https://www.fpciclismo.pt/prova' };
+    const entry = race('one', '1 FEV 2027', {categoryEvidence, ambito:'Regional', distrito:'Braga'});
+    const others = [{...entry, categoryEvidence:null}, {...entry, ambito:'Internacional'},
+        {...entry, distrito:'Setúbal'}, {...entry, date:'1 FEV 2027 a 2 FEV 2027'}];
+    const filters = normalizeSearch({selectedEscaloes:['Sub-23'], includeUnknownCategories:false,
+        selectedAmbito:'Regional', selectedType:'Um Dia', selectedLocation:'Braga'});
+    assert.deepEqual(filterEvents([entry,...others], filters), [entry]);
+    assert.deepEqual(filterEvents(others, {...filters, includeUnknownCategories:true}), [others[0]]);
 });

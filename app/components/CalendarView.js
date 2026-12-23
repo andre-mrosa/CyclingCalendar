@@ -1,9 +1,10 @@
 "use client";
-import {RaceFacts,RaceLimits,Comparison} from './RaceFacts';
+import {RaceLimits,Comparison} from './RaceFacts';
 import {raceText} from '../i18n/raceFactsCopy';
-import {eventLabel} from '../i18n/eventLabels';
+import { calendarText } from '../i18n/calendarLayout';
+import { RaceRow, RacePreview, Sheet } from './RaceBrowser';
+import layout from './calendarLayout.module.css';
 import Link from 'next/link';
-
 import { eventPath } from '../lib/eventDiscovery';
 import { CALENDAR_SOURCES, normalizeCalendarSources, selectCalendarSources } from '../lib/calendarSources';
 import { formatEventLocation, cleanLocation } from '../utils/eventLocation';
@@ -11,20 +12,18 @@ import { useClientReady, useOnline, useStoredString, writeStored } from '../hook
 import { useToday } from '../hooks/useToday';
 import { FavoriteChanges, FavoriteSubscription } from './FavoritePlanning';
 import { eventDateDisplay } from "../utils/eventDateDisplay";
-import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
 import useSWR from 'swr';
-
-import { ArrowRight, Route, Info, Calendar, CalendarClock, MapPin, Search, X, ChevronLeft, ChevronRight, Users, Heart, Star, LayoutGrid, List, HelpCircle, Filter, AlertTriangle, Check, CalendarCheck, History, WifiOff, Download, Clock, Globe } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Info, Calendar, CalendarClock, Search, X, ChevronLeft, ChevronRight, List, HelpCircle, SlidersHorizontal, CalendarCheck, WifiOff, Download, Globe, Columns2 } from 'lucide-react';
 import { useMyEvents } from '../hooks/useMyEvents';
 import { myEventsText } from '../i18n/myEventsCopy';
 import { interfaceText } from '../i18n/interfaceCopy';
-import { monthCollection, nextPersonalEvent, publishedLocationOptions } from '../utils/calendarInterface';
+import { calendarResults, nextPersonalEvent, publishedLocationOptions } from '../utils/calendarInterface';
 import { saveOfflineCatalogue } from '../utils/offlineSnapshot';
 import {calendarMilestones,filterCalendarMilestones,milestoneText,milestoneLabel,milestoneCount} from '../utils/calendarMilestones';
 import { fetchJsonDeadline } from '../utils/fetchJsonDeadline';
 import { personalCalendarMonth, matchesPersonalFilter } from '../utils/personalCollection';
-import GoogleCalendarAction from './GoogleCalendarAction';
 import FavoriteEditionControls from './FavoriteEditionControls';
 import { filterEvents } from '../utils/filterEvents';
 import { mergeEvents } from '../utils/mergeEvents';
@@ -32,46 +31,37 @@ import { chooseCalendarEvents, toCalendarListEvent, sortCalendarEvents, filterCa
 import { exportEventsToICS } from '../utils/exportCalendar';
 import SavedSearches from './SavedSearches';
 import SearchSuggestions from './SearchSuggestions';
-import EventTrust from './EventTrust';
-import EventParticipation from './EventParticipation';
 import FavoriteChangeControls from './FavoriteChangeControls';
 import RegistrationReminderSettings from './RegistrationReminderSettings';
 import {trustText} from '../i18n/trustCopy';
 import {SPECIFIC_CATEGORIES} from '../utils/categoryEvidence';
-
 import { decodeSearch, normalizeSearch, searchUrl } from '../utils/savedSearches';
 import { originalEventUrl } from '../lib/publicEvent';
 import EscalaoAssistant from './EscalaoAssistant';
 import { trackEvent } from './AnalyticsTracker';
 import { useTranslation } from '../i18n/useTranslation';
-import { translateDateString, translateEscalao, translateAmbito, translateLicenca, translateTag, MONTH_FULL } from '../i18n/formatters';
-import { isStageRace, getEventDiscipline, getRaceTypeFamily } from '../utils/eventClassifier';
-import PageHeading from './PageHeading';
+import { translateEscalao, translateAmbito, translateLicenca, translateTag, MONTH_FULL } from '../i18n/formatters';
+import { getEventRaceTypes, getRaceTypeFamily } from '../utils/eventClassifier';
 import MonthCalendar from './MonthCalendar';
-import RegistrationBadge from './RegistrationBadge';
-import { shiftMonth, groupEventsByDate, formatEventTitle, formatCalendarDateRange } from '../utils/calendarPresentation';
+import { shiftMonth, formatEventTitle } from '../utils/calendarPresentation';
 import AgendaOverview from './AgendaOverview';
 import styles from './site.module.css';
-import { matchesPeriod, isCancelled, conciseEscaloes } from '../utils/planning';
+import { matchesPeriod } from '../utils/planning';
 
 const fetcher = async (url) => {
     const {response,data}=await fetchJsonDeadline(url);
-
     if (!response.ok || !data?.success) {
         const requestError = new Error('EVENTS_UNAVAILABLE');
         requestError.status = response.status;
         requestError.code = data?.code || 'EVENTS_UNAVAILABLE';
         throw requestError;
     }
-
     if (!Array.isArray(data.events)) throw new Error('EVENTS_UNAVAILABLE');
     return data.events.map(toCalendarListEvent).filter(Boolean);
 };
-
 const EMPTY_EVENTS = [];
 
-const getMonthYearInfo = eventDateDisplay;
-
+const quickTags = ['BTT', 'Estrada', 'Gravel', 'Granfondo', 'BTT Enduro', 'Passeio / Lazer'];
 const formatMonthHeading = (year, monthIdx, lang) => {
     const localeMap = { pt: 'pt-PT', en: 'en-US', es: 'es-ES', fr: 'fr-FR' };
     const locale = localeMap[lang] || 'pt-PT';
@@ -87,7 +77,6 @@ const formatMonthHeading = (year, monthIdx, lang) => {
 
 export default function CalendarView({
     pageTitle = "Calendário de ciclismo",
-    pageSubtitle = "Calendário independente de ciclismo em Portugal",
     forceAmbito = null,
     forceLicenca = null,
     forceEscalao = null,
@@ -110,13 +99,11 @@ export default function CalendarView({
     const [participationFilter, setParticipationFilter] = useState('all');
     const [selectedLocation, setSelectedLocation] = useState('');
     const [personalFilter, setPersonalFilter] = useState('all');
-
     const {
         defaultEscalao,
         defaultRegiao,
         selectedSources
     } = useSettingsStore();
-
     const [searchSources, setSearchSources] = useState(null);
     const [urlReady, setUrlReady] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -144,29 +131,26 @@ export default function CalendarView({
     const [quickPeriod, setQuickPeriod] = useState('');
     const [selectedType, setSelectedType] = useState('Todos');
     const [pastEventsFilter, setPastEventsFilter] = useState(defaultPastEventsFilter);
-    const [pagination, setPagination] = useState({ list: null, count: 100 });
+    const [pagination, setPagination] = useState({ key: null, count: 100 });
     const setSelectedEvent = event => {
         const url = originalEventUrl(event?.link);
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
     };
     const isOffline = !useOnline();
-
-
     // Reset editable defaults only when their source settings actually change.
     const defaultsKey = JSON.stringify([defaultEscalao, defaultRegiao, forceEscalao, forceAmbito, forceLicenca, applyDefaultRegiao]);
     const [previousDefaults, setPreviousDefaults] = useState(null);
     if (previousDefaults !== defaultsKey) {
         setPreviousDefaults(defaultsKey);
         if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('filters'))) {
+            setIncludeUnknownCategories(!(forceEscalao || (defaultEscalao && defaultEscalao !== 'Todos')));
             setSelectedEscaloes(forceEscalao ? [forceEscalao] : defaultEscalao && defaultEscalao !== 'Todos' ? [defaultEscalao] : []);
             setSelectedAmbito(forceAmbito || 'Todos');
             setSelectedLicenca(forceLicenca || 'Todas');
             setSelectedRegiao(applyDefaultRegiao ? defaultRegiao || 'Todas' : 'Todas');
         }
     }
-
     const effectiveSources = useMemo(() => normalizeCalendarSources(searchSources ?? (personal ? CALENDAR_SOURCES : selectedSources) ?? CALENDAR_SOURCES), [searchSources, selectedSources, personal]);
-
     const guestEditions=useStoredString('cycling_edition_preferences_guest','{}');
     const followsPastEditions=useMemo(()=>{try{return JSON.parse(guestEditions)?.follow===true;}catch{return false;}},[guestEditions]);
     const browsingMonth = selectedMonth && explicitYears?.length === 1 && explicitYears[0] === selectedMonth.slice(0, 4);
@@ -188,22 +172,22 @@ export default function CalendarView({
             dedupingInterval: 120000 // Cache for 2 minutes in memory
         }
     );
+
     useEffect(() => {
         const refresh = event => { syncVersion.current = event.detail; mutate().catch(() => {}); };
         window.addEventListener('calendar-data-updated', refresh);
         return () => window.removeEventListener('calendar-data-updated', refresh);
     }, [mutate]);
-
     const mounted = useClientReady();
     const cachedRaw = useStoredString(eventsCacheKey, '[]');
     const localCachedEvents = useMemo(() => {
         if(!isOffline&&!error)return EMPTY_EVENTS;
         try { const parsed = JSON.parse(cachedRaw); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
     }, [cachedRaw,isOffline,error]);
+
     useEffect(() => {
         if (Array.isArray(fetchedEvents)) writeStored(eventsCacheKey, JSON.stringify(fetchedEvents));
     }, [fetchedEvents, eventsCacheKey]);
-
     const events = useMemo(() => {
         if (!effectiveSources.length) return EMPTY_EVENTS;
         const records = chooseCalendarEvents(fetchedEvents, localCachedEvents, { offline: isOffline, failed: !!error });
@@ -211,6 +195,7 @@ export default function CalendarView({
     }, [fetchedEvents, localCachedEvents, isOffline, error, effectiveSources.length]);
 
     const collection = useMyEvents(events);
+
     useEffect(() => {
         if (!isOffline && !error && Array.isArray(fetchedEvents) && !forceAmbito && !forceLicenca && !forceEscalao && !filterLeisure) {
             const save=()=>{try { saveOfflineCatalogue(localStorage, events, new Date(), { season: includeArchive ? null : currentYear, sources: effectiveSources }); } catch { /* Storage may be blocked. */ }};
@@ -218,17 +203,18 @@ export default function CalendarView({
             const timer=setTimeout(save,300);return ()=>clearTimeout(timer);
         }
     }, [isOffline, error, fetchedEvents, forceAmbito, forceLicenca, forceEscalao, filterLeisure, events, includeArchive, currentYear, effectiveSources]);
-    const { favorites, manualFavorites, automaticFavorites, isSignedIn, editionPreferences, markedSet, isMarked, getDateConflict, statusFor } = collection;
+    const { favorites, isSignedIn, editionPreferences, markedSet, isMarked, statusFor } = collection;
+
     const scopedEvents = useMemo(() => personal ? events.filter(event => {
         const status = statusFor(event);
         return matchesPersonalFilter(personalFilter, status, isMarked(event.id, 'event', event._allIds || [])) && (participationFilter === 'all' || status === participationFilter);
     }) : events, [personal, events, personalFilter, participationFilter, statusFor, isMarked]);
-
     const selectedYears = useMemo(() => explicitYears || defaultYears || Array.from(new Set([
         String(currentYear), String(currentYear + 1),
         ...events.map(event => event.sortDate?.slice(0, 4)).filter(year => year && (personal || Number(year) >= currentYear)),
     ])).sort(), [explicitYears, defaultYears, currentYear, events, personal]);
-    const searchFilters = { ...limits, searchTerm, selectedLocation, selectedYears: explicitYears, selectedEscaloes, includeUnknownCategories, selectedAmbito, selectedLicenca, selectedRegiao, selectedDistrito, selectedLocation, monthFrom, monthTo, selectedTags, selectedType, pastEventsFilter, quickPeriod, selectedMonth, selectedDay, viewMode, sources: effectiveSources };
+
+    const searchFilters = { ...limits, searchTerm, selectedLocation, selectedYears: explicitYears, selectedEscaloes, includeUnknownCategories, selectedAmbito, selectedLicenca, selectedRegiao, selectedDistrito, monthFrom, monthTo, selectedTags, selectedType, pastEventsFilter, quickPeriod, selectedMonth, selectedDay, viewMode, sources: effectiveSources };
     function applySearch(raw) {
         const value = normalizeSearch(raw);
         if (!value) return;
@@ -245,7 +231,9 @@ export default function CalendarView({
     }
     const urlReadyRef = useRef(false);
     const applySearchRef = useRef(applySearch);
+
     useEffect(() => { applySearchRef.current = applySearch; });
+
     useEffect(() => {
         const restore = () => {
             const value = decodeSearch(new URLSearchParams(window.location.search).get('filters'));
@@ -259,11 +247,13 @@ export default function CalendarView({
         return () => window.removeEventListener('popstate', restore);
     }, []);
     const serializedSearch = JSON.stringify(searchFilters);
+
     useEffect(()=>{
         if(!mounted||!urlReady)return;
         delete document.documentElement.dataset.ccBoot;
         window.dispatchEvent(new Event('cycling-app-ready'));
     },[mounted,urlReady]);
+
     useEffect(() => {
         if (!urlReady) return;
         const timer = setTimeout(() => {
@@ -274,10 +264,9 @@ export default function CalendarView({
         }, 350);
         return () => clearTimeout(timer);
     }, [serializedSearch, urlReady]);
-
     const isInitialLoading = (personal && collection.personalLoading) || (loading && events.length === 0) || (!initialEvents && !mounted && events.length === 0);
-
     // Track search queries with debounce
+
     useEffect(() => {
         if (!searchTerm || searchTerm.trim().length < 3) return;
         const timer = setTimeout(() => {
@@ -306,11 +295,9 @@ export default function CalendarView({
             selectedTags,
             selectedType
         });
-
         filtered = filterCalendarByDate(filtered, pastEventsFilter, today, selectedYears);
         if (personal && explicitYears?.length) filtered = filterEvents(filtered, { selectedYears: explicitYears });
         filtered = filtered.filter(event => matchesPeriod(event, quickPeriod));
-
         return sortCalendarEvents(filtered, favorites);
     }, [limits,scopedEvents, personal, explicitYears, searchTerm, selectedYears, selectedEscaloes, includeUnknownCategories, selectedAmbito, selectedLicenca, selectedRegiao, selectedDistrito, selectedLocation, monthFrom, monthTo, selectedTags, selectedType, pastEventsFilter, filterByFavorites, filterByAgenda, filterLeisure, markedSet, favorites, forceEscalao, forceAmbito, forceLicenca, quickPeriod, today]);
 
@@ -321,25 +308,33 @@ export default function CalendarView({
     },[limits,personal,viewMode,events,collection.markedEntries,participationFilter,statusFor,searchTerm,selectedLocation,explicitYears,selectedEscaloes,includeUnknownCategories,selectedAmbito,selectedLicenca,selectedRegiao,selectedDistrito,monthFrom,monthTo,selectedTags,selectedType,pastEventsFilter,quickPeriod,today]);
     const calendarMonth = useMemo(()=>selectedMonth || personalCalendarMonth([...matchingEvents,...registrationItems.map(item=>item.datedEvent)], today),[selectedMonth,matchingEvents,registrationItems,today]);
     const visibleRegistrationItems=registrationItems.filter(item=>selectedDay?item.day===selectedDay:item.day.startsWith(calendarMonth));
-    const filteredEvents = useMemo(() => monthCollection(matchingEvents, calendarMonth, selectedDay, !selectedMonth), [matchingEvents, calendarMonth, selectedDay, selectedMonth]);
+    const filteredEvents = useMemo(() => calendarResults(matchingEvents, viewMode, calendarMonth, selectedMonth, selectedDay), [viewMode, matchingEvents, calendarMonth, selectedDay, selectedMonth]);
+    const resultYear = useMemo(() => {
+        const years = new Set(filteredEvents.map(event => eventDateDisplay(event).year).filter(Boolean));
+        return years.size === 1 ? [...years][0] : null;
+    }, [filteredEvents]);
     const allPersonalEvents = useMemo(() => events.filter(event => statusFor(event)), [events, statusFor]);
     const nextRace = personal ? nextPersonalEvent(allPersonalEvents, today, statusFor) : null;
     const nextRaceDate = nextRace ? eventDateDisplay(nextRace).start : null;
     const locationOptions = useMemo(() => publishedLocationOptions(events), [events]);
-    const filterCount = [Object.values(limits).some(n=>n!=null),selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, !includeUnknownCategories, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), !browsingMonth && explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
+
+    const filterCount = [Object.values(limits).some(n=>n!=null),selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, quickPeriod, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), !browsingMonth && explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
     const hasFilters = filterCount > 0 || searchTerm || selectedDay || quickPeriod || (!browsingMonth && pastEventsFilter !== defaultPastEventsFilter);
+
     const previousMonth = shiftMonth(calendarMonth, -1);
     const nextMonth = shiftMonth(calendarMonth, 1);
     const monthLabel = month => formatMonthHeading(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, language) + ' ' + month.slice(0, 4);
     const feedRef = useRef(null);
     const monthHeadingRef = useRef(null);
     const jumpToMonth = useRef(false);
+
     useEffect(() => {
         if (!jumpToMonth.current) return;
         jumpToMonth.current = false;
         monthHeadingRef.current?.focus({ preventScroll: true });
         if (feedRef.current) window.scrollBy({ top: feedRef.current.getBoundingClientRect().top, behavior: 'instant' });
     }, [calendarMonth]);
+
     const browseMonth = (month, fromFooter = false) => {
         jumpToMonth.current = month !== calendarMonth && (fromFooter || feedRef.current?.getBoundingClientRect().top < 0);
         setSelectedMonth(month);
@@ -352,13 +347,13 @@ export default function CalendarView({
         setSelectedMonth(calendarMonth);
         setSelectedDay(current => current === day ? null : day);
     };
-    const visibleCount = pagination.list === filteredEvents ? pagination.count : 100;
-    const setVisibleCount = count => setPagination({ list: filteredEvents, count: typeof count === 'function' ? count(visibleCount) : count });
-
+    // Saving a race or refreshing the catalogue may rebuild the array without changing the search.
+    const pageKey = JSON.stringify([serializedSearch, personalFilter, participationFilter]);
+    const visibleCount = pagination.key === pageKey ? pagination.count : 100;
+    const showMore = () => setPagination({ key: pageKey, count: visibleCount + 100 });
     const uniqueEscaloes = SPECIFIC_CATEGORIES;
-    const uniqueAmbitos = ['Todos', ...new Set(events.map(e => e.ambito).filter(Boolean))];
+    const uniqueAmbitos = ['Todos', ...new Set(events.flatMap(e => [e.ambito, ...(e._mergedScopes || [])]).filter(Boolean))];
     const uniqueLicencas = ['Todas', ...new Set(events.map(e => e.licenca).filter(Boolean))];
-
     const TODAS_AS_REGIOES = [
         'AC Minho', 'AC Porto', 'AC Vila Real', 'AC Beira Litoral', 'AC Beira Alta',
         'AC Beira Interior', 'AC Santarém', 'AC Setúbal', 'AC Algarve', 'AC Madeira', 'AC Açores'
@@ -366,14 +361,11 @@ export default function CalendarView({
     const uniqueRegioes = ['Todas', ...new Set([...TODAS_AS_REGIOES, ...events.map(e => e.regiao).filter(r => r)])];
     const distritosList = useMemo(()=>[...new Set(events.map(e => e.distrito).filter(d => cleanLocation(d)))].sort(),[events]);
     const uniqueDistritos = ['Todos', ...distritosList];
-    const availableTags = useMemo(()=>[...new Set(events.map(e => getEventDiscipline(e)).filter(Boolean))].sort(),[events]);
-
+    const availableTags = useMemo(()=>[...new Set(events.flatMap(e => getEventRaceTypes(e)).flatMap(tag => [getRaceTypeFamily(tag), tag]).filter(Boolean))].sort(),[events]);
     const monthNames = MONTH_FULL[language] || MONTH_FULL.pt;
-
     const eventYears = useMemo(() => {
         return [...new Set(events.map(e => e.sortDate ? new Date(e.sortDate).getFullYear().toString() : (e.date ? e.date.match(/20\d\d/)?.[0] : null)).filter(Boolean))].sort();
     }, [events]);
-
     const defaultYearsList = useMemo(() => [
         (currentYear - 2).toString(),
         (currentYear - 1).toString(),
@@ -384,37 +376,27 @@ export default function CalendarView({
     const availableYears = useMemo(() => {
         return Array.from(new Set([...defaultYearsList, ...(archiveYears || []), ...eventYears])).sort();
     }, [defaultYearsList, archiveYears, eventYears]);
-
-    const getDefaultSelectedYears = (evYears = eventYears) => {
-        if (defaultYears) return [...defaultYears];
-        const currYr = new Date().getFullYear();
-        const futureAndCurrentYears = (evYears || [])
-            .filter(y => {
-                const parsed = parseInt(y, 10);
-                return !isNaN(parsed) && parsed >= currYr;
-            });
-        return futureAndCurrentYears.length > 0
-            ? Array.from(new Set([currYr.toString(), ...futureAndCurrentYears])).sort()
-            : [currYr.toString(), (currYr + 1).toString()];
-    };
-
-    const onSearchChange = e => { setSearchTerm(e.target.value); setSelectedMonth(null); setSelectedDay(null); };
+    const onSearchChange = e => { setSearchTerm(e.target.value); };
     const rememberReturn = () => writeStored('cycling_calendar_return', new URL(searchUrl(window.location.href, searchFilters)).pathname + new URL(searchUrl(window.location.href, searchFilters)).search);
+
     const onYearToggle = (y) => {
         const newYears = selectedYears.includes(y)
             ? selectedYears.filter(yr => yr !== y)
             : [...selectedYears, y];
-        if (newYears.length > 0) setSelectedYears(newYears);
+        if (!newYears.length) return;
+        setSelectedMonth(null);
+        setSelectedDay(null);
+        setSelectedYears(newYears);
+        if (newYears.some(year => Number(year) < currentYear)) { setPastEventsFilter('todos'); setQuickPeriod(''); }
     };
-
     const onMonthFromChange = (e) => {
+        setSelectedMonth(null); setSelectedDay(null);
         const val = parseInt(e.target.value);
         setMonthFrom(val);
         if (monthTo < val) setMonthTo(val);
     };
-
-
     const onMonthToChange = (e) => {
+        setSelectedMonth(null); setSelectedDay(null);
         const val = parseInt(e.target.value);
         setMonthTo(val);
         if (monthFrom > val) setMonthFrom(val);
@@ -431,12 +413,14 @@ export default function CalendarView({
         const newEsc = selectedEscaloes.includes(esc)
             ? selectedEscaloes.filter(e => e !== esc)
             : [...selectedEscaloes, esc];
+        if (!selectedEscaloes.length) setIncludeUnknownCategories(false);
+        if (!newEsc.length) setIncludeUnknownCategories(true);
         setSelectedEscaloes(newEsc);
     };
 
     const clearAllFilters = () => {
         setLimits({});
-        setIncludeUnknownCategories(true);
+        setIncludeUnknownCategories(!(forceEscalao || (defaultEscalao && defaultEscalao !== 'Todos')));
         setSelectedMonth(null);
         setSelectedDay(null);
         setQuickPeriod('');
@@ -445,7 +429,7 @@ export default function CalendarView({
         setSelectedLicenca(forceLicenca || 'Todas');
         setSelectedRegiao((defaultRegiao && applyDefaultRegiao) ? defaultRegiao : 'Todas');
         setSelectedDistrito('Todos'); setSelectedLocation(''); setParticipationFilter('all');
-        setSelectedYears(getDefaultSelectedYears());
+        setSelectedYears(null);
         setMonthFrom(1);
         setMonthTo(12);
         setSelectedTags([]);
@@ -456,16 +440,89 @@ export default function CalendarView({
         setPersonalFilter('all');
     };
 
+    const copy = key => calendarText(language, key);
+    const searchRef = useRef(null);
+    const [previewId, setPreviewId] = useState(null);
+    const [previewDialog, setPreviewDialog] = useState(false);
+    const preview = filteredEvents.slice(0,visibleCount).find(event => event.id === previewId) || filteredEvents[0];
+    const showList = viewMode === 'list' || !!selectedDay;
+    const showPreview = showList && !isInitialLoading && !!preview;
+    const dialogOpen = previewDialog && preview?.id === previewId;
+    const dismissFilters = () => { setShowFilters(false); setShowEscalaoHelp(false); };
+    const closePreview = () => setPreviewDialog(false);
 
+    const choosePreview = event => {
+        setPreviewId(event.id);
+        setPreviewDialog(viewMode === 'calendar' || window.matchMedia('(max-width: 870px)').matches);
+        trackEvent('EVENT_OPEN', { targetId: event.id });
+    };
+
+    const allMonths = () => {
+        setViewMode('list');
+        setSelectedDay(null);
+        setSelectedMonth(null);
+        if (browsingMonth) {
+            setSelectedYears(null);
+            setPastEventsFilter(defaultPastEventsFilter);
+        }
+    };
+    const toggleCompare = id => setCompared(ids => ids.includes(id) ? ids.filter(key => key !== id)
+        : ids.length < 4 ? [...ids, id] : ids);
+    const endComparison = () => { setComparing(false); setCompared([]); };
+
+    useEffect(() => {
+        function compare() {
+            setViewMode('list');
+            setComparing(true);
+            feedRef.current?.scrollIntoView({block:'start'});
+        }
+        function shortcut(e) {
+            if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable],dialog,[role=dialog]')) return;
+            e.preventDefault();
+            searchRef.current?.focus();
+        }
+        const media = window.matchMedia('(max-width: 870px)');
+        media.addEventListener('change', closePreview);
+        window.addEventListener('keydown', shortcut);
+        window.addEventListener('calendar-compare', compare);
+        if (new URLSearchParams(location.search).has('compare')) {
+            compare();
+            const url = new URL(location.href);
+            url.searchParams.delete('compare');
+            window.history.replaceState(window.history.state, '', url);
+        }
+        return () => {
+            media.removeEventListener('change', closePreview);
+            window.removeEventListener('keydown', shortcut);
+            window.removeEventListener('calendar-compare', compare);
+        };
+    }, []);
 
     return (
-        <div className={`${styles.page} ${personal ? styles.personalPage : ''}`}>
-            <PageHeading title={pageTitle} subtitle={personal ? pageSubtitle : t('minimal_calendar_intro')} hero={hero} icon={personal || filterByAgenda ? CalendarCheck : filterByFavorites ? Star : Calendar}>
+        <div className={layout.page}>
+            <header className={layout.top}>
+                <h1>{hero ? <><span>{copy('title')}</span><span>{copy('short')}</span></> : pageTitle}</h1>
+                <label className={layout.search}>
+                    <Search size={18}/><input ref={searchRef} type="search" aria-label={t('ui_search_label')}
+                        placeholder={copy('search')} value={searchTerm} onChange={onSearchChange}/>
+                    {!searchTerm && <kbd>/</kbd>}
+                </label>
+                <select className={layout.month} aria-label={t('ui_month_calendar')} value={viewMode === 'calendar' ? calendarMonth : selectedMonth || ''}
+                    onChange={e => e.target.value ? browseMonth(e.target.value) : allMonths()}>
+                    <option value="">{copy('dates')}</option>
+                    {[...new Set([String(currentYear), String(currentYear+1), calendarMonth.slice(0,4), ...availableYears.slice().reverse()])].map(year =>
+                        <optgroup key={year} label={year}>
+                            {monthNames.map((name, i) => <option key={i} value={year+'-'+String(i+1).padStart(2,'0')}>{name} {year}</option>)}
+                        </optgroup>)}
+                </select>
+                <button className={layout.filter} type="button" onClick={() => setShowFilters(true)} aria-expanded={showFilters} aria-haspopup="dialog">
+                    <SlidersHorizontal size={17}/>{ui('filters')}{filterCount > 0 && <small>{filterCount}</small>}
+                </button>
+            </header>
                 {nextRace && nextRaceDate && <Link prefetch={false} href={eventPath(nextRace)} onClick={rememberReturn} className={styles.nextRace}>
                     <span className={styles.nextRaceDate}><strong>{Number(nextRaceDate.slice(8))}</strong><small>{new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' }).format(new Date(nextRaceDate + 'T12:00:00Z'))}</small></span>
                     <span><small>{ui('nextEvent')}</small><strong>{formatEventTitle(nextRace.title)}</strong><span>{formatEventLocation(nextRace)} · {trPersonal(statusFor(nextRace))}</span></span><ArrowRight size={16} aria-hidden="true" />
                 </Link>}
-            </PageHeading>
             {pageIntro}
             {personal && <>
                 <div className={styles.personalTabs} role="group" aria-label={trPersonal('title')}>
@@ -475,236 +532,192 @@ export default function CalendarView({
                 </div>
                 {personalFilter === 'calendar' && <p className={styles.collectionNote}><Info size={14} aria-hidden="true" />{ui('googleNote')}</p>}
                 {collection.personalError && <p role="alert">{trPersonal('loadError')} <button type="button" onClick={collection.refreshPersonal}>{t('btn_try_again')}</button></p>}
-
             </>}
             {filterByFavorites && <FavoriteEditionControls preferences={editionPreferences} isSignedIn={isSignedIn} />}
             {filterByFavorites && <FavoriteChangeControls />}
-            <header className={styles.calendarControls} data-expanded={showFilters}>
                 {isOffline && (
                     <div className="mb-3.5 py-2 px-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 animate-fade-in shadow-sm">
                         <WifiOff size={15} className="text-amber-500 shrink-0" />
                         <span>{t('offline_mode_banner')}</span>
                     </div>
                 )}
-                <div className={styles.finder}>
-                    <label className={styles.finderSearch}><span className="sr-only">{t('ui_search_label')}</span><Search size={18} aria-hidden="true" /><input type="search" placeholder={t('search_placeholder')} value={searchTerm} onChange={onSearchChange} /></label>
-                    <label className={styles.finderLocation} data-selected={!!selectedLocation}><span className="sr-only">{ui('location')}</span><MapPin size={17} aria-hidden="true" /><input type="search" list="calendar-published-locations" placeholder={ui('location')} value={selectedLocation} onChange={e => { setSelectedLocation(e.target.value); setSelectedMonth(null); setSelectedDay(null); }} /></label>
-                    <datalist id="calendar-published-locations">{locationOptions.map(location => <option key={location} value={location} />)}</datalist>
-                    <button type="button" onClick={() => setShowFilters(!showFilters)} className={styles.filterButton} aria-expanded={showFilters} aria-controls="calendar-filters"><Filter size={16} aria-hidden="true" />{ui('filters')}{filterCount > 0 && <small className={styles.filterCount}>{filterCount}</small>}</button>
-                </div>
-                {/* Expanded controls preserve every existing filter. */}
-                <div className={styles.quickRow}>
+            <div className={layout.quick}>
                     {personal ? <>
                         <div className={styles.periods} role="group" aria-label={t('filter_past_upcoming')}>
                             {['futuros', 'passados', 'todos'].map(value => <button key={value} type="button" aria-pressed={pastEventsFilter === value} onClick={() => { setPastEventsFilter(value); setSelectedMonth(null); setSelectedDay(null); setSelectedYears(null); setQuickPeriod(''); }}>{ui(value === 'futuros' ? 'upcoming' : value === 'passados' ? 'history' : 'allDates')}</button>)}
                         </div>
                         <select className={styles.participationFilter} aria-label={trPersonal('status')} value={participationFilter} onChange={e => { setParticipationFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); }}><option value="all">{ui('allStates')}</option>{['interested','going','registered'].map(value => <option key={value} value={value}>{trPersonal(value)}</option>)}</select>
                     </> : <>
-                        <div className={styles.disciplineChips} role="group" aria-label={t('planning_modality')}>
-                            {['', 'BTT', 'Estrada', 'Gravel', 'Granfondo', 'Passeio / Lazer'].map(tag => <button key={tag} type="button" aria-pressed={tag ? selectedTags.length === 1 && selectedTags[0] === tag : selectedTags.length === 0} onClick={() => { setSelectedTags(tag ? [tag] : []); setSelectedMonth(null); setSelectedDay(null); }}>{tag==='Passeio / Lazer'?ui('leisureShort'):tag ? translateTag(tag, language) : ui('allDisciplines')}</button>)}
-                        </div>
-                        <div className={styles.periods} role="group" aria-label={t('filter_past_upcoming')}>
-                            {['', 'weekend', 'month', 'open'].map(period => <button key={period} type="button" aria-pressed={quickPeriod === period} onClick={() => { setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(period); setPastEventsFilter('futuros'); setSelectedYears(null); setMonthFrom(1); setMonthTo(12); }}>{period ? t(period === 'weekend' ? 'planning_weekend' : period === 'open' ? 'planning_open' : 'planning_month') : pastEventsFilter === 'futuros' ? ui('upcoming') : ui('allDates')}</button>)}
-                        </div>
+                <div className={layout.chips} role="group" aria-label={t('planning_modality')}>
+                    {['', ...quickTags].map(tag => <button key={tag} type="button"
+                        aria-pressed={tag ? selectedTags.length === 1 && selectedTags[0] === tag : selectedTags.length === 0}
+                        onClick={() => setSelectedTags(tag ? [tag] : [])}>
+                        {tag === 'Passeio / Lazer' ? ui('leisureShort') : tag === 'BTT Enduro' ? 'Enduro' : tag ? translateTag(tag, language) : ui('allDisciplines')}
+                    </button>)}
+                </div>
                     </>}
                 </div>
-                {hasFilters && <div className={styles.filterSummary}><button type="button" onClick={clearAllFilters}><X size={13} aria-hidden="true" />{t('filter_clear_all')}</button>{Object.keys(limits).filter(key=>limits[key]!=null).map(key=><span key={key}>{raceText(language,key)} ≤ {limits[key]}</span>)}{selectedType !== 'Todos' && <span>{selectedType === 'Etapas' ? ui('stages') : selectedType === 'Vários Dias' ? ui('multiDay') : t('filter_single_day')}</span>}{selectedDistrito !== 'Todos' && <span>{selectedDistrito}</span>}{selectedLocation && <span>{selectedLocation}</span>}</div>}
-                {showFilters && (
-                    <div id="calendar-filters" className={styles.filters}>
-                        <button className={styles.filterButton} type="button" aria-pressed={comparing} onClick={()=>{setComparing(!comparing);setShowFilters(false);}}>{raceText(language,comparing?"close":"compare")}</button>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full">
-                            <label>{t('planning_modality')}<select value={selectedTags.length === 1 ? selectedTags[0] : ''} onChange={e => setSelectedTags(e.target.value ? [e.target.value] : [])}><option value="">{t('planning_all_modalities')}</option>{availableTags.map(tag => <option key={tag} value={tag}>{translateTag(tag, language)}</option>)}</select></label>
-                            <label>{t('filter_district')}<select value={selectedDistrito} onChange={e => setSelectedDistrito(e.target.value)}>{uniqueDistritos.map(d => <option key={d} value={d}>{d === 'Todos' ? t('filter_all_districts') : d}</option>)}</select></label>
-                            <label>{t('filter_past_upcoming')}<select value={pastEventsFilter} onChange={e => { setPastEventsFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(''); }}><option value="futuros">{t('filter_upcoming_only')}</option><option value="passados">{t('filter_past_only')}</option><option value="todos">{t('filter_all_events')}</option></select></label>
-                            {activeFilters.includes('year') && (
-                                <div className="flex flex-col gap-2 col-span-full">
-                                    <label className="text-xs text-slate-400 uppercase tracking-wider font-bold ml-1">{t('filter_years')}</label>
-                                    <div className="flex gap-2 flex-wrap">
-                                        {availableYears.map(y => (
-                                            <button
-                                                key={y}
-                                                onClick={() => onYearToggle(y)}
-                                                aria-pressed={selectedYears.includes(y)}
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus:outline-none cursor-pointer ${selectedYears.includes(y) ? 'bg-brand-soft text-brand border-brand font-bold' : 'bg-soft border-line text-muted hover:bg-slate-200 dark:hover:bg-[#4a433b] hover:text-slate-900 dark:hover:text-slate-300'}`}
-                                            >
-                                                {y}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {activeFilters.includes('month') && (
-                                <>
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1">{t('filter_start_month')}</label>
-                                        <select
-                                            className="w-full h-9 px-3 text-sm rounded-lg border border-line bg-soft text-ink outline-none focus:border-brand transition-colors"
-                                            value={monthFrom}
-                                            aria-label={t('filter_start_month')}
-                                            onChange={(e) => onMonthFromChange({target:{value: parseInt(e.target.value, 10)}})}
-                                        >
-                                            {monthNames.map((name, idx) => <option key={idx + 1} value={idx + 1}>{name}</option>)}
-                                        </select>
-                                    </div>
-
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1">{t('filter_end_month')}</label>
-                                        <select
-                                            className="w-full h-9 px-3 text-sm rounded-lg border border-line bg-soft text-ink outline-none focus:border-brand transition-colors"
-                                            value={monthTo}
-                                            aria-label={t('filter_end_month')}
-                                            onChange={(e) => onMonthToChange({target:{value: parseInt(e.target.value, 10)}})}
-                                        >
-                                            {monthNames.map((name, idx) => <option key={idx + 1} value={idx + 1}>{name}</option>)}
-                                        </select>
-                                    </div>
-                                </>
-                            )}
-
-                            {activeFilters.includes('escalao') && !forceEscalao && (
-                                <div className="flex flex-col gap-2 col-span-full">
-                                    <div className="flex items-center gap-1 mb-0.5">
-                                        <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1 flex items-center">{t('filter_categories')}</label>
-                                        <button
-                                            onClick={() => setShowEscalaoHelp(true)}
-                                            title={t('escalao_modal_desc')}
-                                            className="text-brand hover:brightness-110 p-0 -mt-[2px] flex items-center justify-center transition-colors"
-                                        >
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                            </svg>
-                                        </button>
-                                    </div>
-                                    <div className="flex gap-2 flex-wrap">
-                                        {uniqueEscaloes.map(esc => (
-                                            <button
-                                                key={esc}
-                                                onClick={() => onEscalaoToggle(esc)}
-                                                aria-pressed={selectedEscaloes.includes(esc)}
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus:outline-none ${selectedEscaloes.includes(esc) ? 'bg-brand-soft text-brand border-brand' : 'bg-soft border-line text-muted hover:bg-slate-200 dark:hover:bg-[#4a433b] hover:text-slate-900 dark:hover:text-slate-300'}`}
-                                            >
-                                                {translateEscalao(esc, language)}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {(activeFilters.includes('escalao')||forceEscalao)&&<div className="col-span-full"><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={includeUnknownCategories} onChange={e=>setIncludeUnknownCategories(e.target.checked)}/>{trustText(language,'includeUnknown')}</label><p className="text-xs text-muted mt-1">{trustText(language,'unknownNote')}</p></div>}
-                            {!forceAmbito && (
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1">{t('filter_scope')}</label>
-                                    <select
-                                        className="w-full h-9 px-3 text-sm rounded-lg border border-line bg-soft text-ink outline-none focus:border-brand transition-colors"
-                                        value={selectedAmbito}
-                                        aria-label={t('filter_scope')}
-                                        onChange={(e) => setSelectedAmbito(e.target.value)}
-                                    >
-                                        {uniqueAmbitos.map(opt => (
-                                            <option key={opt} value={opt}>
-                                                {opt === 'Todos' ? t('filter_all_scopes') : translateAmbito(opt, language)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
-                            {!forceLicenca && (
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1">{t('filter_license')}</label>
-                                    <select
-                                        className="w-full h-9 px-3 text-sm rounded-lg border border-line bg-soft text-ink outline-none focus:border-brand transition-colors"
-                                        value={selectedLicenca}
-                                        aria-label={t('filter_license')}
-                                        onChange={(e) => setSelectedLicenca(e.target.value)}
-                                    >
-                                        {uniqueLicencas.map(opt => (
-                                            <option key={opt} value={opt}>
-                                                {opt === 'Todas' ? t('filter_all_licenses') : translateLicenca(opt, language)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
-                            <div className="flex flex-col gap-2">
-                                <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1">{t('filter_event_type')}</label>
-                                <select
-                                    className="w-full h-9 px-3 text-sm rounded-lg border border-line bg-soft text-ink outline-none focus:border-brand transition-colors"
-                                    value={selectedType}
-                                    aria-label={t('filter_event_type')}
-                                    onChange={(e) => setSelectedType(e.target.value)}
-                                >
+            {hasFilters && <div className={layout.summaryFilters}>
+                <button type="button" onClick={clearAllFilters}><X size={14}/>{t('filter_clear_all')}</button>
+                {selectedEscaloes.map(value => <span key={value}>{translateEscalao(value, language)}</span>)}
+                {selectedTags.filter(tag => selectedTags.length > 1 || !quickTags.includes(tag)).map(tag => <span key={tag}>{translateTag(tag,language)}</span>)}
+                {selectedAmbito !== 'Todos' && <span>{translateAmbito(selectedAmbito,language)}</span>}
+                {selectedLicenca !== 'Todas' && <span>{translateLicenca(selectedLicenca,language)}</span>}
+                {selectedRegiao !== 'Todas' && <span>{selectedRegiao}</span>}
+                {quickPeriod && <span>{t(quickPeriod === 'weekend' ? 'planning_weekend' : quickPeriod === 'open' ? 'planning_open' : 'planning_month')}</span>}
+                {Object.keys(limits).filter(key=>limits[key]!=null).map(key=><span key={key}>{raceText(language,key)} ≤ {limits[key]}</span>)}
+                {selectedType !== 'Todos' && <span>{selectedType === 'Etapas' ? ui('stages') : selectedType === 'Vários Dias' ? ui('multiDay') : t('filter_single_day')}</span>}
+                {selectedDistrito !== 'Todos' && <span>{selectedDistrito}</span>}
+                {selectedLocation && <span>{selectedLocation}</span>}
+            </div>}
+            {showFilters && <Sheet label={ui('filters')} dismiss={dismissFilters}>
+                <div className={layout.filters}>
+                    <div className={layout.bar}>
+                        <h2>{ui('filters')}</h2>
+                        <button aria-label={t('action_close')} onClick={dismissFilters}><X size={21}/></button>
+                    </div>
+                    <div className={layout.fields}>
+                        {activeFilters.includes('escalao') && !forceEscalao && <fieldset>
+                            <legend>{t('filter_categories')}
+                                <button onClick={() => setShowEscalaoHelp(true)} aria-label={t('escalao_modal_title')}><HelpCircle size={17}/></button>
+                            </legend>
+                            <div className={layout.choices}>
+                                {uniqueEscaloes.map(esc => <button key={esc} onClick={() => onEscalaoToggle(esc)}
+                                    aria-pressed={selectedEscaloes.includes(esc)}>{translateEscalao(esc, language)}</button>)}
+                            </div>
+                        </fieldset>}
+                        {(selectedEscaloes.length > 0 || forceEscalao) && <div>
+                            <label className={layout.include}><input type="checkbox" checked={includeUnknownCategories}
+                                onChange={e => setIncludeUnknownCategories(e.target.checked)}/>{trustText(language,'includeUnknown')}</label>
+                            <p>{trustText(language,'unknownNote')}</p>
+                        </div>}
+                        <div className={layout.grid}>
+                            {!forceAmbito && <label>{copy('type')}
+                                <select value={selectedAmbito} onChange={e => setSelectedAmbito(e.target.value)}>
+                                    {uniqueAmbitos.map(opt => <option key={opt} value={opt}>{opt === 'Todos' ? t('filter_all_scopes') : translateAmbito(opt, language)}</option>)}
+                                </select>
+                            </label>}
+                            <label>{copy('format')}
+                                <select value={selectedType} onChange={e => setSelectedType(e.target.value)}>
                                     <option value="Todos">{t('filter_all_types')}</option>
                                     <option value="Etapas">{t('filter_stages')}</option>
-                                    <option value="Um Dia">{t('filter_single_day')}</option><option value="Vários Dias">{ui('multiDay')}</option>
-                                </select><p className="text-xs text-muted">{ui('formatHint')}</p>
-                            </div>
-
-
-                            {(activeFilters.includes('regiao') || hero) && (
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-xs text-muted uppercase tracking-wider font-bold ml-1">{t('filter_region')}</label>
-                                    <select
-                                        className="w-full h-9 px-3 text-sm rounded-lg border border-line bg-soft text-ink outline-none focus:border-brand transition-colors"
-                                        value={selectedRegiao}
-                                        aria-label={t('filter_region')}
-                                        onChange={(e) => setSelectedRegiao(e.target.value)}
-                                    >
-                                        {uniqueRegioes.map(opt => (
-                                            <option key={opt} value={opt}>
-                                                {opt === 'Todas' ? t('filter_all_regions') : opt}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
+                                    <option value="Um Dia">{t('filter_single_day')}</option>
+                                    <option value="Vários Dias">{ui('multiDay')}</option>
+                                </select>
+                            </label>
+                            {!forceLicenca && <label>{t('filter_license')}
+                                <select value={selectedLicenca} onChange={e => setSelectedLicenca(e.target.value)}>
+                                    {uniqueLicencas.map(opt => <option key={opt} value={opt}>{opt === 'Todas' ? t('filter_all_licenses') : translateLicenca(opt, language)}</option>)}
+                                </select>
+                            </label>}
+                            <label>{t('planning_modality')}
+                                <select value={selectedTags.length > 1 ? 'multi' : selectedTags[0] || ''} onChange={e => setSelectedTags(e.target.value ? [e.target.value] : [])}>
+                                    <option value="">{copy('all')}</option>
+                                    {selectedTags.length > 1 && <option value="multi" disabled>{selectedTags.length} {copy('selected')}</option>}
+                                    {availableTags.map(tag => <option key={tag} value={tag}>{translateTag(tag,language)}</option>)}
+                                </select>
+                            </label>
                         </div>
-                        {activeFilters.includes('modalidade') && (
-                            <div className="mt-6 pt-5 border-t border-line">
-                                <span className="text-xs text-muted uppercase tracking-wider font-bold ml-1 block mb-3">
-                                    {t('filter_modalities')}
-                                </span>
-                                <div className="flex gap-2 flex-wrap">
-                                {availableTags.map(tag => (
-                                    <button
-                                        key={tag}
-                                        onClick={() => onTagToggle(tag)}
-                                        aria-pressed={selectedTags.includes(tag)}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus:outline-none ${selectedTags.includes(tag) ? 'bg-brand-soft text-brand border-brand' : 'bg-soft border-line text-muted hover:bg-slate-200 dark:hover:bg-[#4a433b] hover:text-slate-900 dark:hover:text-slate-300'}`}
-                                    >
-                                        {translateTag(tag, language)}
-                                    </button>
-                                ))}
-                                </div>
+                        <details>
+                            <summary>{copy('combine')} {selectedTags.length > 0 && ' (' + selectedTags.length + ')'}</summary>
+                            <div className={layout.choices}>
+                                {availableTags.map(tag => <button key={tag} onClick={() => onTagToggle(tag)}
+                                    aria-pressed={selectedTags.includes(tag)}>{translateTag(tag,language)}</button>)}
                             </div>
-                        )}
-                        <RaceLimits events={scopedEvents} today={today} limits={limits} onChange={value=>{setLimits(value);setSelectedMonth(null);setSelectedDay(null);}} language={language}/>
+                        </details>
+                        <fieldset>
+                            <legend>{copy('where')}</legend>
+                            <div className={layout.grid}>
+                                <label>{ui('location')}
+                                    <input type="search" list="calendar-published-locations" placeholder={ui('location')}
+                                        value={selectedLocation} onChange={e => setSelectedLocation(e.target.value)}/>
+                                </label>
+                                <datalist id="calendar-published-locations">{locationOptions.map(location => <option key={location} value={location} />)}</datalist>
+                                <label>{t('filter_past_upcoming')}<select value={pastEventsFilter} onChange={e => { if (browsingMonth) setSelectedYears(null); setPastEventsFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(''); }}><option value="futuros">{t('filter_upcoming_only')}</option><option value="passados">{t('filter_past_only')}</option><option value="todos">{t('filter_all_events')}</option></select></label>
+                            </div>
+                        </fieldset>
+                        {!personal && <div className={layout.choices}>
+                            {['', 'weekend', 'month', 'open'].map(period => <button key={period} type="button" aria-pressed={quickPeriod === period} onClick={() => { setSelectedMonth(null); setSelectedDay(null); setQuickPeriod(period); setPastEventsFilter('futuros'); setSelectedYears(null); setMonthFrom(1); setMonthTo(12); }}>{period ? t(period === 'weekend' ? 'planning_weekend' : period === 'open' ? 'planning_open' : 'planning_month') : pastEventsFilter === 'futuros' ? ui('upcoming') : ui('allDates')}</button>)}
+                        </div>}
+                        <details>
+                            <summary>{copy("exact")}</summary>
+                            <div className={layout.grid}>
+                                <label>{t('filter_district')}<select value={selectedDistrito} onChange={e => setSelectedDistrito(e.target.value)}>{uniqueDistritos.map(d => <option key={d} value={d}>{d === 'Todos' ? t('filter_all_districts') : d}</option>)}</select></label>
+                                {(activeFilters.includes('regiao') || hero) && <label>{t('filter_region')}
+                                    <select value={selectedRegiao} onChange={e => setSelectedRegiao(e.target.value)}>
+                                        {uniqueRegioes.map(opt => <option key={opt} value={opt}>{opt === 'Todas' ? t('filter_all_regions') : opt}</option>)}
+                                    </select>
+                                </label>}
+                            </div>
+                        </details>
+                        {activeFilters.includes('year') && <fieldset>
+                            <legend>{t('filter_years')}</legend>
+                            <div className={layout.choices}>{availableYears.map(y =>
+                                <button key={y} onClick={() => onYearToggle(y)} aria-pressed={selectedYears.includes(y)}>{y}</button>)}</div>
+                        </fieldset>}
+                        {activeFilters.includes('month') && <div className={layout.grid}>
+                            <label>{t('filter_start_month')}
+                                <select value={monthFrom} onChange={onMonthFromChange}>
+                                    {monthNames.map((name, i) => <option key={i} value={i+1}>{name}</option>)}
+                                </select>
+                            </label>
+                            <label>{t('filter_end_month')}
+                                <select value={monthTo} onChange={onMonthToChange}>
+                                    {monthNames.map((name, i) => <option key={i} value={i+1}>{name}</option>)}
+                                </select>
+                            </label>
+                        </div>}
+                        <details>
+                            <summary>{copy('limits')}</summary>
+                            <RaceLimits events={scopedEvents} today={today} limits={limits} onChange={value=>{setLimits(value);}} language={language}/>
+                        </details>
+                        <SavedSearches filters={searchFilters} apply={applySearch} defaultPastEventsFilter={defaultPastEventsFilter}/>
                     </div>
-                )}
-                {showFilters && <SavedSearches filters={searchFilters} apply={applySearch} defaultPastEventsFilter={defaultPastEventsFilter} />}
-            </header>
-            {comparing&&<><button className={styles.filterButton} type="button" onClick={()=>{setComparing(false);setCompared([]);}}>{raceText(language,"close")}</button><Comparison events={events.filter(e=>compared.includes(e.id))} remove={removeCompared} today={today} language={language}/></>}
-            <div className={styles.calendarWorkspace}>
-            <section ref={feedRef} className={styles.calendarFeed} aria-label={pageTitle}>
-                <div className={styles.feedHeading}>
-                    <div className={styles.monthNavigation}>
+                    <div className={layout.bottom}>
+                        <button type="button" onClick={clearAllFilters}>{t('filter_clear_all')}</button>
+                        <button type="button" onClick={dismissFilters}>{copy('show')} <span aria-live="polite">({isInitialLoading ? '…' : filteredEvents.length})</span></button>
+                    </div>
+                    {showEscalaoHelp && <Sheet label={t('escalao_modal_title')} dismiss={() => setShowEscalaoHelp(false)}>
+                        <div className={layout.assistant}>
+                            <button onClick={() => setShowEscalaoHelp(false)} aria-label={t('action_close')}><X size={20}/></button>
+                            <EscalaoAssistant embedded onApply={esc => {
+                                if (!selectedEscaloes.includes(esc)) onEscalaoToggle(esc);
+                                setShowEscalaoHelp(false);
+                            }}/>
+                        </div>
+                    </Sheet>}
+                </div>
+            </Sheet>}
+            <div className={layout.workspace} data-split={showPreview && viewMode === 'list'}>
+                <section ref={feedRef} className={layout.feed} aria-label={pageTitle}>
+                    {(selectedMonth || viewMode === 'calendar') && <div className={layout.pager}>
                         <button type="button" aria-label={t('ui_previous_month')} onClick={() => browseMonth(previousMonth)}><ChevronLeft size={18} /></button>
                         <h2 ref={monthHeadingRef} tabIndex={-1} aria-live="polite">{monthLabel(calendarMonth)}</h2>
                         <button type="button" aria-label={t('ui_next_month')} onClick={() => browseMonth(nextMonth)}><ChevronRight size={18} /></button>
                         <button type="button" className={styles.todayButton} onClick={() => browseMonth(today.slice(0, 7))}>{ui('today')}</button>
+                    </div>}
+                    <div className={layout.toolbar} data-comparing={comparing}>
+                        {comparing && <button className={layout.backCompare} onClick={() => feedRef.current?.scrollIntoView()}>{copy('compare')} ({compared.length}/4)</button>}
+                        <strong role="status">{filteredEvents.length} {t(filteredEvents.length === 1 ? 'filter_counter_event' : 'filter_counter_events')}
+                            {resultYear && !selectedMonth && viewMode === 'list' && <small> · {resultYear}</small>}
+                            {visibleRegistrationItems.length > 0 && ' · ' + milestoneCount(language,visibleRegistrationItems.length)}</strong>
+                        {(personal || filterByAgenda || filterByFavorites) && filteredEvents.length > 0 &&
+                            <button type="button" title={ui('export')} aria-label={ui('export')} onClick={() => {
+                                exportEventsToICS(filteredEvents, 'minhas_provas.ics'); trackEvent('ICS_EXPORT');
+                            }}><Download size={17}/></button>}
+                        <button type="button" aria-pressed={comparing} onClick={() => {
+                            if (comparing) endComparison();
+                            else { setComparing(true); setViewMode('list'); }
+                        }}>
+                            <Columns2 size={17}/>{comparing ? raceText(language,'close') : copy('compare')}
+                        </button>
+                        <button type="button" title={t(viewMode === 'list' ? 'ui_calendar' : 'ui_list')}
+                            aria-label={t(viewMode === 'list' ? 'ui_calendar' : 'ui_list')}
+                            onClick={() => setViewMode(viewMode === 'list' ? 'calendar' : 'list')}>
+                            {viewMode === 'list' ? <Calendar size={20}/> : <List size={20}/>}
+                        </button>
                     </div>
-                    <div className={styles.viewSwitch} role="group" aria-label={t('ui_view')}>
-                        <button type="button" aria-label={t('ui_list')} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><List size={16} /><span>{t('ui_list')}</span></button>
-                        <button type="button" aria-label={t('ui_calendar')} aria-pressed={viewMode === 'calendar'} onClick={() => setViewMode('calendar')}><Calendar size={16} /><span>{t('ui_calendar')}</span></button>
-                    </div>
-                    <button type="button" className={styles.mobileFilterButton} aria-label={t('planning_advanced')} aria-expanded={showFilters} aria-controls="calendar-quick-filters calendar-filters" onClick={() => setShowFilters(value => !value)}><Filter size={19} /></button>
-                </div>
-                <div className={styles.feedSummary}><span role="status"><strong>{filteredEvents.length}</strong> {t(filteredEvents.length === 1 ? 'filter_counter_event' : 'filter_counter_events')}{visibleRegistrationItems.length>0&&' · '+milestoneCount(language,visibleRegistrationItems.length)}</span>
-                    {(personal || filterByAgenda || filterByFavorites) && filteredEvents.length > 0 ? <button type="button" onClick={() => { exportEventsToICS(filteredEvents, 'minhas_provas.ics'); trackEvent('ICS_EXPORT'); }}><Download size={14} aria-hidden="true" />{ui('export')}</button> : <button type="button" onClick={() => setShowFilters(value => !value)} aria-expanded={showFilters} aria-controls="calendar-filters"><Filter size={14} aria-hidden="true" />{t('search_save_share')}</button>}
-                </div>
+                    {comparing && <Comparison events={events.filter(e => compared.includes(e.id))} remove={removeCompared} today={today} language={language}/>}
                 {selectedDay && <div className={styles.daySelection}><span>{new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(selectedDay + 'T12:00:00Z'))}</span><button type="button" onClick={() => setSelectedDay(null)}>{t('ui_clear_day')}<X size={14} /></button></div>}
                 {viewMode === 'calendar' && <MonthCalendar expanded showHeader={false} month={calendarMonth} events={matchingEvents} milestones={registrationItems} selectedDay={selectedDay} onDay={chooseDay} onMonth={browseMonth} />}
                 {visibleRegistrationItems.length>0&&<section className={styles.registrationDates} aria-label={milestoneText(language,'title')}><h3>{milestoneText(language,'title')}</h3>{visibleRegistrationItems.map(item=><div key={item.id}><CalendarClock size={16} aria-hidden="true"/><span><strong>{milestoneLabel(language,item)}</strong><span>{item.event?<Link href={eventPath(item.event)}>{item.title}</Link>:item.title}</span></span><time dateTime={item.day}>{new Intl.DateTimeFormat(language,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(item.day+'T12:00:00Z'))}{item.time&&' · '+item.time}</time></div>)}</section>}
@@ -717,7 +730,6 @@ export default function CalendarView({
                         <p>{t('action_loading_events')}</p>
                     </div>
                 )}
-
                 {!isInitialLoading && error && events.length === 0 && (
                     <div className={styles.empty} role="alert">
                         <AlertTriangle size={28} aria-hidden="true" />
@@ -731,7 +743,6 @@ export default function CalendarView({
                         </button>
                     </div>
                 )}
-
                 {!isInitialLoading && (!error || events.length > 0) && filteredEvents.length === 0 && !visibleRegistrationItems.length && (() => {
                     const associationLinks = {
                         'AC Minho': 'https://www.acm.pt/',
@@ -746,7 +757,6 @@ export default function CalendarView({
                         'AC Madeira': 'https://www.ciclismomadeira.pt/',
                         'AC Açores': 'https://www.facebook.com/aca.acores'
                     };
-
                     return (
                         <div className={styles.empty}>
                             <Search size={30} className="text-brand mx-auto mb-5" aria-hidden="true" />
@@ -755,7 +765,6 @@ export default function CalendarView({
                             </p>
                             {personal && !scopedEvents.length && personalFilter === 'all' ? <Link href="/" className={styles.primaryButton}>{t('page_favorites_explore_btn')}</Link> : <button type="button" onClick={clearAllFilters} className={styles.filterButton}><X size={14} />{t('filter_clear_all')}</button>}
                             {!error&&!isOffline&&<SearchSuggestions events={scopedEvents} filters={{...searchFilters,selectedYears}} context={{today,filterByFavorites,favorites,filterByAgenda,markedSet,filterLeisure,fixed:{...(forceEscalao?{selectedEscaloes:[forceEscalao]}:{}),...(forceAmbito?{selectedAmbito:forceAmbito}:{}),...(forceLicenca?{selectedLicenca:forceLicenca}:{})}}} apply={applySearch}/>}
-
                             {selectedRegiao !== 'Todas' && (
                                 <div className="bg-surface border border-line p-8 rounded-xl max-w-lg mx-auto">
                                     <Globe size={40} className="mx-auto mb-4 text-brand" aria-hidden="true" />
@@ -781,166 +790,17 @@ export default function CalendarView({
                         </div>
                     );
                 })()}
-
-                {!isInitialLoading && filteredEvents.length > 0 && (viewMode === 'list' || selectedDay) && (
-                    <>
-                        <div className={styles.eventList}>
-                            {groupEventsByDate(filteredEvents.slice(0, visibleCount)).map((group, idx, groups) => {
-                                const currentMY = getMonthYearInfo(group[0]);
-                                const prevMY = idx > 0 ? getMonthYearInfo(groups[idx - 1][0]) : null;
-                                const isNewMonth = !prevMY || currentMY.key !== prevMY.key;
-                                const monthHeading = currentMY.key === 'unknown' ? t('planning_date_unconfirmed') : isNewMonth ? formatMonthHeading(currentMY.year, currentMY.monthIdx, language) : '';
-                                const { day, month, singleDay, start, end } = currentMY;
-                                const dateLabel = start ? formatCalendarDateRange(start, end, language) : currentMY.precision==='month'?`${monthHeading||formatMonthHeading(currentMY.year,currentMY.monthIdx,language)} ${currentMY.year} · ${t('planning_date_unconfirmed')}`:t('planning_date_unconfirmed');
-                                return <Fragment key={group[0].id}>
-                                    {isNewMonth && currentMY.key === 'unknown' && <div className={styles.monthHeading}><h2>{monthHeading}</h2></div>}
-                                    <section className={styles.dateGroup} aria-label={dateLabel}>
-                                        <div className={styles.groupDateColumn}>
-                                        <div className={styles.date} data-cross-month={month.includes('/')}>
-                                            <div className={`${styles.dateDay} ${start && !singleDay ? styles.dateRange : ''}`}>
-                                                {start && !singleDay ? <>
-                                                    <span className="sr-only">{dateLabel}</span>
-                                                    {[start, end].map((date, dateIndex) => <Fragment key={date}>
-                                                        {dateIndex > 0 && <span className={styles.dateConnector} aria-hidden="true" />}
-                                                        <time dateTime={date} aria-hidden="true">
-                                                            {Number(date.slice(8))}
-                                                            {month.includes('/') && <small className={styles.dateEndpointMonth}>{new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'))}</small>}
-                                                        </time>
-                                                    </Fragment>)}
-                                                </> : day}
-                                                {singleDay && start && <small className={styles.weekday}>{new Intl.DateTimeFormat(language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(start + 'T00:00:00Z'))}</small>}
-                                            </div>
-                                        </div>
-
-
-                                        </div>
-                                        <div className={styles.groupEvents}>
-                                            {group.map(event => {
-                                const rawDate = event.date || '';
-                                const isStage = isStageRace(event);
-                                const discipline = getEventDiscipline(event);
-                                const sportLabel=eventLabel(event,discipline,language);
-
-                                const allIds = [event.id, ...(event._allIds || [])];
-                                const isEventMarked = isMarked(event.id, 'event', allIds);
-                                const dateConflict = getDateConflict(event);
-                                const isEventFavorited = !!collection.statusFor(event);
-
-                                const displayTitle = formatEventTitle(event.title);
-                                const location = formatEventLocation(event) || t('summary_location_tbd');
-
-                                                return (
-                                    <div
-                                        key={event.id} className={styles.eventCard}
-                                        data-state={isCancelled(event) ? 'cancelled' : isEventMarked ? 'marked' : dateConflict.hasConflict ? 'conflict' : isEventFavorited ? 'favorite' : undefined}
-                                    >
-                                    <div className={styles.eventMain}>
-                                        <div className="flex flex-col justify-center min-w-0 flex-1">
-                                            <div className={styles.eventHeadingRow}>
-                                                <h3>
-                                                    <Link prefetch={false} href={eventPath(event)} className={styles.eventTitle} onClick={() => { rememberReturn(); trackEvent('EVENT_OPEN', { targetId: event.id }); }}>{displayTitle}</Link>
-                                                </h3>
-                                                {(selectedEscaloes.length>0||forceEscalao)&&<EventTrust event={event} compact/>}
-                                            </div>
-                                            <div className={styles.eventMeta}>
-                                                <span className="flex items-center flex-wrap">
-                                                    <MapPin size={12} className="shrink-0 mr-1" />
-                                                    <span>{location}</span>
-                                                </span>
-                                                {sportLabel ? <span className={styles.sportLabel} data-sport={getRaceTypeFamily(discipline)}>{sportLabel}</span> :
-                                                    <span>{conciseEscaloes(event.escaloes).map(esc => translateEscalao(esc, language)).join(' • ')}</span>}
-                                            </div>
-                                            <RaceFacts event={event} language={language} today={today}/>
-                                        </div>
-                                    </div>
-
-                                    <div className={styles.eventBadges}>
-                                            {currentMY.precision === 'month' && <span>{trPersonal('dayPending')}</span>}
-                                            {start && start.slice(0,7) < calendarMonth && <span>{trPersonal('continued')}</span>}
-                                            {automaticFavorites.some(id => allIds.includes(id)) && !manualFavorites.some(id => allIds.includes(id)) &&
-                                                <span title={trPersonal('autoFavoriteHelp')}>{trPersonal('autoFavorite')}</span>}
-                                            <RegistrationBadge collection={collection} event={event} isCancelled={isCancelled(event)} />
-                                            {isCancelled(event) && <span className={styles.cancelledBadge}><AlertTriangle size={12} />{t('planning_cancelled')}</span>}
-                                            {isEventMarked && (
-                                                <span className={styles.eventStatus}>
-                                                    <Check size={13} /> {trPersonal('google')}
-                                                </span>
-                                            )}
-                                            {dateConflict.hasConflict && (
-                                                <span
-                                                    className={`${styles.eventStatus} ${styles.eventConflict}`}
-                                                    title={dateConflict.conflictingTitle || t('card_conflict_tooltip')}
-                                                >
-                                                    <AlertTriangle size={13} /> {t('card_same_day')}{dateConflict.conflictingTitle && ' · '+dateConflict.conflictingTitle}
-                                                </span>
-                                            )}
-                                            {/* Main Scope / Âmbito (Ignora "Outro / A Definir") */}
-                                            {(() => {
-                                                const rawAmbito = event.ambito?.trim();
-                                                const isGenericAmbito = !rawAmbito || rawAmbito.toLowerCase().includes('definir') || rawAmbito.toLowerCase() === 'outro';
-
-                                                if (!isGenericAmbito) {
-                                                    let displayAmbito = rawAmbito;
-                                                    if (rawAmbito === 'Taça de Portugal') displayAmbito = t('badge_cup');
-                                                    else if (/^campeonatos? naciona/i.test(rawAmbito)) displayAmbito = t('badge_national');
-                                                    else if (rawAmbito === 'Nacional') displayAmbito = translateAmbito(rawAmbito, language);
-                                                    else if (rawAmbito === 'Prova Aberta') displayAmbito = t('card_open_race');
-                                                    else if (rawAmbito === 'Internacional') displayAmbito = t('badge_uci');
-                                                    else if (rawAmbito === 'Regional') displayAmbito = t('nav_regionals');
-
-                                                    return (
-                                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider shrink-0 ${
-                                                            rawAmbito === 'Taça de Portugal'
-                                                                ? 'bg-brand-soft text-brand border border-brand'
-                                                                : rawAmbito === 'Nacional' || rawAmbito.includes('Nacional')
-                                                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
-                                                                : rawAmbito === 'Prova Aberta'
-                                                                ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30'
-                                                                : rawAmbito === 'Internacional' || rawAmbito.includes('UCI')
-                                                                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30'
-                                                                : 'bg-slate-500/15 text-ink border border-slate-500/30'
-                                                        }`}>
-                                                            {displayAmbito}
-                                                        </span>
-                                                    );
-                                                }
-
-                                                // Se não tem âmbito válido, mostra licença relevante se existir (ex: Competição)
-                                                if (event.licenca && event.licenca !== 'CPT / Lazer') {
-                                                    const displayLicenca = event.licenca === 'Competição' ? t('escalao_license_competition') : event.licenca;
-                                                    return (
-                                                        <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 shrink-0">
-                                                            {displayLicenca}
-                                                        </span>
-                                                    );
-                                                }
-
-                                                return null;
-                                            })()}
-
-                                            {/* Prova por Etapas */}
-                                            {isStage && (
-                                                <span className={styles.stageBadge}>
-                                                    <Route size={12} aria-hidden="true" />{ui('stages')}
-                                                </span>
-                                            )}
-                                    </div>
-                                    <div className={styles.eventActions}>{comparing&&<input className="w-5 h-5 cursor-pointer" type="checkbox" aria-label={raceText(language,"compare")+" · "+event.title} checked={compared.includes(event.id)} disabled={!compared.includes(event.id)&&compared.length>=4} onChange={e=>e.target.checked?setCompared([...compared,event.id]):removeCompared(event.id)}/>}<Link prefetch={false} href={eventPath(event)} onClick={rememberReturn} className={styles.eventDetailsLink} aria-label={ui('details') + ': ' + event.title} title={ui('details')}><ArrowRight size={17} aria-hidden="true" /></Link>
-                                    <GoogleCalendarAction event={event} inCalendar={isEventMarked} collection={collection} />
-                                    <EventParticipation event={event} collection={collection} /></div>
-                                </div>
-
-                                                );
-                                            })}
-                                        </div>
-                                    </section>
-                                </Fragment>;
-                            })}
+                    {showPreview && (<>
+                        <div className={layout.list}>
+                            {filteredEvents.slice(0,visibleCount).map(event =>
+                                <RaceRow key={event.id} event={event} active={event.id === preview.id} select={choosePreview}
+                                    collection={collection} comparing={comparing} compared={compared} toggleCompare={toggleCompare}
+                                    categoryFilter={selectedEscaloes.length > 0 || forceEscalao} month={selectedMonth}
+                                    today={today} showYear={!resultYear && !selectedMonth} rememberReturn={rememberReturn}/>)}
                         </div>
-
                         {filteredEvents.length > visibleCount && (
                             <div className="flex justify-center py-6">
-                                <button type="button" className={styles.filterButton} onClick={() => setVisibleCount(count => count + 100)}>{t('planning_load_more')}</button>
+                        <button type="button" className={styles.filterButton} onClick={showMore}>{t('planning_load_more')}</button>
                             </div>
                         )}
                     </>
@@ -958,29 +818,19 @@ export default function CalendarView({
                     </nav>
                 )}
             </section>
+                {showPreview && (dialogOpen ? <Sheet label={preview.title} dismiss={closePreview}>
+                    <RacePreview key={preview.id} event={preview} collection={collection} today={today} rememberReturn={rememberReturn} dismiss={closePreview}/>
+                </Sheet> : viewMode === 'list' && <aside key={preview.id} className={layout.aside}>
+                    <RacePreview event={preview} collection={collection} today={today} rememberReturn={rememberReturn}/>
+                </aside>)}
             </div>
-            {personal && <>                <details className={styles.personalOptions}><summary>{trPersonal('options')}</summary>
+            {personal && <>
+                <details className={styles.personalOptions}><summary>{trPersonal('options')}</summary>
                     <FavoriteEditionControls preferences={editionPreferences} isSignedIn={isSignedIn} />
                     <FavoriteChangeControls /><FavoriteSubscription />
                     {isSignedIn&&<RegistrationReminderSettings />}
                     {!isInitialLoading && scopedEvents.length > 0 && <AgendaOverview events={scopedEvents} onSelect={setSelectedEvent} />}
                 </details></>}
-            {showEscalaoHelp && (
-                <div role="dialog" aria-modal="true" aria-label={t('escalao_modal_title')} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[1100] flex items-center justify-center p-4" onClick={() => setShowEscalaoHelp(false)}>
-                    <div className="relative w-full max-w-[500px] bg-surface rounded-xl shadow-2xl border border-line flex flex-col max-h-[90vh] text-ink transition-colors duration-200" onClick={(e) => e.stopPropagation()}>
-                        <button className="absolute top-4 right-4 text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 z-10 p-1 cursor-pointer" onClick={() => setShowEscalaoHelp(false)} aria-label={t('action_close')}><X size={20} aria-hidden="true" /></button>
-                        <div className="overflow-y-auto flex-1 p-0 rounded-xl">
-                            <EscalaoAssistant embedded onApply={(esc) => {
-                                if (!selectedEscaloes.includes(esc)) {
-                                    setSelectedEscaloes([...selectedEscaloes, esc]);
-                                }
-                                setShowEscalaoHelp(false);
-                            }} />
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 }
-

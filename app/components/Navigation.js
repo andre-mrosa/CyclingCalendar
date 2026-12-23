@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect, useCallback } from 'react';
 import { useTheme } from 'next-themes';
 import { SignInButton, Show, AccountButton, useUser } from '@/app/components/SessionProvider';
-import { Home, Trophy, MapPin, Bike, HelpCircle, Settings, Menu, X, Moon, Sun, Flag, Globe, LogIn, CalendarCheck, Shield, ChevronDown, Award, Check, UserRound, Search } from 'lucide-react';
+import { CalendarDays, Columns2, Bookmark, Trophy, MapPin, Bike, HelpCircle, Settings, Menu, X, Moon, Sun, Flag, Globe, LogIn, Shield, ChevronDown, Award, Check, UserRound } from 'lucide-react';
 import SettingsPage from '../definicoes/page';
 import HelpPage from '../ajuda/page';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -13,6 +13,7 @@ import { useTranslation } from '../i18n/useTranslation';
 import DynamicLogo from './DynamicLogo';
 import FlagIcon from './FlagIcon';
 import styles from './site.module.css';
+import { calendarText } from '../i18n/calendarLayout';
 import { interfaceText } from '../i18n/interfaceCopy';
 import { useModalFocus } from '../hooks/useModalFocus';
 
@@ -79,13 +80,13 @@ export default function Navigation() {
     const { hiddenTabs, tabsOrder } = useSettingsStore();
 
     const allLinks = [
-        { href: "/", label: t('nav_general'), keyName: "Geral", icon: <Home size={18} />, exact: true },
+        { href: "/", label: t('nav_general'), keyName: "Geral", icon: <CalendarDays size={18} />, exact: true },
         { href: "/nacionais", label: t('nav_nationals'), keyName: "Nacionais", icon: <Award size={18} /> },
         { href: "/internacionais", label: t('nav_internationals'), keyName: "Internacionais", icon: <Globe size={18} /> },
         { href: "/tacas", label: t('nav_cups'), keyName: "Taças", icon: <Trophy size={18} /> },
         { href: "/regionais", label: t('nav_regionals'), keyName: "Regionais", icon: <MapPin size={18} /> },
         { href: "/lazer", label: t('nav_leisure'), keyName: "Lazer", icon: <Bike size={18} /> },
-        { href: "/minhas-provas", label: t('nav_favorites'), keyName: "Favoritos", icon: <CalendarCheck size={18} /> }
+        { href: "/minhas-provas", label: calendarText(language, 'saved'), keyName: "Favoritos", icon: <Bookmark size={18} /> }
     ];
 
     const sortedLinks = [...allLinks].sort((a, b) => {
@@ -119,10 +120,18 @@ export default function Navigation() {
                 aria-current={isActive ? 'page' : undefined}
             >
                 {link.icon}
-                {link.href === '/' ? t('ui_explore') : link.label}
+                {link.href === '/' ? calendarText(language, 'explore') : link.label}
             </Link>
         );
     };
+
+    const compareLink = <Link prefetch={false} href="/?compare=1" className={styles.navLink}
+        onClick={event => {
+            if (pathname === '/' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                event.preventDefault();
+                window.dispatchEvent(new Event('calendar-compare'));
+            }
+        }}><Columns2 size={18}/><span>{calendarText(language,'compare')}</span></Link>;
 
     const renderThemeToggle = () => (
         <button 
@@ -194,14 +203,14 @@ export default function Navigation() {
     );
 
     const getPageInfo = (path) => {
-        if (path === '/') return { label: t('nav_general'), icon: <Home size={17} className="text-brand" /> };
-        if (path.startsWith('/agenda') || path.startsWith('/minhas-provas')) return { label: t('nav_favorites'), icon: <CalendarCheck size={17} className="text-brand" /> };
+        if (path === '/') return { label: t('nav_general'), icon: <CalendarDays size={17} className="text-brand" /> };
+        if (path.startsWith('/agenda') || path.startsWith('/minhas-provas')) return { label: t('nav_favorites'), icon: <Bookmark size={17} className="text-brand" /> };
         if (path.startsWith('/nacionais')) return { label: t('nav_nationals'), icon: <Award size={17} className="text-brand" /> };
         if (path.startsWith('/internacionais')) return { label: t('nav_internationals'), icon: <Globe size={17} className="text-brand" /> };
         if (path.startsWith('/tacas')) return { label: t('nav_cups'), icon: <Trophy size={17} className="text-brand" /> };
         if (path.startsWith('/regionais')) return { label: t('nav_regionals'), icon: <MapPin size={17} className="text-brand" /> };
         if (path.startsWith('/lazer')) return { label: t('nav_leisure'), icon: <Bike size={17} className="text-brand" /> };
-        if (path.startsWith('/favoritos')) return { label: t('nav_favorites'), icon: <CalendarCheck size={17} className="text-brand" /> };
+        if (path.startsWith('/favoritos')) return { label: t('nav_favorites'), icon: <Bookmark size={17} className="text-brand" /> };
         if (path.startsWith('/definicoes')) return { label: t('nav_settings'), icon: <Settings size={17} className="text-brand" /> };
         if (path.startsWith('/ajuda')) return { label: t('nav_help'), icon: <HelpCircle size={17} className="text-brand" /> };
         if (path.startsWith('/admin')) return { label: t('nav_admin'), icon: <Shield size={17} className="text-brand" /> };
@@ -268,8 +277,9 @@ export default function Navigation() {
                 <div className={styles.desktopNav}>
                     <div className={styles.navLinks}>
                         {links.filter(link => ['/', '/minhas-provas'].includes(link.href)).map(renderLink)}
+                        {compareLink}
                         <details className={styles.moreNav} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.removeAttribute('open'); }} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.removeAttribute('open'); event.currentTarget.querySelector('summary')?.focus(); } }}>
-                            <summary>{interfaceText(language, 'explore')}<ChevronDown size={14} /></summary>
+                            <summary>{interfaceText(language, 'more')}<ChevronDown size={14} /></summary>
                             <div>{links.filter(link => !['/', '/minhas-provas'].includes(link.href)).map(renderLink)}</div>
                         </details>
                     </div>
@@ -333,9 +343,9 @@ export default function Navigation() {
             </nav>
             <nav className={styles.bottomNav} aria-label={t('ui_mobile_navigation')}>
                 {links.filter(link => ['/', '/minhas-provas'].includes(link.href)).map(link => <Link key={link.href} prefetch={false} href={link.href} aria-current={pathname === link.href ? 'page' : undefined}>
-                    {link.href === '/' ? <Search size={21} /> : link.icon}<span>{link.href === '/' ? t('ui_explore') : link.href === '/agenda' ? t('ui_agenda') : link.label}</span>
+                    {link.href === '/' ? <CalendarDays size={21} /> : link.icon}<span>{link.href === '/' ? calendarText(language, 'explore') : link.href === '/agenda' ? t('ui_agenda') : link.label}</span>
                 </Link>)}
-                <button type="button" onClick={() => setIsMobileMenuOpen(true)} aria-expanded={isMobileMenuOpen} aria-controls="site-mobile-menu"><Menu size={21} /><span>{interfaceText(language, 'more')}</span></button>
+                {compareLink}
             </nav>
 
             {/* Mobile Navigation Drawer */}

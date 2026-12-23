@@ -6,7 +6,7 @@ import { myEventsText } from '../i18n/myEventsCopy';
 import { experienceText } from '../i18n/experienceCopy';
 import { interfaceText } from '../i18n/interfaceCopy';
 import styles from './favoritePlanning.module.css';
-export default function EventParticipation({ event, collection }) {
+export default function EventParticipation({ event, collection, compact = false, saveLabel }) {
     const { language } = useTranslation();
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -18,14 +18,14 @@ export default function EventParticipation({ event, collection }) {
         finally { setBusy(false); }
     }
     return <span className={styles.participation} data-active={!!status} aria-busy={busy} onClick={event => event.stopPropagation()}>
-        {collection.isSignedIn && status ? <select className={styles.participationSelect} title={interfaceText(language, 'stateHint')}
+        {!compact && collection.isSignedIn && status ? <select className={styles.participationSelect} title={interfaceText(language, 'stateHint')}
             aria-label={tr('status') + ': ' + event.title} value={status} disabled={busy || !collection.canEdit}
             onChange={event => change(event.target.value)}>
             <option value="">{tr(status ? 'remove' : 'save')}</option>
             {['interested', 'going', 'registered'].map(value => <option key={value} value={value}>{tr(value)}</option>)}
-        </select> : <button type="button" className={styles.participationSelect} aria-pressed={!!status}
+        </select> : <button type="button" className={styles.participationSelect} aria-pressed={!!status} title={tr(status ? 'remove' : 'save')}
             aria-label={tr(status ? 'remove' : 'save') + ': ' + event.title} disabled={busy || !collection.canEdit}
-            onClick={() => change(status ? '' : 'interested')}>{status ? <BookmarkCheck size={15} /> : <Bookmark size={15} />} {tr(status ? 'interested' : 'save')}</button>}
+            onClick={() => change(status ? '' : 'interested')}>{status ? <BookmarkCheck size={compact ? 20 : 16} /> : <Bookmark size={compact ? 20 : 16} />} {!compact && (status ? tr('interested') : saveLabel || tr('save'))}</button>}
         {busy && <LoaderCircle size={13} className={styles.participationSaving} aria-hidden="true" />}
         {failed && <span role="alert">{experienceText(language, 'error')}</span>}
     </span>;

@@ -8,6 +8,10 @@ export function monthCollection(events, month, day, includeUnknown = false) {
     const dated = eventsInPeriod(events, month, day);
     return includeUnknown && month && !day ? [...dated, ...events.filter(event => eventDateDisplay(event).key==='unknown')] : dated;
 }
+export function calendarResults(events, view, calendarMonth, selectedMonth, day) {
+    if (view === "list" && !selectedMonth && !day) return events;
+    return monthCollection(events, calendarMonth, day, !selectedMonth);
+}
 export function nextPersonalEvent(events, today, statusFor) {
     return events.filter(event => statusFor(event) && (eventDateDisplay(event).end || eventDateDisplay(event).start) >= today)
         .sort((a, b) => eventDateDisplay(a).start.localeCompare(eventDateDisplay(b).start))[0] || null;
