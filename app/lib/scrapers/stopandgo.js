@@ -1,5 +1,6 @@
 import { assertMinimalCollectionEnabled } from '../contentReleasePolicy.js';
 import * as cheerio from 'cheerio';
+import { structuredVenue } from './structuredVenue.js';
 import { prisma } from '../db.js';
 import { toTitleCase, getAmbito, getTag } from './utils.js';
 import { logInfo, logError } from '../logger.js';
@@ -16,7 +17,7 @@ import {createCollectionAudit,settleSourceBatch} from './collectionAudit.js';
 
 const delay = ms => new Promise(res => setTimeout(res, ms));
 
-export const deepScrapeStopAndGo = async (url, existingHtml = null, sourceFetch = createStopAndGoAccess({db:prisma})) => {
+export const deepScrapeStopAndGo = async (url, existingHtml = null, sourceFetch = createStopAndGoAccess({db:prisma}), header = null) => {
     let opensAt = null, closesAt = null;
     try {
         // The main scraper already downloaded this page: reuse it for deadlines.
@@ -34,7 +35,8 @@ export const deepScrapeStopAndGo = async (url, existingHtml = null, sourceFetch 
         opensAt = dates.registrationOpensAt ? new Date(dates.registrationOpensAt) : null;
         closesAt = dates.registrationClosesAt ? new Date(dates.registrationClosesAt) : null;
 
-        return { opensAt, closesAt, ...(dates.temporalEvidence?{temporalEvidence:dates.temporalEvidence}:{}) };
+        const venue = header && structuredVenue($, {...header, details:header.location, source:'Stop and Go', link:url});
+        return { opensAt, closesAt, ...(venue && {venue}), ...(dates.temporalEvidence?{temporalEvidence:dates.temporalEvidence}:{}) };
     } catch(e) {
         if (e.retryable === false) throw e;
         return { opensAt: null, closesAt: null };
@@ -150,7 +152,7 @@ export const scrapeStopAndGo = async (options = {}) => {
                     const slug = url.split('/').filter(Boolean).pop();
                     const id = 'stopandgo-' + slug;
 
-                    const { opensAt, closesAt, temporalEvidence } = await deepScrapeStopAndGo(url, eventHtml, sourceFetch);
+                    const { opensAt, closesAt, temporalEvidence, venue } = await deepScrapeStopAndGo(url, eventHtml, sourceFetch, header);
 
                     const eventData = {
                         tag:getTag(header.title, header.modality), ambito:getAmbito(header.title, '', '', 'Stop and Go'),
@@ -158,6 +160,7 @@ export const scrapeStopAndGo = async (options = {}) => {
                         date: header.date,
                         sortDate: header.sortDate,
                         details: header.location,
+                        ...(venue && {venue}),
                         source: 'Stop and Go',
                         link: url,
                         ...(temporalEvidence && {temporalEvidence}),

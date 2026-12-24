@@ -1,4 +1,5 @@
 import { detectRaceDate } from '../../utils/detectRaceDate.js';
+import { matchingLocality } from '../publishedVenue.js';
 
 // Confirmed starts. A listing may include Saturday's race office, while
 // another lists only Sunday. Never infer this from adjacent dates alone.
@@ -24,7 +25,7 @@ export function verifiedWeekend(event) {
     const slug = event.link?.match(/^https:\/\/(?:www\.)?stopandgo\.net\/events\/([\w-]+)/i)?.[1];
     if (slug && !weekend.slugs.some(base => slug === base || slug === base + '-' + day.slice(0,4))) return null;
     const title = text(event.title);
-    const place = text(event.distrito || event.details).replace(/,\s*portugal$/, '');
+    const place = text(matchingLocality(event) || event.details).replace(/,\s*portugal$/, '');
     if (!weekend.places.includes(place) || !weekend.names.some(name => title === name || title === name + ' ' + day.slice(0,4))) return null;
     const dates = detectRaceDate(event);
     return dates?.raceDateISO === day && dates.raceEndDateISO === weekend.race ? weekend : null;

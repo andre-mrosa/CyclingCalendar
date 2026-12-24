@@ -1,7 +1,7 @@
 // Read-only audit: public GET requests only. No forms, calendars or account changes.
 import assert from 'node:assert/strict';
 import { load } from 'cheerio';
-import { PUBLIC_PAGES, SITE_URL } from '../app/lib/seo.js';
+import { PUBLIC_PAGES, SITE_URL, eventPageStructuredData } from '../app/lib/seo.js';
 import { mergeEvents } from '../app/utils/mergeEvents.js';
 import { eventPath, eventIdFromSlug, DISCIPLINES, REGIONS, availableCollections } from '../app/lib/eventDiscovery.js';
 const base = process.env.SEO_TEST_URL || 'http://localhost:3102';
@@ -17,7 +17,8 @@ function assertSchemas($, path) {
             const race=data.mainEntity;
             assert.equal(race.url, SITE_URL + path);
             assert.ok($('article time').toArray().some(el=>$(el).attr('datetime')===race.startDate));
-            for (const value of [race.location.name, race.location.address.addressLocality, race.location.address.addressRegion])
+            assert.ok(race.location.name && race.location.address.addressLocality);
+            for (const value of [race.location.name, race.location.address.addressLocality, race.location.address.addressRegion, race.location.address.streetAddress].filter(Boolean))
                 assert.ok(value && $('article').text().includes(value));
         }
     }
@@ -75,9 +76,15 @@ for (const [kind, collections] of [['modalidades', DISCIPLINES], ['regioes', REG
 const home = await checkPage('/');
 const visible = home('article a[href^="/provas/"]').map((_, el) => home(el).attr('href')).get();
 const special = events.filter(event => /[#/%ç]/i.test(event.id)).slice(0, 8).map(eventPath);
-const sample = [...new Set([...visible, ...special, ...eventUrls.filter((_, i) => i % Math.max(1, Math.floor(eventUrls.length / 8)) === 0).map(url => new URL(url).pathname)])];
+const venues = new Map(catalogue.events.filter(event => publicIds.has(event.id) && eventPageStructuredData(event).mainEntity)
+    .map(event => [eventPath(publicIds.get(event.id)),eventPageStructuredData(event).mainEntity.location]));
+const sample = [...new Set([...visible, ...special, ...venues.keys(), ...eventUrls.filter((_, i) => i % Math.max(1, Math.floor(eventUrls.length / 8)) === 0).map(url => new URL(url).pathname)])];
 for (const path of sample) {
     const $ = await checkPage(path);
+    if (venues.has(path)) {
+        const page = $('script[type="application/ld+json"]').toArray().map(el=>JSON.parse($(el).html())).find(node=>node['@type']==='WebPage');
+        assert.deepEqual(page?.mainEntity?.location,venues.get(path),path);
+    }
     assert.ok($('script[type="application/ld+json"]').toArray().some(el => JSON.parse($(el).html())['@type'] === 'WebPage'), path);
 }
 for (const id of ['fpc-4ª-resistência-btt-sanguedo-18-FEV-2024','fpc-iv-passeio-de-cicloturismo-freguesia-d’assunção-27-ABR-2025']) {

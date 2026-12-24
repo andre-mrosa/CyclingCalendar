@@ -1,5 +1,6 @@
 import { assertMinimalCollectionEnabled } from '../contentReleasePolicy.js';
 import * as cheerio from 'cheerio';
+import { structuredVenue } from './structuredVenue.js';
 import { logInfo, logError } from '../logger.js';
 import { saveOrMergeEvent } from '../merging/eventMerger.js';
 import { getTag, getAmbito } from './utils.js';
@@ -85,6 +86,8 @@ export async function scrapeApedalar(prisma, year, options = {}) {
                 // Prevent non-cycling events if possible (though apedalar is almost 100% cycling, they might have trails)
                 if (!isCyclingEvent(title, true)) continue;
 
+                const venue = structuredVenue($, eventObj);
+                if (venue) eventObj.venue = venue;
                 await saveOrMergeEvent(prisma, eventObj, { ...options, verifiedSource: 'Apedalar' });
                 audit.resolve(url,'saved');
 

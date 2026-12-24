@@ -1,6 +1,7 @@
 import { eventDateDisplay } from '../utils/eventDateDisplay.js';
 import { eventPath } from './eventDiscovery.js';
 import { isCancelled, lisbonWallClock } from '../utils/planning.js';
+import { publicVenue } from './publishedVenue.js';
 
 export const SITE_URL = 'https://www.cyclingcalendar.pt';
 export const SITE_TITLE = 'Calendário de Ciclismo em Portugal | Cycling Calendar';
@@ -40,20 +41,6 @@ export function eventMetaTitle(event) {
     return title.slice(0,64).replace(/\s+\S*$/, '').trimEnd() + '…';
 }
 
-// Only use a published, complete Portuguese venue. Neither district-only
-// records nor the generic discipline covers establish where a race starts.
-function publicVenue(event) {
-    if (!event.source?.split(/,\s*/).includes('Apedalar') || !/^https:\/\/(www\.)?apedalar\.pt\/eventos\//.test(event.link)) return null;
-    const parts = event.distrito?.split(',').map(p => p.trim()) || [];
-    if (parts.length !== 3 || parts.some(p => !p || /confirmar|definir|anunciar|indicar|\?|https?:|@/i.test(p))) return null;
-    const [venue, town, district] = parts;
-    if (!/^(?:Rua|Avenida|Praça|Largo|Alameda|Travessa|Parque|Parking|Pavilhão|Estádio|Velódromo)\s+\S/i.test(venue)) return null;
-    if (!/^(Aveiro|Beja|Braga|Bragança|Castelo Branco|Coimbra|Évora|Faro|Guarda|Leiria|Lisboa|Portalegre|Porto|Santarém|Setúbal|Viana do Castelo|Vila Real|Viseu)$/i.test(district)) return null;
-    const street = /^(Rua|Avenida|Praça|Largo|Alameda|Travessa)\s/i.test(venue);
-    return { '@type': 'Place', name: venue, address: { '@type': 'PostalAddress',
-        ...(street ? { streetAddress: venue } : {}),
-        addressLocality: town, addressRegion: district, addressCountry: 'PT' } };
-}
 export function eventPageStructuredData(event) {
     const page = { '@context': 'https://schema.org', '@type': 'WebPage',
         name: event.title, url: SITE_URL + eventPath(event), description: eventDescription(event), inLanguage: 'pt-PT' };

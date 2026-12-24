@@ -1,10 +1,11 @@
 import { eventDateDisplay } from '../../utils/eventDateDisplay.js';
 import { hasIncompatibleDisciplines } from './eventMatcher.js';
 import { verifiedWeekend } from './raceWeekend.js';
+import { matchingLocality } from '../publishedVenue.js';
 
 const literal = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
-const venue = event => literal(event.details?.split('|')[0] || event.distrito).replace(/,\s*portugal$/, '');
+const venue = event => literal(event.details?.split('|')[0] || matchingLocality(event)).replace(/,\s*portugal$/, '');
 const knownVenue = place => Boolean(place && !['a definir','portugal','todos','a anunciar','tbd'].includes(place));
 const hasFpc = row => row.source?.split(',').some(value => value.trim() === 'FPC');
 const simpleTitle = (event,year) => literal(event.title).replace(new RegExp(' ' + year + '$'),'')

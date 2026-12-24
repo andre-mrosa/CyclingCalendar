@@ -1,5 +1,6 @@
 import { assertMinimalCollectionEnabled } from '../contentReleasePolicy.js';
 import * as cheerio from 'cheerio';
+import { structuredVenue } from './structuredVenue.js';
 import { logInfo, logError } from '../logger.js';
 import { prisma } from '../db.js';
 import { saveOrMergeEvent } from '../merging/eventMerger.js';
@@ -97,6 +98,8 @@ export async function scrapeRecordePessoal(options = {}) {
                 };
 
                 if (years.some(value=>value>=parsed.sortDate.getUTCFullYear().toString()&&value<=parsed.endDate.slice(0,4))) {
+                    const venue = structuredVenue($p, eventObj);
+                    if (venue) eventObj.venue = venue;
                     await saveOrMergeEvent(prisma, eventObj, { ...options, verifiedSource: 'Recorde Pessoal' });
                     allEvents.push(eventObj);
                     audit.resolve(link,'saved');

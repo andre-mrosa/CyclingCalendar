@@ -1,4 +1,5 @@
 import { isSameEvent } from './eventMatcher.js';
+import { locationKey, publicVenue } from '../publishedVenue.js';
 import { isIngestionAlias, officialRaceDay } from './editionIdentity.js';
 import { withRaceDay } from './raceWeekend.js';
 import { getEventDiscipline, getEventCategories, publishedEventCategories, RACE_TAXONOMY, isOfficialNationalChampionship } from '../../utils/eventClassifier.js';
@@ -270,9 +271,12 @@ export function toMinimalScrapedEvent(event) {
         .find(value => value && value.length <= 120) || '';
     const link = getOriginalSourceLink(event);
     if (!link) return null;
+    // Keep the original locality for edition matching. Only the displayed
+    // location may be refined from this edition's own structured address.
+    const venue = event.venue && publicVenue({source,link,title,distrito:event.venue}) ? event.venue : null;
     return {
         id: String(event.id), title, date, sortDate, details: location || null,
-        regiao: location || null, distrito: location || null,
+        regiao: location || null, distrito: venue || location || null,
         source, link,
         ...(cleanTemporalEvidence(event.temporalEvidence)?{temporalEvidence:cleanTemporalEvidence(event.temporalEvidence)}:{}),
         ...classifyScrapedEvent({ ...event, title, source }),
@@ -499,10 +503,16 @@ function mergedListing(existing,incoming) {
         existing.link && !isFpcUrl(existing.link);
     const primary = registration ? existing : incoming;
     const fallback = registration ? incoming : existing;
+    // A later generic registration header must not erase a Cabreira start.
+    // A new organizer pass, changed edition or conflicting town invalidates it.
+    const priorVenue = incoming.source === 'Stop and Go' && existing.source?.split(/,\s*/).includes('Cabreira') &&
+        existing.distrito?.split(',').length === 2 && publicVenue(existing);
+    const retain = priorVenue && Number(new Date(existing.sortDate)) === Number(new Date(incoming.sortDate)) &&
+        locationKey(priorVenue.address.addressLocality) === locationKey(incoming.distrito?.replace(/,\s*Portugal$/i,''));
     return {
         title:primary.title || fallback.title, date:raceDay.date, sortDate:raceDay.sortDate,
         details:primary.details || fallback.details, regiao:primary.regiao || fallback.regiao,
-        distrito:primary.distrito || fallback.distrito,
+        distrito:retain ? existing.distrito : primary.distrito || fallback.distrito,
     };
 }
 

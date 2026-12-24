@@ -1,5 +1,6 @@
 import { assertMinimalCollectionEnabled } from '../contentReleasePolicy.js';
 import * as cheerio from 'cheerio';
+import { regulationVenue, structuredVenue } from './structuredVenue.js';
 import { prisma } from '../db.js';
 import {
     toTitleCase, getTag, getAmbito
@@ -20,7 +21,7 @@ export function isCabreiraCyclingEvent(title) {
     return isCyclingCandidate(title, true);
 }
 
-export const deepScrapeCabreira = async (link) => {
+export const deepScrapeCabreira = async (link, listing = null) => {
     // Read factual title and registration dates from the source, without importing its editorial content.
     let opensAt = null, closesAt = null, title = null, tag = '', publishedCategories = [], temporalEvidence;
     if (!link) return { opensAt, closesAt, title, tag };
@@ -29,11 +30,18 @@ export const deepScrapeCabreira = async (link) => {
         const regResponse = await fetch(regUrl, { headers: { 'User-Agent': SOURCE_USER_AGENT }, signal: AbortSignal.timeout(10000) });
         assertSourceAccess(regResponse, 'Cabreira');
         if (!regResponse.ok) throw new Error(`detalhes Cabreira: HTTP ${regResponse.status}`);
+        let venue;
         {
             const regHtml = await regResponse.text();
             const $reg = cheerio.load(regHtml);
             title = $reg('h1').first().text().replace(/\s+/g, ' ').trim() || null;
             if(!title)throw new Error('detalhes Cabreira: título não reconhecido');
+            if (listing) {
+                const event = {title, date:listing.dateText, details:listing.locText, source:'Cabreira', link};
+                const structured = structuredVenue($reg,event);
+                const regulation = regulationVenue($reg,event);
+                venue = structured && regulation ? null : structured || regulation;
+            }
             tag = publishedRegulationDiscipline($reg('body').text());
             publishedCategories = regulationCategories(regHtml);
             const dates = parseRegistrationDates($reg('body').html(),{source:regUrl});
@@ -41,7 +49,7 @@ export const deepScrapeCabreira = async (link) => {
             opensAt = dates.registrationOpensAt ? new Date(dates.registrationOpensAt) : null;
             closesAt = dates.registrationClosesAt ? new Date(dates.registrationClosesAt) : null;
         }
-        return { opensAt, closesAt, title, tag, publishedCategories, ...(temporalEvidence?{temporalEvidence}:{}) };
+        return { opensAt, closesAt, title, tag, publishedCategories, ...(venue && {venue}), ...(temporalEvidence?{temporalEvidence}:{}) };
 };
 
 export const scrapeCabreira = async (year, options = {}) => {
@@ -110,7 +118,7 @@ export const scrapeCabreira = async (year, options = {}) => {
                     if(!ev.href||!ev.sortDate) {await audit.fail(ev.key,'ligação/data publicada não reconhecida');return;}
                     const id = 'cabreira-' + ev.title.replace(/\s+/g, '-').toLowerCase() + '-' + ev.eventYear;
                     
-                    const { opensAt, closesAt, title, tag, publishedCategories, temporalEvidence } = await deepScrapeCabreira(ev.href);
+                    const { opensAt, closesAt, title, tag, publishedCategories, temporalEvidence, venue } = await deepScrapeCabreira(ev.href,ev);
                     const publishedTitle = title || ev.title;
                     if (!isCabreiraCyclingEvent(publishedTitle)) {audit.resolve(ev.key,'nonCycling');return;}
 
@@ -121,6 +129,7 @@ export const scrapeCabreira = async (year, options = {}) => {
                         date: ev.dateText,
                         sortDate: ev.sortDate,
                         details: ev.locText,
+                        ...(venue && {venue}),
                         source: 'Cabreira',
                         link: ev.href || 'https://cabreirasolutions.com/eventos/',
                         ...(temporalEvidence && {temporalEvidence}),

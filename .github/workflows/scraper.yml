@@ -50,6 +50,9 @@ jobs:
           cache: npm
       - name: Instalar dependências
         run: npm ci
+      - name: Verificar identificação das provas e locais publicados
+        id: venue_tests
+        run: node --test tests/published-venue.test.mjs tests/seo-publication.test.mjs
       - name: Executar recolha
         if: inputs.scope != 'facts' && inputs.scope != 'indexnow'
         env:
@@ -65,8 +68,8 @@ jobs:
         env:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-race-facts.mjs
-      - name: Notificar o IndexNow das alterações públicas
-        if: ${{ !cancelled() }}
+      - name: Medir cobertura e notificar o IndexNow
+        if: ${{ !cancelled() && steps.venue_tests.outcome == 'success' }}
         env:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-indexnow.mjs

@@ -6,6 +6,7 @@ import { eventPath } from '../app/lib/eventDiscovery.js';
 import { mergeEvents } from '../app/utils/mergeEvents.js';
 import { activeFacts } from '../app/utils/raceFacts.js';
 import { lisbonWallClock } from '../app/utils/planning.js';
+import { eventDateDisplay } from '../app/utils/eventDateDisplay.js';
 
 const stateId = 'operational-indexnow-v1';
 const publicKey = '27074e9dde924f3b85b451df2d027267';
@@ -15,17 +16,46 @@ const safePath = path => /^\/provas\/[a-z0-9-]+~[A-Za-z0-9_-]+$/.test(path);
 
 // Hash only the public fields that affect the page. A new fetch timestamp
 // alone is not a content change. Store no personal or unpublished data.
-export function indexSnapshot(rows, today) {
-    return new Map(mergeEvents(rows).map(event => {
+export function indexSnapshot(rows, today, editions = mergeEvents(rows)) {
+    const records = new Map(rows.map(row => [row.id,row]));
+    return new Map(editions.map(event => {
         const { title,date,sortDate,distrito,regiao,tag,ambito,licenca,escaloes,source,link,
             registrationOpensAt,registrationClosesAt } = event;
-        return [eventPath(event),digest([title,date,sortDate,distrito,regiao,tag,ambito,licenca,escaloes,source,link,
-            registrationOpensAt,registrationClosesAt,activeFacts(event,today)])];
+        const fields = [title,date,sortDate,distrito,regiao,tag,ambito,licenca,escaloes,source,link,
+            registrationOpensAt,registrationClosesAt,activeFacts(event,today)];
+        // Keep the existing hashes of pages without structured event data.
+        // The detail page uses the primary source's venue, never a sibling's.
+        const entity = eventPageStructuredData(records.get(event.id)).mainEntity;
+        if (entity) fields.push(entity);
+        return [eventPath(event),digest(fields)];
     }));
 }
 
+export function venueCoverage(rows, today, editions = mergeEvents(rows)) {
+    const records = new Map(rows.map(row => [row.id,row]));
+    const counters = () => ({total:0, marked:0, withStreet:0, missingDay:0, missingPlace:0, other:0});
+    const all = counters(), upcoming = counters();
+    for (const edition of editions) {
+        const row = records.get(edition.id);
+        const dates = eventDateDisplay(edition);
+        const entity = eventPageStructuredData(row).mainEntity;
+        const future = (dates.end || dates.periodEnd) >= today;
+        for (const counts of future ? [all, upcoming] : [all]) {
+            counts.total++;
+            if (entity) {
+                counts.marked++;
+                if (entity.location.address.streetAddress) counts.withStreet++;
+            } else if (!row.date || !eventDateDisplay(row).start) counts.missingDay++;
+            else if (!row.distrito) counts.missingPlace++;
+            else counts.other++;
+        }
+    }
+    return {all,upcoming};
+}
+
 export async function notifyIndexNow(db, rows, { send = fetch, today = lisbonWallClock().slice(0,10) } = {}) {
-    const current = indexSnapshot(rows,today);
+    const editions = mergeEvents(rows);
+    const current = indexSnapshot(rows,today,editions);
     if (!current.size) throw Error('Empty catalogue');
     const saved = await db.systemLog.findUnique({where:{id:stateId},select:{details:true}});
     const previous = saved && new Map(JSON.parse(gunzipSync(Buffer.from(saved.details,'base64'),
