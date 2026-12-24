@@ -4,7 +4,7 @@ import { CALENDAR_SOURCES, normalizeCalendarSources } from '@/app/lib/calendarSo
 import { catalogueList } from '../../lib/publicCatalogue.js';
 import { parseListQuery } from '@/app/lib/calendarListQuery';
 export const dynamic = 'force-dynamic';
-const load = unstable_cache((years, sources) => catalogueList(prisma, years, sources), ['calendar-trust-v1'], { revalidate: 300, tags: ['calendar-events'] });
+const load = unstable_cache((years, sources) => catalogueList(prisma, years, sources), ['events-api-public-links-v4'], { revalidate: 300, tags: ['calendar-events'] });
 export async function GET(request) {
     const params = new URL(request.url).searchParams;
     let years, sources, syncVersion;

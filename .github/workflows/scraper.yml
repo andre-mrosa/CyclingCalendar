@@ -20,6 +20,7 @@ on:
           - organizers
           - stopandgo
           - facts
+          - indexnow
 
 permissions:
   contents: read
@@ -50,7 +51,7 @@ jobs:
       - name: Instalar dependências
         run: npm ci
       - name: Executar recolha
-        if: inputs.scope != 'facts'
+        if: inputs.scope != 'facts' && inputs.scope != 'indexnow'
         env:
           SCRAPER_SCOPE: ${{ inputs.scope || (github.event.schedule == '10 5 1 * *' && 'organizers' || github.event.schedule == '10 1 * * 0-2,4-6' && 'stopandgo' || 'weekly') }}
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
@@ -64,3 +65,8 @@ jobs:
         env:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-race-facts.mjs
+      - name: Notificar o IndexNow das alterações públicas
+        if: ${{ !cancelled() }}
+        env:
+          SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
+        run: node maintenance/run-indexnow.mjs

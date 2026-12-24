@@ -105,7 +105,13 @@ function label(value, max = 180) {
 
 export function toPublicEvent(event) {
     if (!event || event.source?.includes('Quarentena')) return null;
-    const link = getPreferredEventLink(event.link, event.extraLinks) || originalEventUrl(event.link);
+    // Older FPC imports sometimes put an email or an incomplete hostname in
+    // the link column. Use the same safe source as the current FPC importer.
+    const fromFederation = event.source === 'FPC' && typeof event.id === 'string' && event.id.startsWith('fpc-') &&
+        typeof event.title === 'string' && typeof event.date === 'string' &&
+        event.id === 'fpc-' + event.title.replace(/\s+/g, '-').toLowerCase() + '-' + event.date.replace(/\s+/g, '-');
+    const link = getPreferredEventLink(event.link, event.extraLinks) || originalEventUrl(event.link) ||
+        (fromFederation ? 'https://www.fpciclismo.pt/calendario' : null);
     const title = label(event.title, 300);
     if (!link || !title) return null;
     let escaloes = event.escaloes;

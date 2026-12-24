@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { load } from 'cheerio';
 import { PUBLIC_PAGES, SITE_URL } from '../app/lib/seo.js';
+import { mergeEvents } from '../app/utils/mergeEvents.js';
 import { eventPath, eventIdFromSlug, DISCIPLINES, REGIONS, availableCollections } from '../app/lib/eventDiscovery.js';
 const base = process.env.SEO_TEST_URL || 'http://localhost:3102';
 const headers = { 'User-Agent': 'Googlebot' };
@@ -11,7 +12,14 @@ function assertSchemas($, path) {
     for (const element of $('script[type="application/ld+json"]').toArray()) {
         const data = JSON.parse($(element).html());
         const text = JSON.stringify(data);
-        assert.doesNotMatch(text, /"@type":"(?:SportsEvent|Offer|PerformingGroup|FAQPage)"|"(?:offers|performer|eventAttendanceMode|eventStatus)":/, path + ' unsupported schema');
+        assert.doesNotMatch(text, /"@type":"(?:Offer|PerformingGroup|FAQPage)"|"(?:offers|performer|eventAttendanceMode|eventStatus)":/, path + ' unsupported schema');
+        if (data.mainEntity?.['@type']==='SportsEvent') {
+            const race=data.mainEntity;
+            assert.equal(race.url, SITE_URL + path);
+            assert.ok($('article time').toArray().some(el=>$(el).attr('datetime')===race.startDate));
+            for (const value of [race.location.name, race.location.address.addressLocality, race.location.address.addressRegion])
+                assert.ok(value && $('article').text().includes(value));
+        }
     }
 }
 async function checkPage(path, title) {
@@ -25,8 +33,8 @@ async function checkPage(path, title) {
     assert.equal($('h1').length, 1, path + ' heading');
     assertSchemas($, path);
     if (path === '/') {
-        assert.match($('h1').text(), /Calendário de provas de ciclismo/);
-        assert.ok($('h3 a[href^="/provas/"]').length, 'Event links must be present without executing JavaScript');
+        assert.match($('h1').text(), /Calendário de provas/);
+        assert.ok($('article a[href^="/provas/"]').length, 'Event links must be present without executing JavaScript');
     }
     checked.push({ path, status: response.status });
     return $;
@@ -36,7 +44,7 @@ const api = await get('/api/events?years=all');
 assert.equal(api.status, 200);
 const catalogue = await api.json();
 assert.equal(catalogue.success, true);
-const events = catalogue.events;
+const events = mergeEvents(catalogue.events);
 assert.ok(events.length, 'Cannot validate discovery against an empty catalogue');
 const publicIds = new Map(events.map(event => [event.id, event]));
 const xmlResponse = await get('/sitemap.xml');
@@ -65,17 +73,31 @@ for (const [kind, collections] of [['modalidades', DISCIPLINES], ['regioes', REG
     }
 }
 const home = await checkPage('/');
-const visible = home('h3 a[href^="/provas/"]').map((_, el) => home(el).attr('href')).get();
+const visible = home('article a[href^="/provas/"]').map((_, el) => home(el).attr('href')).get();
 const special = events.filter(event => /[#/%ç]/i.test(event.id)).slice(0, 8).map(eventPath);
 const sample = [...new Set([...visible, ...special, ...eventUrls.filter((_, i) => i % Math.max(1, Math.floor(eventUrls.length / 8)) === 0).map(url => new URL(url).pathname)])];
 for (const path of sample) {
     const $ = await checkPage(path);
     assert.ok($('script[type="application/ld+json"]').toArray().some(el => JSON.parse($(el).html())['@type'] === 'WebPage'), path);
 }
+for (const id of ['fpc-4ª-resistência-btt-sanguedo-18-FEV-2024','fpc-iv-passeio-de-cicloturismo-freguesia-d’assunção-27-ABR-2025']) {
+    const restored = publicIds.get(id);
+    assert.ok(restored, id);
+    const old = await get('/events/' + encodeURIComponent(id), {redirect:'manual'});
+    assert.equal(old.status,308);
+    assert.equal(new URL(old.headers.get('location'),base).pathname,eventPath(restored));
+    const page = await checkPage(eventPath(restored));
+    assert.ok(page('a[href="https://www.fpciclismo.pt/calendario"]').length);
+}
+for(const region of ['oeste','algarve']) {
+    const path = eventPath({id:'cabreira-sao-silvestre-do-'+region+'-2026',title:'sao-silvestre-do-'+region});
+    assert.ok(!urls.includes(SITE_URL+path));
+    assert.equal((await get(path)).status,410);
+}
 for (const first of [events[0], events.find(event => event.id.includes('#')), events.find(event => event.id.includes('/'))].filter(Boolean)) {
     const legacy = await get('/events/' + encodeURIComponent(first.id), { redirect: 'manual' });
     assert.equal(legacy.status, 308, 'Legacy event URL: ' + first.id);
-    assert.ok(legacy.headers.get('location').endsWith(eventPath(first)));
+    assert.equal(new URL(legacy.headers.get('location'),base).pathname,eventPath(first));
 }
 const page2 = await checkPage('/modalidades/btt?pagina=2');
 assert.ok(page2('a[rel="prev"]').length);
@@ -103,7 +125,9 @@ for (const path of ['/agenda', '/favoritos', '/minhas-provas', '/definicoes', '/
 }
 const robotsResponse = await get('/robots.txt');
 assert.equal(robotsResponse.status, 200);
-assert.ok((await robotsResponse.text()).includes('Sitemap: ' + SITE_URL + '/sitemap.xml'));
+const rules = await robotsResponse.text();
+assert.ok(rules.includes('Sitemap: ' + SITE_URL + '/sitemap.xml'));
+assert.doesNotMatch(rules,/^Host:/mi);
 for (const path of ['/logo.svg', '/favicon.ico', '/icon.png', '/apple-icon.png', '/icon-192x192.png', '/icon-512x512.png', '/brand-maskable.png']) {
     const response = await get(path);
     assert.equal(response.status, 200, path);

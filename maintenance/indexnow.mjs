@@ -1,0 +1,65 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { SITE_URL, eventPageStructuredData } from '../app/lib/seo.js';
+import { eventPath } from '../app/lib/eventDiscovery.js';
+import { mergeEvents } from '../app/utils/mergeEvents.js';
+import { activeFacts } from '../app/utils/raceFacts.js';
+import { lisbonWallClock } from '../app/utils/planning.js';
+
+const stateId = 'operational-indexnow-v1';
+const publicKey = '27074e9dde924f3b85b451df2d027267';
+const keyPath = '/' + publicKey + '.txt';
+const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('base64url');
+const safePath = path => /^\/provas\/[a-z0-9-]+~[A-Za-z0-9_-]+$/.test(path);
+
+// Hash only the public fields that affect the page. A new fetch timestamp
+// alone is not a content change. Store no personal or unpublished data.
+export function indexSnapshot(rows, today) {
+    return new Map(mergeEvents(rows).map(event => {
+        const { title,date,sortDate,distrito,regiao,tag,ambito,licenca,escaloes,source,link,
+            registrationOpensAt,registrationClosesAt } = event;
+        return [eventPath(event),digest([title,date,sortDate,distrito,regiao,tag,ambito,licenca,escaloes,source,link,
+            registrationOpensAt,registrationClosesAt,activeFacts(event,today)])];
+    }));
+}
+
+export async function notifyIndexNow(db, rows, { send = fetch, today = lisbonWallClock().slice(0,10) } = {}) {
+    const current = indexSnapshot(rows,today);
+    if (!current.size) throw Error('Empty catalogue');
+    const saved = await db.systemLog.findUnique({where:{id:stateId},select:{details:true}});
+    const previous = saved && new Map(JSON.parse(gunzipSync(Buffer.from(saved.details,'base64'),
+        {maxOutputLength:8*1024*1024}).toString()));
+    const changes = new Set();
+    if (previous) {
+        for (const [path,hash] of current) if (previous.get(path)!==hash) changes.add(path);
+        for (const path of previous.keys()) if (!current.has(path)) changes.add(path);
+        if (!changes.size) return { submitted:0, events:current.size };
+    } else {
+        // Bootstrap with selected pages changed in this release, never the entire archive.
+        for (const event of rows) {
+            const path = eventPath(event);
+            if (current.has(path) && (eventPageStructuredData(event).mainEntity ||
+                /^fpc-(?:4ª-resistência-btt-sanguedo-18-FEV-2024|iv-passeio-de-cicloturismo-freguesia-d’assunção-27-ABR-2025)$/.test(event.id))) changes.add(path);
+        }
+        for (const region of ['oeste','algarve']) changes.add(eventPath({
+            id:'cabreira-sao-silvestre-do-'+region+'-2026',title:'sao-silvestre-do-'+region
+        }));
+    }
+    if (![...changes].every(safePath)) throw Error('Invalid public path');
+    const urlList = ['/', '/calendarios', ...changes].map(path=>SITE_URL+path);
+    if (urlList.length>10000) throw Error('IndexNow batch limit exceeded');
+    const key = (await readFile(new URL('../public'+keyPath,import.meta.url),'utf8')).trim();
+    if (key!==publicKey) throw Error('Missing IndexNow verification');
+    const response = await send('https://api.indexnow.org/indexnow',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{'Content-Type':'application/json; charset=utf-8'},
+        body:JSON.stringify({host:new URL(SITE_URL).hostname,key,keyLocation:SITE_URL+keyPath,urlList})
+    });
+    if (![200,202].includes(response.status)) throw Error('IndexNow HTTP '+response.status);
+    // Persist only after acceptance so a failure retries on the next scheduled run.
+    const record = { level:'INFO',source:'SYSTEM',message:'IndexNow public URL fingerprints',
+        details:gzipSync(JSON.stringify([...current])).toString('base64'), createdAt:new Date() };
+    await db.systemLog.upsert({where:{id:stateId},create:{id:stateId,...record},update:record});
+    return { submitted:urlList.length, status:response.status, events:current.size };
+}

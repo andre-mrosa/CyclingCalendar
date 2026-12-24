@@ -4,7 +4,7 @@ import {DISCIPLINES,REGIONS,availableCollections,collectionPath} from '../lib/ev
 import {availableMonths} from '../lib/calendarMonths';
 import {pageMetadata} from '../lib/seo';
 export const revalidate=900;
-export const metadata=pageMetadata('/calendarios','Explorar calendários de ciclismo por modalidade e mês | Cycling Calendar','Encontra provas por modalidade, classificação regional e mês, com datas publicadas e ligações às fontes.');
+export const metadata=pageMetadata('/calendarios','Ciclismo por modalidade e mês | Cycling Calendar','Explora o calendário de ciclismo por mês, modalidade e classificação regional. Consulta datas, escalões disponíveis e ligações às fontes de cada prova.');
 export default async function Page(){
     const events=await getDiscoveryEvents();
     const groups=[['Por modalidade','modalidades',availableCollections(events,DISCIPLINES)],['Por classificação regional','regioes',availableCollections(events,REGIONS)],['Por mês','meses',availableMonths(events)]];

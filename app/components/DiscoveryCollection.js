@@ -49,9 +49,13 @@ const loadCollectionForRequest = cache(async (kind, slug, modalidade, regiao, me
 });
 export function collectionMetadata(data) {
     const { collection, path, page, count,suffix } = data;
-    const title = `${collection.name} — Calendário de provas${page > 1 ? ` · Página ${page}` : ''} | Cycling Calendar`;
+    const label = `${collection.name}${page > 1 ? ` · Pág. ${page}` : ''}`;
+    const title = label.length <= 36 ? label + ' — Provas | Cycling Calendar' : label;
+    const description = collection.intro.length < 115
+        ? collection.intro + ' Consulta a ficha de cada prova para verificar datas e condições de participação na fonte.'
+        : collection.intro;
     const query=new URLSearchParams(suffix);if(page>1)query.set('pagina',String(page));
-    return { ...pageMetadata(path + (query.size ? '?'+query : ''), title, collection.intro),
+    return { ...pageMetadata(path + (query.size ? '?'+query : ''), title, description),
         ...(!count ? { robots: { index: false, follow: true } } : {}) };
 }
 export default function DiscoveryCollection({ data }) {

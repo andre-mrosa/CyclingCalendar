@@ -7,6 +7,5 @@ export default function robots() {
             disallow: ['/api/', '/admin/'],
         },
         sitemap: SITE_URL + '/sitemap.xml',
-        host: SITE_URL,
     };
 }

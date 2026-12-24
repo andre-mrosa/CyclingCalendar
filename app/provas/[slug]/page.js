@@ -2,8 +2,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getPublicEvent, getUpcomingCatalogue } from '../../lib/getPublicCalendarEvents';
 import { eventIdFromSlug, eventPath } from '../../lib/eventDiscovery';
-import { SITE_URL, pageMetadata, eventDescription, eventPageStructuredData, jsonLd } from '../../lib/seo';
-import { eventDateDisplay } from '../../utils/eventDateDisplay';
+import { SITE_URL, pageMetadata, eventMetaTitle, eventDescription, eventPageStructuredData, jsonLd } from '../../lib/seo';
 import EventDetail from '../../components/EventDetail';
 import { upcomingRelatedEvents, withCalendarAliases } from '../../utils/calendarInterface';
 import { lisbonWallClock } from '../../utils/planning';
@@ -16,11 +15,14 @@ async function resolveEvent(params) {
     const event = id && await getPublicEvent(id);
     if (!event) notFound();
     if (eventPath(event) !== '/provas/' + slug) permanentRedirect(eventPath(event));
-    return withCalendarAliases(event, await readUpcoming());
+    const catalogue = await readUpcoming();
+    return withCalendarAliases(event, catalogue);
 }
 export async function generateMetadata({ params }) {
     const event = await resolveEvent(params);
-    return pageMetadata(eventPath(event), `${event.title} — ${eventDateDisplay(event).start ? event.date : 'Data por confirmar'} | Cycling Calendar`, eventDescription(event));
+    // Keep source links usable while pointing crawlers to the edition listed in the sitemap.
+    const primary = (await readUpcoming()).find(row => row._allIds?.includes(event.id));
+    return pageMetadata(eventPath(primary || event), eventMetaTitle(event), eventDescription(event));
 }
 export default async function EventPage({ params }) {
     const event = await resolveEvent(params);

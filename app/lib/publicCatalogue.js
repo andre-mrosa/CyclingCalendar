@@ -11,8 +11,8 @@ import { PUBLIC_PAGES } from './seo.js';
 // Version the format and the public-field allowlist together. Store only projected
 // public facts in private operational rows, excluded from the log viewer/cleanup.
 const key = name => 'operational-catalogue-v1-' + name;
-// Invalidate projections that still include the race office in race dates.
-const stamp = (name, version) => 'race-day-v3:' + name + ':' + version;
+// Invalidate projections that omitted FPC archive entries with malformed links.
+const stamp = (name, version) => 'public-links-v4:' + name + ':' + version;
 async function revision(db) {
     // PostgreSQL row versions include edits, removals and quarantine transitions,
     // even for an administrative edit that doesn't update the timestamp.

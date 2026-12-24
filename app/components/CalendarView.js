@@ -20,6 +20,7 @@ import { useMyEvents } from '../hooks/useMyEvents';
 import { myEventsText } from '../i18n/myEventsCopy';
 import { interfaceText } from '../i18n/interfaceCopy';
 import { calendarResults, nextPersonalEvent, publishedLocationOptions } from '../utils/calendarInterface';
+import CalendarLoading from './CalendarLoading';
 import { saveOfflineCatalogue } from '../utils/offlineSnapshot';
 import {calendarMilestones,filterCalendarMilestones,milestoneText,milestoneLabel,milestoneCount} from '../utils/calendarMilestones';
 import { fetchJsonDeadline } from '../utils/fetchJsonDeadline';
@@ -336,6 +337,7 @@ export default function CalendarView({
     const filterCount = [Object.values(limits).some(n=>n!=null),selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, quickPeriod, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), !browsingMonth && explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
     const hasFilters = filterCount > 0 || searchTerm || selectedDay || quickPeriod || (!browsingMonth && pastEventsFilter !== defaultPastEventsFilter);
 
+    const showMonthNavigation = Boolean(selectedMonth) || viewMode === 'calendar';
     const previousMonth = shiftMonth(calendarMonth, -1);
     const nextMonth = shiftMonth(calendarMonth, 1);
     const monthLabel = month => formatMonthHeading(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, language) + ' ' + month.slice(0, 4);
@@ -715,7 +717,7 @@ export default function CalendarView({
             </Sheet>}
             <div className={layout.workspace} data-split={showPreview && viewMode === 'list'}>
                 <section ref={feedRef} className={layout.feed} aria-label={pageTitle}>
-                    {(selectedMonth || viewMode === 'calendar') && <div className={layout.pager}>
+                    {showMonthNavigation && <div className={layout.pager}>
                         <button type="button" aria-label={t('ui_previous_month')} onClick={() => browseMonth(previousMonth)}><ChevronLeft size={18} /></button>
                         <h2 ref={monthHeadingRef} tabIndex={-1} aria-live="polite">{monthLabel(calendarMonth)}</h2>
                         <button type="button" aria-label={t('ui_next_month')} onClick={() => browseMonth(nextMonth)}><ChevronRight size={18} /></button>
@@ -749,12 +751,7 @@ export default function CalendarView({
                 <FavoriteChanges events={events} favorites={favorites} ready={Array.isArray(fetchedEvents) && !error && !isOffline} onSelect={setSelectedEvent} />
                 {filterByFavorites && <FavoriteSubscription />}
                 {(filterByAgenda || filterByFavorites) && !isInitialLoading && <AgendaOverview mode={filterByAgenda ? "agenda" : "favorites"} events={events.filter(event => filterByAgenda ? isMarked(event.id, 'event', event._allIds || []) : favorites.includes(event.id) || event._allIds?.some(id => favorites.includes(id)))} onSelect={setSelectedEvent} />}
-                {isInitialLoading && (
-                    <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                        <div className="w-8 h-8 border-4 border-line border-t-brand rounded-full animate-spin mb-4"></div>
-                        <p>{t('action_loading_events')}</p>
-                    </div>
-                )}
+                {isInitialLoading && <CalendarLoading />}
                 {!isInitialLoading && error && events.length === 0 && (
                     <div className={styles.empty} role="alert">
                         <AlertTriangle size={28} aria-hidden="true" />
@@ -830,7 +827,7 @@ export default function CalendarView({
                         )}
                     </>
                 )}
-                {!isInitialLoading && (!error || events.length > 0) && (
+                {showMonthNavigation && !isInitialLoading && (!error || events.length > 0) && (
                     <nav className={styles.monthPager} aria-label={t('ui_month_calendar')}>
                         <button type="button" onClick={() => browseMonth(previousMonth, true)}>
                             <ChevronLeft size={19} aria-hidden="true" />
