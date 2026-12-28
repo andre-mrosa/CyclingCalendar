@@ -2,14 +2,29 @@ import { federationIdentities, matchesFederation, startSources } from '../app/li
 import { withRaceDay } from '../app/lib/merging/raceWeekend.js';
 import { eventDateDisplay } from '../app/utils/eventDateDisplay.js';
 import { validDay } from '../app/utils/raceFacts.js';
+import { references } from '../app/lib/editionReferences.js';
 
 // Direct, individually reviewed organizer pages only. Neither external links
 // from FPC nor links submitted by users are used as network destinations.
 export const organizerPages = [
+    ...Object.entries(references).filter(([,ref])=>ref.check).map(([parser,ref])=>({parser,...ref})),
     { parser:'figueira', url:'https://figueirachampionsclassic.com/roadbook' },
     { parser:'gravel114', day:startSources.gravel114.day, url:startSources.gravel114.url,
         secondUrl:startSources.gravel114.programme },
 ];
+
+// Only verify which edition the announcement describes. A route mentioned
+// in an old photo caption, or the dates of a different round, prove nothing.
+export function confirmsReference(key,{title,text}){
+    if(/(?:verschoben|abgesagt|cancelamento|adiamento|rescheduled|moved to|date change)/iu.test(text))return false;
+    if(key==='algarveTour')return title.endsWith('Volta ao Algarve') &&
+        !!unique(text,/A 53\.ª Volta ao Algarve realiza-se de 17 a 21 de fevereiro de 2027\./giu) &&
+        !!unique(text,/entre 17 e 21 de fevereiro de 2027/giu);
+    if(key==='ixs')return title==='iXS Downhill Cup - Preview Race Calendar 2027' &&
+        !!unique(text,/EDC Race Calendar 2027 - iXS European Downhill Cup EDC #1 Santiago de Besteiros/giu) &&
+        !!unique(text,/the event will take place in Santiago de Besteiros, Portugal/giu);
+    return false;
+}
 
 export function federationPlan(rows, sources, today) {
     const candidates = rows.map(withRaceDay).filter(r => r.source?.split(/,\s*/).includes('FPC') &&

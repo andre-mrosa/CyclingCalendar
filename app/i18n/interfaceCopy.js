@@ -35,6 +35,8 @@ const copy = {
     sourceIntro: ['Confirma os detalhes no organizador.', 'Confirm details with the organiser.', 'Confirma los detalles con el organizador.', 'Confirmez les détails auprès de l’organisateur.'],
     sourceAction: ['Ver detalhes e inscrições', 'View details and registration', 'Ver detalles e inscripciones', 'Détails et inscriptions'],
     organiserSite: ['Site do organizador', 'Organiser website', 'Sitio del organizador', 'Site de l’organisateur'],
+    editionInfo: ['Sobre esta edição', 'About this edition', 'Sobre esta edición', 'Sur cette édition'],
+    federationCalendar: ['Calendário da FPC', 'FPC calendar', 'Calendario de la FPC', 'Calendrier de la FPC'],
     stateHint: ['Estado definido por ti. Não efetua nem confirma uma inscrição.', 'You set this status. It does not register you or confirm a registration.', 'Estado definido por ti. No realiza ni confirma una inscripción.', 'Statut défini par vous. Il n’effectue ni ne confirme une inscription.'],
     yourStatus: ['O teu estado', 'Your status', 'Tu estado', 'Votre statut'],
     aboutEvent: ['Sobre a prova', 'About the event', 'Sobre la prueba', 'À propos de l’épreuve'],

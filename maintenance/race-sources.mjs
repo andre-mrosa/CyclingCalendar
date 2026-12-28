@@ -84,7 +84,7 @@ export async function collectRaceFacts(db,manifest,{now=new Date(),read=readPubl
         const event=await db.event.findUnique({where:{id:row.eventId},select:{
             id:true,title:true,date:true,sortDate:true,source:true,temporalEvidence:true,updatedAt:true,raceFacts:true}});
         if(!event||event.source.includes('Quarentena')||eventDateDisplay(event).start!==row.day||isCancelled(event)||
-           event.raceFacts?.origin==='organizer'||Date.parse(event.raceFacts?.checkedAt)>now.getTime()-6*86400000){
+           event.raceFacts?.origin==='organizer'||(!event.raceFacts?.referenceOnly&&Date.parse(event.raceFacts?.checkedAt)>now.getTime()-6*86400000)){
             summary.skipped++;continue;
         }
         if(seen.has(host))await new Promise(r=>setTimeout(r,2500));

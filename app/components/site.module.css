@@ -579,6 +579,9 @@
 .detailActions > p { color: var(--site-muted); font-size: 12px; line-height: 1.7; }
 .detailActions > .primaryButton { min-height: 44px; padding: 10px 12px; gap: 7px; margin-top: 16px; font-size: 13px; text-align: center; }
 .detailActions > small { color: var(--site-muted); margin-top: 7px; font-size: 10px; text-align: center; overflow-wrap: anywhere; }
+.editionLink { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:14px; padding:10px 12px; border:1px solid var(--site-line); border-radius:8px; font-size:13px; font-weight:600; color:inherit; text-decoration:none; }
+.editionLink small { display:block; margin-top:3px; font-size:11px; font-weight:400; color:var(--site-muted); overflow-wrap:anywhere; }
+.editionLink:hover, .editionLink:focus-visible { border-color:currentColor; }
 .detailActions hr { border: 0; border-top: 1px solid var(--site-line); margin: 22px 0; }
 .detailActions > span { width: 100%; }
 .detailActions > span > :is(select,button) { width: 100%; max-width: none; }

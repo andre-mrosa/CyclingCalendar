@@ -21,7 +21,11 @@ try {
         'Período | Edições | SportsEvent | Com rua ou praça | Sem dia | Sem local | Local insuficiente ou outra exclusão',
         '---|---:|---:|---:|---:|---:|---:',
         line('Em curso e futuras',upcoming),line('Total com arquivo',all),'',
-        'A coluna SportsEvent mede as fichas com marcação, independentemente da indexação pelo Google.', ''
+        'A coluna SportsEvent mede as fichas com marcação, independentemente da indexação pelo Google.', '',
+        '### Ligações adicionais por edição', '',
+        upcoming.fpc+' edições FPC · '+upcoming.references+' referências adicionais · '+upcoming.checkedLinks+' anúncios verificados automaticamente · '+
+        (upcoming.references-upcoming.checkedLinks)+' ligações de revisão editorial.', '',
+        'Uma ligação ao anúncio não confirma o local exato, as distâncias ou o preço.', ''
     ].join('\n');
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);

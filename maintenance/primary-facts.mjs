@@ -7,7 +7,7 @@ import {projectRaceFacts} from '../app/utils/raceFacts.js';
 import {parsers,primaryPage} from './primary-parsers.mjs';
 import {checks} from './reviewed-routes.mjs';
 import {federationIdentities,startSources} from '../app/lib/federationMatch.js';
-import {federationPlan,organizerPages,roadbook,startConfirmed} from './fpc-organizers.mjs';
+import {federationPlan,organizerPages,roadbook,startConfirmed,confirmsReference} from './fpc-organizers.mjs';
 
 // A closed list of event pages, distinct from licensed bulk sources. Never
 // derive new URLs from scraped links, the event table or user submissions.
@@ -72,6 +72,10 @@ export function accessPolicy(robots,path){
         if(/^content-signal\s*:/i.test(line))return deny('política de utilização requer revisão');
         const rule=line.match(/^disallow\s*:\s*(.*)$/i);
         if(!rule)return deny('diretiva não reconhecida');
+        // A substring rule such as /*controller=...* applies to the export
+        // endpoint, not every article. Complex or encoded rules stay closed.
+        const substring=rule[1].match(/^\/\*([a-z0-9_=-]+)\*$/i);
+        if(substring && !path.includes('%') && !path.toLowerCase().includes(substring[1].toLowerCase()))continue;
         const prefix=rule[1].split(/[*$%]/)[0];
         if(rule[1]&&path.toLowerCase().startsWith(prefix.toLowerCase()))return deny('Disallow aplicável ao endereço');
     }
@@ -154,6 +158,10 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             report('skipped','datas diferentes');continue;
         }
         const prior=event.raceFacts;
+        if(source.check&&prior&&!(prior.referenceOnly&&prior.federationKey===parser)&&
+            !(prior.origin==='withheld'&&prior.federationKey===parser)){
+            report('skipped','preservados os dados já existentes');continue;
+        }
         if(cross&&prior?.sourceUrl&&prior.sourceUrl!==url){
             report('skipped','outra fonte já associada');continue;
         }
@@ -164,12 +172,13 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             if(prior.origin==='primary')stats.recent++;
             report('skipped','já consultada esta semana');continue;
         }
-        let data,startKey;
+        let data,startKey,referenceOnly=false;
         try{
             // Check the supporting regulation first when access is uncertain.
             const extra=secondUrl?await page(secondUrl):null;
             const main=await page(url);
-            if(parser==='figueira')data=roadbook(main,day);
+            if(source.check)referenceOnly=confirmsReference(parser,main);
+            else if(parser==='figueira')data=roadbook(main,day);
             else if(parser!=='gravel114')data=parsers[parser](main,extra,today);
             if(cross&&startConfirmed(parser,main,extra))startKey=parser;
         }catch(error){
@@ -177,7 +186,7 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             report('rejected',error.message);
             if(cross&&error instanceof PageNotice&&prior?.federationKey===parser&&!preview){
                 const result=await db.event.updateMany({where:{id:event.id,updatedAt:event.updatedAt},
-                    data:{raceFacts:{origin:'withheld',day,checkedAt:now.toISOString()}}});
+                    data:{raceFacts:{origin:'withheld',day,checkedAt:now.toISOString(),federationKey:parser}}});
                 stats.updated+=result.count;
             }
             continue;
@@ -185,6 +194,7 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
         const checkedAt=now.toISOString();
         const base={version:1,origin:'primary',checkedAt,day,validThrough:day};
         let facts=data&&projectRaceFacts({...data,...base},day,url,secondUrl);
+        if(referenceOnly)facts={...base,sourceUrl:url,referenceOnly:true};
         if(startKey==='gravel114')facts={...base,sourceUrl:url,secondUrl,routes:[],fees:[]};
         if(cross&&facts){facts.federationKey=parser;facts.endDay=end||day;}
         if(facts&&startKey){facts.startKey=startKey;stats.fpc.starts++;}
@@ -193,13 +203,13 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             if(!prior)continue;
         }else{
             if(cross)stats.fpc.confirmed++;
-            report('confirmed',(startKey?'partida confirmada · ':'')+facts.routes.length+' distâncias · '+facts.routes.filter(r=>r.gainM!=null).length+
+            report('confirmed',referenceOnly?'anúncio da edição, sem métricas':(startKey?'partida confirmada · ':'')+facts.routes.length+' distâncias · '+facts.routes.filter(r=>r.gainM!=null).length+
                 ' D+ · '+(facts.fees.length+(facts.quote?.fpcCents?2:Number(!!facts.quote)))+' tarifas');
         }
         if(preview)continue;
         // A readable page that no longer confirms this edition must not cause
         // the one-time editorial import to resurrect obsolete numbers.
-        const raceFacts=facts||{origin:'withheld',day,checkedAt};
+        const raceFacts=facts||{origin:'withheld',day,checkedAt,...(cross&&{federationKey:parser})};
         const saved=await db.event.updateMany({where:{id:event.id,updatedAt:event.updatedAt},data:{raceFacts}});
         if(!saved.count)stats.details.push(parser+' · edição alterada em simultâneo, sem gravação');
         stats.updated+=saved.count;

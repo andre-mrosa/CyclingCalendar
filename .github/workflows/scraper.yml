@@ -52,7 +52,7 @@ jobs:
         run: npm ci
       - name: Verificar identificação das provas e locais publicados
         id: venue_tests
-        run: node --test tests/published-venue.test.mjs tests/seo-publication.test.mjs
+        run: node --test tests/published-venue.test.mjs tests/seo-publication.test.mjs tests/edition-references.test.mjs
       - name: Executar recolha
         if: inputs.scope != 'facts' && inputs.scope != 'indexnow'
         env:

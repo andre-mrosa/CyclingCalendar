@@ -5,6 +5,18 @@ import { isCancelled } from '../utils/planning.js';
 // Reviewed identities. Use only explicit aliases, never fuzzy name similarity,
 // neighbouring dates or an address derived from the organizer's headquarters.
 export const federationIdentities = {
+    penafiel: {names:['Campeonato Nacional de Ciclocrosse'],town:'Penafiel',tag:'Ciclocrosse'},
+    albufeira: {names:['Racenature Albufeira'],town:'Albufeira',tag:'BTT'},
+    algarveGF: {names:['Algarve Granfondo'],town:'Lagos',tag:'Granfondo'},
+    leiriaGF: {names:['Granfondo Leiria Region - Terras de Sicó'],town:'Pombal',tag:'Granfondo'},
+    torres: {names:['Granfondo Torres Vedras'],town:'Torres Vedras',tag:'Granfondo'},
+    tomar: {names:['Granfondo Médio Tejo','Grandfondo Médio Tejo'],town:'Tomar',tag:'Granfondo'},
+    paredes: {names:['Granfondo Paredes'],town:'Paredes',tag:'Granfondo'},
+    redondo: {names:['Granfondo Serra D’ossa'],town:'Redondo',tag:'Granfondo'},
+    arrabida: {names:['Troféu Internacional da Arrábida'],town:'Arrábida',tag:'Estrada'},
+    anadia: {names:['Campeonato Europeu de Pista - Sub19 e Sub23'],town:'Anadia',tag:'Pista'},
+    algarveTour: {names:['Volta ao Algarve em Bicicleta'],town:'Algarve',tag:'Estrada'},
+    ixs: {names:['iXS European Downhill Cup - Santiago de Besteiros'],town:'Bike Park Monte de São Marcos, Santiago de Besteiros',tag:'BTT DHI / DHU'},
     figueira: { names:['Figueira Champions Classic'], town:'Figueira da Foz', tag:'Estrada' },
     gravel114: { names:['114 Gravel Race'], town:'Elvas', tag:'Gravel' },
     viana: { names:['Viana Granfondo','Viana Granfondo by KTM'], town:'Viana do Castelo', tag:'Granfondo' },

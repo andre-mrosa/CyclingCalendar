@@ -6,6 +6,7 @@ import { SITE_URL, pageMetadata, eventMetaTitle, eventDescription, eventPageStru
 import EventDetail from '../../components/EventDetail';
 import { upcomingRelatedEvents, withCalendarAliases } from '../../utils/calendarInterface';
 import { lisbonWallClock } from '../../utils/planning';
+import { editionReference } from '../../lib/editionReferences';
 export const revalidate = 900;
 const readUpcoming = cache(getUpcomingCatalogue);
 export function generateStaticParams() { return []; }
@@ -35,6 +36,6 @@ export default async function EventPage({ params }) {
     return <>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(eventPageStructuredData(event)) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumb) }} />
-        <EventDetail event={JSON.parse(JSON.stringify(event))} related={JSON.parse(JSON.stringify(related))} />
+        <EventDetail event={JSON.parse(JSON.stringify({...event,officialReference:editionReference(event)}))} related={JSON.parse(JSON.stringify(related))} />
     </>;
 }

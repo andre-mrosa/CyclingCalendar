@@ -109,7 +109,7 @@ test('coverage reports distinguish future events, street addresses and archive e
         {...fpc,id:'b',date:'10 JAN 2025',sortDate:'2025-01-10',distrito:'Centro Desportivo do Jamor, Cruz Quebrada'},
         {...race,id:'c',date:'15 JAN 2027',sortDate:'2027-01-15',distrito:'Maia, Portugal'}];
     const stats=venueCoverage(rows,'2026-12-24');
-    assert.deepEqual(stats.all,{total:3,marked:2,withStreet:1,missingDay:0,missingPlace:0,other:1});
+    assert.deepEqual(stats.all,{total:3,marked:2,withStreet:1,missingDay:0,missingPlace:0,other:1,fpc:1,references:0,checkedLinks:0});
     assert.equal(stats.upcoming.marked,1);
     assert.equal(stats.upcoming.total,2);
 });

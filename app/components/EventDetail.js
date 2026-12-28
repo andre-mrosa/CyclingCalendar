@@ -38,6 +38,7 @@ export default function EventDetail({ event, related = [] }) {
     const location = formatEventLocation(event);
     const sourceLink = originalEventUrl(event.link);
     const startLink = originalEventUrl(event.startSource);
+    const reference = originalEventUrl(event.officialReference);
     const sourceHost = sourceLink ? new URL(sourceLink).hostname.replace(/^www\./, '') : '';
     const inCalendar = collection.isMarked(event.id, 'event', event._allIds || []);
     const status = collection.statusFor(event);
@@ -80,7 +81,11 @@ export default function EventDetail({ event, related = [] }) {
             </div>
             <aside className={styles.detailActions} aria-label={personalText('status')}>
                 <h2>{ui('nextStart')}</h2><p>{ui('sourceIntro')}</p>
-                {sourceLink && <><a href={sourceLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>{ui('sourceAction')}<ArrowUpRight size={16} aria-hidden="true" /></a><small>{ui('organiserSite')} · {sourceHost}</small></>}
+                {sourceLink && <><a href={sourceLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>{sourceHost==='fpciclismo.pt' ? ui('federationCalendar') : ui('sourceAction')}<ArrowUpRight size={16} aria-hidden="true" /></a><small>{ui('source')} · {sourceHost}</small></>}
+                {reference && <a className={styles.editionLink} href={reference} target="_blank" rel="noopener noreferrer">
+                    <span>{ui('editionInfo')}<small>{new URL(reference).hostname.replace(/^www\./,'')}</small></span>
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                </a>}
                 {startLink && startLink !== event.raceFacts?.sourceUrl &&
                     <a href={startLink} target="_blank" rel="noopener noreferrer">{ui('source')} · {new URL(startLink).hostname} <ArrowUpRight size={14} aria-hidden="true" /></a>}
                 <hr />

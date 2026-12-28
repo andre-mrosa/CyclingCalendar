@@ -44,6 +44,10 @@ export function publicVenue(event) {
         // The FPC locality column also includes venues in parentheses.
         const match = source === 'FPC' && raw.match(/^([^(),]+?)\s+\(([^(),]+)\)$/u);
         if (match) [,town,name] = match;
+        else if(source==='FPC' && raw==='Velódromo Nacional, Sangalhos, Anadia'){
+            town=parts.slice(1).join(', ');
+            region=undefined;
+        }
         else if (parts.length !== 2) return null;
     } else {
         if (source !== 'Apedalar' || !district.test(parts.at(-1))) return null;

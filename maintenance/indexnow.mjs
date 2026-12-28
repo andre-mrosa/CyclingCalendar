@@ -7,6 +7,7 @@ import { mergeEvents } from '../app/utils/mergeEvents.js';
 import { activeFacts } from '../app/utils/raceFacts.js';
 import { lisbonWallClock } from '../app/utils/planning.js';
 import { eventDateDisplay } from '../app/utils/eventDateDisplay.js';
+import { editionReference } from '../app/lib/editionReferences.js';
 
 const stateId = 'operational-indexnow-v1';
 const publicKey = '27074e9dde924f3b85b451df2d027267';
@@ -25,6 +26,8 @@ export function indexSnapshot(rows, today, editions = mergeEvents(rows)) {
             registrationOpensAt,registrationClosesAt,activeFacts(event,today)];
         // Keep the existing hashes of pages without structured event data.
         // The detail page uses the primary source's venue, never a sibling's.
+        const ref = editionReference(records.get(event.id));
+        if (ref) fields.push(ref);
         const entity = eventPageStructuredData(records.get(event.id)).mainEntity;
         if (entity) fields.push(entity);
         return [eventPath(event),digest(fields)];
@@ -33,7 +36,7 @@ export function indexSnapshot(rows, today, editions = mergeEvents(rows)) {
 
 export function venueCoverage(rows, today, editions = mergeEvents(rows)) {
     const records = new Map(rows.map(row => [row.id,row]));
-    const counters = () => ({total:0, marked:0, withStreet:0, missingDay:0, missingPlace:0, other:0});
+    const counters = () => ({total:0, marked:0, withStreet:0, missingDay:0, missingPlace:0, other:0, fpc:0, references:0, checkedLinks:0});
     const all = counters(), upcoming = counters();
     for (const edition of editions) {
         const row = records.get(edition.id);
@@ -42,6 +45,11 @@ export function venueCoverage(rows, today, editions = mergeEvents(rows)) {
         const future = (dates.end || dates.periodEnd) >= today;
         for (const counts of future ? [all, upcoming] : [all]) {
             counts.total++;
+            if(edition.source?.split(/,\s*/).includes('FPC'))counts.fpc++;
+            if(editionReference(row)){
+                counts.references++;
+                if(row.reviewedReference)counts.checkedLinks++;
+            }
             if (entity) {
                 counts.marked++;
                 if (entity.location.address.streetAddress) counts.withStreet++;

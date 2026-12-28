@@ -7,6 +7,7 @@ import {projectRaceFacts} from '../utils/raceFacts.js';
 import {eventDateDisplay} from '../utils/eventDateDisplay.js';
 import {isCancelled,lisbonWallClock} from '../utils/planning.js';
 import {confirmedStart,matchesFederation} from './federationMatch.js';
+import {references,reviewedVenue} from './editionReferences.js';
 export const PUBLIC_EVENT_SELECT = Object.freeze(Object.fromEntries([
     'id', 'title', 'date', 'sortDate', 'tag', 'ambito', 'escaloes', 'licenca',
     'regiao', 'distrito', 'source', 'link', 'registrationOpensAt', 'registrationClosesAt',
@@ -138,9 +139,16 @@ export function toPublicEvent(event) {
         result.registrationClosesAt = event.registrationClosesAt instanceof Date ? event.registrationClosesAt.toISOString() : event.registrationClosesAt;
     }
     const row=withRaceDay(result);
+    const venue=event.raceFacts?.origin==='organizer'?null:reviewedVenue(row);
+    if(venue)row.distrito=venue;
     if(event.raceFacts&&!isCancelled(row)){
         const key=event.raceFacts.federationKey;
         if(key&&!matchesFederation(row,key,event.raceFacts.day,event.raceFacts.endDay))return row;
+        if(event.raceFacts.origin==='primary' && event.raceFacts.version===1 &&
+            event.raceFacts.referenceOnly===true && references[key]?.check && event.raceFacts.sourceUrl===references[key].url){
+            const age=Date.now()-Date.parse(event.raceFacts.checkedAt);
+            if(age>=0 && age<9*86400000)row.reviewedReference={key,checkedAt:new Date(event.raceFacts.checkedAt).toISOString()};
+        }
         const facts=projectRaceFacts(event.raceFacts,eventDateDisplay(row).start,originalEventUrl(event.raceFacts.sourceUrl),
             originalEventUrl(event.raceFacts.secondUrl));
         if(facts)row.raceFacts=facts;
