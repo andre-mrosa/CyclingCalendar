@@ -37,6 +37,7 @@ export default function EventDetail({ event, related = [] }) {
     const dates = eventDateDisplay(event);
     const location = formatEventLocation(event);
     const sourceLink = originalEventUrl(event.link);
+    const startLink = originalEventUrl(event.startSource);
     const sourceHost = sourceLink ? new URL(sourceLink).hostname.replace(/^www\./, '') : '';
     const inCalendar = collection.isMarked(event.id, 'event', event._allIds || []);
     const status = collection.statusFor(event);
@@ -80,6 +81,8 @@ export default function EventDetail({ event, related = [] }) {
             <aside className={styles.detailActions} aria-label={personalText('status')}>
                 <h2>{ui('nextStart')}</h2><p>{ui('sourceIntro')}</p>
                 {sourceLink && <><a href={sourceLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>{ui('sourceAction')}<ArrowUpRight size={16} aria-hidden="true" /></a><small>{ui('organiserSite')} · {sourceHost}</small></>}
+                {startLink && startLink !== event.raceFacts?.sourceUrl &&
+                    <a href={startLink} target="_blank" rel="noopener noreferrer">{ui('source')} · {new URL(startLink).hostname} <ArrowUpRight size={14} aria-hidden="true" /></a>}
                 <hr />
                 <RegistrationBadge collection={collection} event={event} />
                 {status && <p className={styles.detailStateLabel}>{ui('yourStatus')}</p>}

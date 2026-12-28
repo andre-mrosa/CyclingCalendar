@@ -39,6 +39,7 @@ export function publicVenue(event) {
         [name,road,town] = parts;
         region = undefined;
     } else if (source === 'FPC' || source === 'Cabreira' ||
+        (source === 'Stop and Go' && event.startSource==='https://bikeservice.pt/event/viana-granfondo/regulamento-viana/') ||
         (source === 'Stop and Go' && event.source.split(/,\s*/).includes('Cabreira'))) {
         // The FPC locality column also includes venues in parentheses.
         const match = source === 'FPC' && raw.match(/^([^(),]+?)\s+\(([^(),]+)\)$/u);
@@ -52,7 +53,8 @@ export function publicVenue(event) {
             region = parts[3];
         } else if (parts.length !== 3) return null;
     }
-    if (!name || !town || !town.split(', ').every(isTown) || !(street.test(name) || facility.test(name))) return null;
+    const bikePark = source === 'FPC' && /^Bike Park \S/iu.test(name);
+    if (!name || !town || !town.split(', ').every(isTown) || !(street.test(name) || facility.test(name) || bikePark)) return null;
     if ([event.title, town, region].some(value => locationKey(value) === locationKey(name))) return null;
     if (!road && street.test(name)) road = name;
     return { '@type':'Place', name, address:{ '@type':'PostalAddress',

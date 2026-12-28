@@ -6,6 +6,8 @@ import {isCancelled,lisbonWallClock} from '../app/utils/planning.js';
 import {projectRaceFacts} from '../app/utils/raceFacts.js';
 import {parsers,primaryPage} from './primary-parsers.mjs';
 import {checks} from './reviewed-routes.mjs';
+import {federationIdentities,startSources} from '../app/lib/federationMatch.js';
+import {federationPlan,organizerPages,roadbook,startConfirmed} from './fpc-organizers.mjs';
 
 // A closed list of event pages, distinct from licensed bulk sources. Never
 // derive new URLs from scraped links, the event table or user submissions.
@@ -90,7 +92,8 @@ function reader(read,wait,stats){
         }
         const text=response.buffer.toString('utf8');
         if(robots)return text;
-        return primaryPage(text,response.robots,reason=>{throw new PageNotice(reason);});
+        return primaryPage(text,response.robots,reason=>{throw new PageNotice(reason);},
+            {startOnly:url===startSources.gravel114.url});
     }
     return async function page(url){
         if(pages.has(url))return pages.get(url);
@@ -111,7 +114,8 @@ function reader(read,wait,stats){
             if(!(error instanceof PageNotice))blocked.add(origin);
             const reason=error instanceof Unavailable?error.message:error.status?'HTTP '+error.status:
                 ['ETIMEDOUT','ECONNRESET','ENOTFOUND','ECONNREFUSED'].includes(error.code)?error.code:'acesso indisponível';
-            throw new Unavailable(hostname+' · '+(error instanceof PageNotice?pathname+' · ':'')+reason);
+            if(error instanceof PageNotice)throw new PageNotice(hostname+' · '+pathname+' · '+reason);
+            throw new Unavailable(hostname+' · '+reason);
         }
     };
 }
@@ -120,11 +124,22 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
     const today=lisbonWallClock(now).slice(0,10);
     const stats={requests:0,updated:0,confirmed:0,rejected:0,recent:0,skipped:0,details:[]};
     const page=reader(read,wait,stats);
-    const active=primarySources.filter(c=>today<=c.day);
+    const active=[...primarySources,...organizerPages].filter(c=>!c.day||today<=c.day);
     if(!active.length)return stats;
-    const rows=await db.event.findMany({where:{id:{in:active.map(c=>c.eventId)}},
-        select:{id:true,title:true,date:true,sortDate:true,source:true,temporalEvidence:true,updatedAt:true,raceFacts:true}});
-    for(const source of active){
+    const rows=await db.event.findMany({where:{OR:[
+        {id:{in:active.map(c=>c.eventId).filter(Boolean)}},
+        {source:{contains:'FPC'},sortDate:{gte:new Date(today+'T00:00:00Z')}}
+    ]},select:{id:true,title:true,date:true,sortDate:true,source:true,tag:true,distrito:true,temporalEvidence:true,updatedAt:true,raceFacts:true}});
+    const plan=federationPlan(rows,active,today);
+    stats.fpc={rows:plan.candidates,matched:plan.matches.size,conflicts:plan.conflicts,confirmed:0,starts:0};
+    for(const review of active){
+        const cross=Object.hasOwn(federationIdentities,review.parser);
+        const source=cross?plan.matches.get(review.parser):review;
+        if(!source){
+            stats.skipped++;
+            stats.details.push(review.parser+' · sem correspondência FPC inequívoca');
+            continue;
+        }
         const {eventId,parser,day,end,url,secondUrl}=source;
         const event=rows.find(row=>row.id===eventId);
         const report=(status,message)=>{
@@ -139,6 +154,9 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             report('skipped','datas diferentes');continue;
         }
         const prior=event.raceFacts;
+        if(cross&&prior?.sourceUrl&&prior.sourceUrl!==url){
+            report('skipped','outra fonte já associada');continue;
+        }
         if(prior&&!['editorial','primary','withheld'].includes(prior.origin)){
             report('skipped','dados protegidos');continue;
         }
@@ -146,22 +164,36 @@ export async function collectPrimaryFacts(db,{now=new Date(),read=readPublicReso
             if(prior.origin==='primary')stats.recent++;
             report('skipped','já consultada esta semana');continue;
         }
-        let data;
+        let data,startKey;
         try{
             // Check the supporting regulation first when access is uncertain.
             const extra=secondUrl?await page(secondUrl):null;
-            data=parsers[parser](await page(url),extra,today);
+            const main=await page(url);
+            if(parser==='figueira')data=roadbook(main,day);
+            else if(parser!=='gravel114')data=parsers[parser](main,extra,today);
+            if(cross&&startConfirmed(parser,main,extra))startKey=parser;
         }catch(error){
             if(!(error instanceof Unavailable))throw error;
-            report('rejected',error.message);continue;
+            report('rejected',error.message);
+            if(cross&&error instanceof PageNotice&&prior?.federationKey===parser&&!preview){
+                const result=await db.event.updateMany({where:{id:event.id,updatedAt:event.updatedAt},
+                    data:{raceFacts:{origin:'withheld',day,checkedAt:now.toISOString()}}});
+                stats.updated+=result.count;
+            }
+            continue;
         }
         const checkedAt=now.toISOString();
-        const facts=data&&projectRaceFacts({...data,version:1,origin:'primary',checkedAt,day,validThrough:day},day,url,secondUrl);
+        const base={version:1,origin:'primary',checkedAt,day,validThrough:day};
+        let facts=data&&projectRaceFacts({...data,...base},day,url,secondUrl);
+        if(startKey==='gravel114')facts={...base,sourceUrl:url,secondUrl,routes:[],fees:[]};
+        if(cross&&facts){facts.federationKey=parser;facts.endDay=end||day;}
+        if(facts&&startKey){facts.startKey=startKey;stats.fpc.starts++;}
         if(!facts){
             report('rejected','edição ou valores sem confirmação inequívoca');
             if(!prior)continue;
         }else{
-            report('confirmed',facts.routes.length+' distâncias · '+facts.routes.filter(r=>r.gainM!=null).length+
+            if(cross)stats.fpc.confirmed++;
+            report('confirmed',(startKey?'partida confirmada · ':'')+facts.routes.length+' distâncias · '+facts.routes.filter(r=>r.gainM!=null).length+
                 ' D+ · '+(facts.fees.length+(facts.quote?.fpcCents?2:Number(!!facts.quote)))+' tarifas');
         }
         if(preview)continue;

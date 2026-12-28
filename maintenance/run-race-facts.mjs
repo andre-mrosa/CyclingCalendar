@@ -16,6 +16,10 @@ try{
     const message='## Percursos e tarifas individuais\n\n'+stats.configured+' referências autorizadas · '+
         stats.requested+' pedidos · '+stats.updated+' atualizações · '+stats.skipped+' ignoradas · '+
         stats.failed+' falhas.\n\n'+
+        '### Cruzamento com a FPC\n\n'+primary.fpc.rows+' registos futuros (inclui registos da mesma edição) · '+
+        primary.fpc.matched+' edições correspondentes · '+primary.fpc.confirmed+' confirmadas nesta execução · '+
+        primary.fpc.starts+' partidas confirmadas nesta execução.\n\n'+
+        (primary.fpc.conflicts.length?'Rever correspondências de '+primary.fpc.conflicts.join(', ')+'.\n\n':'')+
         '### Verificação de páginas por edição\n\n'+primary.requests+' pedidos com robots.txt · '+primary.confirmed+' confirmadas · '+
         primary.updated+' gravações · '+primary.rejected+' sem confirmação · '+primary.skipped+' ignoradas\n\n'+
         primary.details.map(line=>'- '+line+'\n').join('');

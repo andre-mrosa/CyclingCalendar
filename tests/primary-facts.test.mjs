@@ -8,7 +8,13 @@ import {activeFacts,projectRaceFacts,matchesRaceLimits} from '../app/utils/raceF
 
 const now=new Date('2026-12-22T11:00:00Z');
 const source=name=>primarySources.find(s=>s.parser===name);
-const event=(name,date)=>({id:source(name).eventId,title:name,source:'FPC',sortDate:source(name).day,date,updatedAt:now});
+const identity={
+    summer:{title:'Trans Madeira Summer 2027',distrito:'Madeira'},
+    autumn:{title:'Trans Madeira Autumn 2027',distrito:'Madeira'},
+    viana:{title:'Viana Granfondo by KTM 2027',distrito:'Viana do Castelo, Portugal',tag:'Granfondo'},
+    masseiras:{title:'Raid das Masseiras 2027',distrito:'Póvoa de Varzim, Portugal',tag:'BTT'}
+};
+const event=(name,date)=>({id:source(name).eventId,title:name,source:'FPC',sortDate:source(name).day,date,updatedAt:now,...identity[name]});
 const capelas={...event('maceira','10 JAN 2027'),source:'Recorde Pessoal',link:source('maceira').url};
 const entry='<title>IX Rota das Capelas - Maceira</title>IX Rota das Capelas - Maceira realiza-se no dia 10 de Janeiro de 2027. +/- 30km Valores: <ul><li>BTT 9€</li><li>Caminhada 5€</li><li>Almoço 7€</li></ul>';
 const trans='<title>Trans Madeira</title>Two events lined up for 2027! Summer edition (24th to 29th May 2027) Autumn edition (27th September to 2nd October 2027) ahead of you 250km of riding in a 250km route, divided into 6 days. Daily average 1150m ascent. Package value 2300 €';

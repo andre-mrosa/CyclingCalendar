@@ -5,7 +5,8 @@ import {cleanTemporalEvidence} from '../utils/partialDates.js';
 import { withRaceDay } from './merging/raceWeekend.js';
 import {projectRaceFacts} from '../utils/raceFacts.js';
 import {eventDateDisplay} from '../utils/eventDateDisplay.js';
-import {isCancelled} from '../utils/planning.js';
+import {isCancelled,lisbonWallClock} from '../utils/planning.js';
+import {confirmedStart,matchesFederation} from './federationMatch.js';
 export const PUBLIC_EVENT_SELECT = Object.freeze(Object.fromEntries([
     'id', 'title', 'date', 'sortDate', 'tag', 'ambito', 'escaloes', 'licenca',
     'regiao', 'distrito', 'source', 'link', 'registrationOpensAt', 'registrationClosesAt',
@@ -138,9 +139,18 @@ export function toPublicEvent(event) {
     }
     const row=withRaceDay(result);
     if(event.raceFacts&&!isCancelled(row)){
+        const key=event.raceFacts.federationKey;
+        if(key&&!matchesFederation(row,key,event.raceFacts.day,event.raceFacts.endDay))return row;
         const facts=projectRaceFacts(event.raceFacts,eventDateDisplay(row).start,originalEventUrl(event.raceFacts.sourceUrl),
             originalEventUrl(event.raceFacts.secondUrl));
         if(facts)row.raceFacts=facts;
+        if(event.raceFacts.startKey){
+            const start=confirmedStart(row,event.raceFacts,lisbonWallClock().slice(0,10));
+            if(start){
+                row.distrito=start.location;
+                row.startSource=start.url;
+            }
+        }
     }
     return row;
 }
