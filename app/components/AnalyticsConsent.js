@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from '../i18n/useTranslation';
+import styles from './site.module.css';
 
 const CHOICE_EVENT = 'cc-analytics-choice';
 
@@ -51,13 +52,13 @@ export function AnalyticsConsentBanner() {
     const { choice, loaded, saving, error, save } = useConsentChoice();
     if (!loaded || choice) return null;
 
-    return <aside className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:inset-x-5" aria-labelledby="analytics-consent-title">
-        <h2 id="analytics-consent-title" className="text-base font-bold">{t('analytics_consent_title')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t('analytics_consent_body')} <Link href="/privacy-policy" className="underline underline-offset-2">{t('footer_privacy')}</Link></p>
+    return <aside className={styles.consent} aria-labelledby="analytics-consent-title">
+        <h2 id="analytics-consent-title" className="text-sm font-bold">{t('analytics_consent_short_title')}</h2>
+        <p className="mt-1 text-[13px] leading-snug text-muted">{t('analytics_consent_short_body')} <Link href="/privacy-policy" className="underline underline-offset-2">{t('footer_privacy')}</Link></p>
         {error && <p className="mt-2 text-sm text-red-700 dark:text-red-300" role="alert">{t('analytics_consent_error')}</p>}
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={saving} onClick={() => save('rejected')} className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600">{t('analytics_consent_reject')}</button>
-            <button type="button" disabled={saving} onClick={() => save('accepted')} className="min-h-11 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{t('analytics_consent_accept')}</button>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" disabled={saving} onClick={() => save('rejected')}>{t('analytics_consent_reject')}</button>
+            <button type="button" disabled={saving} onClick={() => save('accepted')}>{t('analytics_consent_accept')}</button>
         </div>
     </aside>;
 }

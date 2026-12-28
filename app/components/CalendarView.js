@@ -344,6 +344,18 @@ export default function CalendarView({
     const feedRef = useRef(null);
     const monthHeadingRef = useRef(null);
     const jumpToMonth = useRef(false);
+    const dayHeadingRef = useRef(null);
+    const dayNavigation = useRef(null);
+
+    // Only move the viewport after an explicit selection, never on a catalogue refresh.
+    useEffect(() => {
+        const action = dayNavigation.current;
+        if (!action) return;
+        dayNavigation.current = null;
+        const target = selectedDay ? dayHeadingRef.current : feedRef.current?.querySelector(`[data-day="${action}"]`);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: selectedDay ? 'start' : 'center', behavior: 'instant' });
+    }, [selectedDay]);
 
     useEffect(() => {
         if (!jumpToMonth.current) return;
@@ -361,6 +373,7 @@ export default function CalendarView({
         setPastEventsFilter(personal ? (month < today.slice(0, 7) ? 'passados' : month > today.slice(0, 7) ? 'futuros' : pastEventsFilter) : 'todos'); setQuickPeriod('');
     };
     const chooseDay = day => {
+        dayNavigation.current = day;
         setSelectedMonth(calendarMonth);
         setSelectedDay(current => current === day ? null : day);
     };
@@ -457,6 +470,9 @@ export default function CalendarView({
         setPersonalFilter('all');
     };
 
+    const filterChip = (key, label, remove) => remove
+        ? <button type="button" key={key} onClick={remove} aria-label={t('filter_remove') + ' · ' + label}>{label}<X size={14} aria-hidden="true"/></button>
+        : <span key={key}>{label}</span>;
     const copy = key => calendarText(language, key);
     const searchRef = useRef(null);
     const [previewId, setPreviewId] = useState(null);
@@ -576,16 +592,18 @@ export default function CalendarView({
                 </div>
             {hasFilters && <div className={layout.summaryFilters}>
                 <button type="button" onClick={clearAllFilters}><X size={14}/>{t('filter_clear_all')}</button>
-                {selectedEscaloes.map(value => <span key={value}>{translateEscalao(value, language)}</span>)}
-                {selectedTags.filter(tag => selectedTags.length > 1 || !quickTags.includes(tag)).map(tag => <span key={tag}>{translateTag(tag,language)}</span>)}
-                {selectedAmbito !== 'Todos' && <span>{translateAmbito(selectedAmbito,language)}</span>}
-                {selectedLicenca !== 'Todas' && <span>{translateLicenca(selectedLicenca,language)}</span>}
-                {selectedRegiao !== 'Todas' && <span>{selectedRegiao}</span>}
-                {quickPeriod && <span>{t(quickPeriod === 'weekend' ? 'planning_weekend' : quickPeriod === 'open' ? 'planning_open' : 'planning_month')}</span>}
-                {Object.keys(limits).filter(key=>limits[key]!=null).map(key=><span key={key}>{raceText(language,key)} ≤ {limits[key]}</span>)}
-                {selectedType !== 'Todos' && <span>{selectedType === 'Etapas' ? ui('stages') : selectedType === 'Vários Dias' ? ui('multiDay') : t('filter_single_day')}</span>}
-                {selectedDistrito !== 'Todos' && <span>{selectedDistrito}</span>}
-                {selectedLocation && <span>{selectedLocation}</span>}
+                {selectedEscaloes.map(value => filterChip(value, translateEscalao(value, language), !forceEscalao && (() => onEscalaoToggle(value))))}
+                {selectedTags.filter(tag => selectedTags.length > 1 || !quickTags.includes(tag)).map(tag => filterChip(tag, translateTag(tag,language), () => onTagToggle(tag)))}
+                {selectedAmbito !== 'Todos' && filterChip('scope', translateAmbito(selectedAmbito,language), !forceAmbito && (() => setSelectedAmbito('Todos')))}
+                {selectedLicenca !== 'Todas' && filterChip('license', translateLicenca(selectedLicenca,language), !forceLicenca && (() => setSelectedLicenca('Todas')))}
+                {selectedRegiao !== 'Todas' && filterChip('region', selectedRegiao, () => setSelectedRegiao('Todas'))}
+                {quickPeriod && filterChip('period', t(quickPeriod === 'weekend' ? 'planning_weekend' : quickPeriod === 'open' ? 'planning_open' : 'planning_month'), () => setQuickPeriod(''))}
+                {!browsingMonth && !!explicitYears?.length && filterChip('years', explicitYears.join(', '), () => setSelectedYears(null))}
+                {(monthFrom !== 1 || monthTo !== 12) && filterChip('months', monthNames[monthFrom-1] + ' – ' + monthNames[monthTo-1], () => { setMonthFrom(1); setMonthTo(12); })}
+                {Object.keys(limits).filter(key => limits[key] != null).map(key => filterChip(key, raceText(language,key) + ' ≤ ' + limits[key], () => setLimits({...limits,[key]:undefined})))}
+                {selectedType !== 'Todos' && filterChip('type', selectedType === 'Etapas' ? ui('stages') : selectedType === 'Vários Dias' ? ui('multiDay') : t('filter_single_day'), () => setSelectedType('Todos'))}
+                {selectedDistrito !== 'Todos' && filterChip('district', selectedDistrito, () => setSelectedDistrito('Todos'))}
+                {selectedLocation && filterChip('place', selectedLocation, () => setSelectedLocation(''))}
             </div>}
             {showFilters && <Sheet label={ui('filters')} dismiss={dismissFilters}>
                 <div className={layout.filters}>
@@ -745,8 +763,17 @@ export default function CalendarView({
                         </button>
                     </div>
                     {comparing && <Comparison events={events.filter(e => compared.includes(e.id))} remove={removeCompared} today={today} language={language}/>}
-                {selectedDay && <div className={styles.daySelection}><span>{new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(selectedDay + 'T12:00:00Z'))}</span><button type="button" onClick={() => setSelectedDay(null)}>{t('ui_clear_day')}<X size={14} /></button></div>}
                 {viewMode === 'calendar' && <MonthCalendar expanded showHeader={false} month={calendarMonth} events={matchingEvents} milestones={registrationItems} selectedDay={selectedDay} onDay={chooseDay} onMonth={browseMonth} />}
+                {selectedDay && <div className={styles.daySelection}>
+                    <h3 ref={dayHeadingRef} tabIndex={-1}>
+                        {new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(selectedDay + 'T12:00:00Z'))}
+                        <small>{filteredEvents.length} {t(filteredEvents.length === 1 ? 'filter_counter_event' : 'filter_counter_events')}</small>
+                    </h3>
+                    <button type="button" onClick={() => {
+                        if (viewMode === 'calendar') dayNavigation.current = selectedDay;
+                        setSelectedDay(null);
+                    }}>{t('ui_clear_day')}<X size={14} /></button>
+                </div>}
                 {visibleRegistrationItems.length>0&&<section className={styles.registrationDates} aria-label={milestoneText(language,'title')}><h3>{milestoneText(language,'title')}</h3>{visibleRegistrationItems.map(item=><div key={item.id}><CalendarClock size={16} aria-hidden="true"/><span><strong>{milestoneLabel(language,item)}</strong><span>{item.event?<Link href={eventPath(item.event)}>{item.title}</Link>:item.title}</span></span><time dateTime={item.day}>{new Intl.DateTimeFormat(language,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(item.day+'T12:00:00Z'))}{item.time&&' · '+item.time}</time></div>)}</section>}
                 <FavoriteChanges events={events} favorites={favorites} ready={Array.isArray(fetchedEvents) && !error && !isOffline} onSelect={setSelectedEvent} />
                 {filterByFavorites && <FavoriteSubscription />}

@@ -21,6 +21,14 @@ import { normalizeSearch, savedSearchMatches } from '../app/utils/savedSearches.
 import { removePersonalEvent } from '../app/utils/personalCollection.js';
 
 const race = (id, date, extras = {}) => ({ id, title: 'Prova BTT ' + id, date, tag: 'BTT', ...extras });
+test('cancelled races stay saved but cannot headline the next race', () => {
+    const cancelled = race('cancelled', '03 NOV 2026', { title: 'Volta cancelada' });
+    const next = race('valid', '04 NOV 2026');
+    const saved = [cancelled, next];
+    assert.equal(nextPersonalEvent(saved, '2026-11-02', () => 'going'), next);
+    assert.equal(nextPersonalEvent([cancelled], '2026-11-02', () => 'registered'), null);
+    assert.deepEqual(monthCollection(saved, '2026-11'), [cancelled, next]);
+});
 test('monthly presentation retains ongoing ranges and unknown dates without inventing a calendar day', () => {
     const events = [race('ongoing', '30 OUT a 04 NOV 2026'), race('next', '08 NOV 2026'), race('later', '05 DEZ 2026'), race('unknown', 'Por confirmar')];
     assert.deepEqual(monthCollection(events, '2026-11', null, true).map(e => e.id), ['ongoing', 'next', 'unknown']);

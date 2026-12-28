@@ -127,7 +127,7 @@ export default function RegionAssistant({ onApply }) {
                 
                 <div className="flex items-center gap-3">
                     <hr className="flex-1 border-line" />
-                    <span className="text-slate-400 dark:text-slate-500 text-xs font-bold uppercase">{t('region_or')}</span>
+                    <span className="text-muted text-xs font-bold uppercase">{t('region_or')}</span>
                     <hr className="flex-1 border-line" />
                 </div>
 
@@ -156,7 +156,7 @@ export default function RegionAssistant({ onApply }) {
                         {suggestedRegiao && (
                             <button 
                                 onClick={applyRegiao}
-                                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-semibold text-sm transition-colors shadow-md cursor-pointer"
+                                className="w-full py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-semibold text-sm transition-colors shadow-md cursor-pointer"
                             >
                                 {t('region_btn_apply')} ({suggestedRegiao})
                             </button>

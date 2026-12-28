@@ -39,7 +39,7 @@ export function Sheet({ label, dismiss, children }) {
     </dialog>;
 }
 
-const locationLabel = event => formatEventLocation(event)?.replace(/\s+,/g, ',');
+const locationLabel = formatEventLocation;
 
 function Sport({ event, language }) {
     const discipline = getEventDiscipline(event);

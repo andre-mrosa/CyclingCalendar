@@ -41,7 +41,9 @@
 :global(.dark) :is(.chips,.choices) button[aria-pressed=true] { color:#121615; background:var(--green); }
 .summaryFilters { margin-top:15px; font-size:13px; color:var(--muted); }
 .summaryFilters button,.summaryFilters span { display:inline-flex; align-items:center; gap:4px; border-radius:8px; padding:5px 8px; background:var(--paper); }
-.summaryFilters button { color:var(--green); font-weight:600; }
+.summaryFilters button { color:var(--green); font-weight:600; min-height:38px; max-width:100%; overflow-wrap:anywhere; }
+.summaryFilters button:hover { background:var(--site-accent-soft); }
+.summaryFilters button svg { flex:none; }
 .workspace { display:grid; align-items:start; gap:clamp(18px,2vw,26px); margin-top:26px; grid-template-columns:minmax(0,1fr); }
 .workspace[data-split=true] { grid-template-columns:minmax(0,1.9fr) minmax(340px,1fr); }
 .feed { min-width:0; scroll-margin-top:12px; }

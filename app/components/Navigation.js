@@ -412,7 +412,7 @@ export default function Navigation() {
                         {/* Mobile Drawer Language & Theme Settings */}
                         <div className="mt-2 pt-3 border-t border-line flex flex-col gap-3">
                             <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('settings_lang_title')}</span>
+                                <span className="text-xs font-bold text-muted uppercase tracking-wider">{t('settings_lang_title')}</span>
                                 {renderThemeToggle()}
                             </div>
                             <div className="grid grid-cols-2 gap-1.5">

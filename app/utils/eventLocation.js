@@ -50,7 +50,7 @@ export const extractEventTown = event => getEventLocation(event).locality || '';
 export function formatEventLocation(event) {
     const { label, locality, district } = getEventLocation(event);
     if (!label) return '';
-    if (normalizeLocation(label) === normalizeLocation(district)) return label;
+    if (normalizeLocation(label) === normalizeLocation(district)) return label.replace(/\s+,/g, ',');
     let result = label;
     if (locality && normalizeLocation(label) !== normalizeLocation(locality)) {
         const parts = label.split(',').map(part => part.trim());
@@ -64,5 +64,5 @@ export function formatEventLocation(event) {
     }
     const parts = result.split(/[,;–()]/).map(normalizeLocation);
     if (district && !parts.includes(normalizeLocation(district))) result += `, ${district}`;
-    return result;
+    return result.replace(/\s+,/g, ',');
 }

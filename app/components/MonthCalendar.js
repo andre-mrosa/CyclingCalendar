@@ -27,7 +27,7 @@ export default function MonthCalendar({ month, events, milestones=EMPTY, selecte
         <div className={styles.monthGrid}>
             {weekdays.map((weekday, index) => <span className={styles.weekdayLabel} key={index}>{weekday}</span>)}
             {days.map(({ day, events: dayEvents,milestones:dayMilestones }, index) => day ? <button key={day} type="button"
-                aria-pressed={selectedDay === day}
+                data-day={day} aria-pressed={selectedDay === day}
                 aria-label={`${new Intl.DateTimeFormat(language, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'))} · ${dayEvents.length} ${t(dayEvents.length === 1 ? 'filter_counter_event' : 'filter_counter_events')}${dayMilestones.map(item=>' · '+milestoneLabel(language,item)+': '+item.title+(item.time?' '+item.time:'')).join('')}`}
                 data-events={dayEvents.length+dayMilestones.length > 0} onClick={() => onDay(day)}>
                 <span>{Number(day.slice(-2))}</span>

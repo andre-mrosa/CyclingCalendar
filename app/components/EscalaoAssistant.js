@@ -141,7 +141,7 @@ export default function EscalaoAssistant({ onApply, embedded = false }) {
                         {suggestedEscalao && (
                             <button 
                                 onClick={applyEscalao}
-                                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-semibold text-sm transition-colors shadow-md cursor-pointer"
+                                className="w-full py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-semibold text-sm transition-colors shadow-md cursor-pointer"
                             >
                                 {t('escalao_btn_apply')} ({translateEscalao(suggestedEscalao, language)})
                             </button>

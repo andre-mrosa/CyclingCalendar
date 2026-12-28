@@ -38,6 +38,7 @@ const copy={
  remove:['Eliminar aviso','Delete alert','Eliminar aviso','Supprimer l’alerte'],
  unavailable:['O envio de email não está disponível.','Email delivery is unavailable.','El envío de email no está disponible.','L’envoi d’emails est indisponible.'],
  searchUnsupported:['Usa uma pesquisa pública, sem localização GPS ou filtros de agenda/favoritos, para criar um aviso.','Use a public search without GPS location or agenda/favorite filters to create an alert.','Usa una búsqueda pública sin GPS ni filtros de agenda/favoritos para crear un aviso.','Utilisez une recherche publique sans GPS ni filtres agenda/favoris pour créer une alerte.'],
+ howToCreate:['Para criar um aviso, abre os filtros do calendário, escolhe as provas que procuras e seleciona «Guardar e partilhar pesquisa».','To create an alert, open the calendar filters, choose the events you want and select the option to save and share your search.','Para crear un aviso, abre los filtros del calendario, elige las pruebas que buscas y selecciona la opción de guardar y compartir la búsqueda.','Pour créer une alerte, ouvre les filtres du calendrier, choisis tes épreuves puis sélectionne l’option pour enregistrer et partager ta recherche.'],
  noAlerts:['Ainda não tens avisos por pesquisa.','No search alerts yet.','Aún no tienes avisos por búsqueda.','Vous n’avez pas encore d’alertes de recherche.'],
  saving:['A guardar…','Saving…','Guardando…','Enregistrement…'],
  saved:['Guardado.','Saved.','Guardado.','Enregistré.'],

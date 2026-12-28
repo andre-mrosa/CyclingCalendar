@@ -2,6 +2,7 @@ import { eventDateDisplay } from './eventDateDisplay.js';
 import { eventsInPeriod } from './calendarPresentation.js';
 import { cleanLocation } from './eventLocation.js';
 import { getEventDiscipline } from './eventClassifier.js';
+import { isCancelled } from './planning.js';
 
 // Presentation only: keep unknown dates available without putting them on a date.
 export function monthCollection(events, month, day, includeUnknown = false) {
@@ -13,7 +14,7 @@ export function calendarResults(events, view, calendarMonth, selectedMonth, day)
     return monthCollection(events, calendarMonth, day, !selectedMonth);
 }
 export function nextPersonalEvent(events, today, statusFor) {
-    return events.filter(event => statusFor(event) && (eventDateDisplay(event).end || eventDateDisplay(event).start) >= today)
+    return events.filter(event => statusFor(event) && !isCancelled(event) && (eventDateDisplay(event).end || eventDateDisplay(event).start) >= today)
         .sort((a, b) => eventDateDisplay(a).start.localeCompare(eventDateDisplay(b).start))[0] || null;
 }
 export function publishedLocationOptions(events) {

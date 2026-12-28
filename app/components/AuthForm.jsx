@@ -102,7 +102,7 @@ function Login({t,tr}){
         </>}
         {sent&&<label className={styles.field}>{tr('code')}
             <input className={styles.code} autoFocus value={code} required autoComplete="one-time-code" inputMode="numeric"
-                pattern="[0-9]{6}" maxLength={6} readOnly={!!busy} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/>
+                pattern="[0-9]{6}" readOnly={!!busy} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))}/>
             <small>{tr('enter')}</small>
         </label>}
         <button className={styles.primary} disabled={!!busy} type="submit">

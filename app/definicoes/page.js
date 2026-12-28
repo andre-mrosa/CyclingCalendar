@@ -19,6 +19,17 @@ import EmailTestSettings from '../components/EmailTestSettings';
 import styles from '../components/site.module.css';
 import {CALENDAR_SOURCE_OPTIONS} from '../lib/calendarSources';
 
+function showSettingsDialog(dialog) {
+    dialog.showModal();
+    return () => dialog.close();
+}
+
+function SwitchTrack({ active }) {
+    return <span aria-hidden="true" className={`w-11 h-6 rounded-full flex items-center px-1 border ${active ? 'bg-brand-soft border-brand' : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700'}`}>
+        <span className={`w-4 h-4 rounded-full transition-transform ${active ? 'translate-x-5 bg-brand' : 'bg-slate-500 dark:bg-slate-400'}`} />
+    </span>;
+}
+
 export default function Conta() {
     const { theme, setTheme } = useTheme();
     const { t, language, setLanguage } = useTranslation();
@@ -328,20 +339,20 @@ export default function Conta() {
                                             </button>
                                         </div>
 
-                                        <span className={`text-sm font-semibold truncate ${isVisible ? 'text-ink' : 'text-slate-400 dark:text-slate-500 line-through'}`}>
+                                        <span className={`text-sm font-semibold truncate ${isVisible ? 'text-ink' : 'text-muted line-through'}`}>
                                             {localizedTab}
                                         </span>
                                     </div>
 
                                     {/* Visibility Toggle */}
                                     <div className="flex items-center gap-2.5 shrink-0">
-                                        <span className="text-xs text-slate-400 hidden sm:inline">{isVisible ? t('settings_tab_active') : t('settings_tab_hidden')}</span>
+                                        <span className="text-xs text-muted hidden sm:inline">{isVisible ? t('settings_tab_active') : t('settings_tab_hidden')}</span>
                                         <button type="button" role="switch" aria-checked={isVisible} aria-label={localizedTab}
-                                            className={`w-11 h-6 shrink-0 rounded-full transition-all flex items-center px-1 cursor-pointer border ${isVisible ? 'bg-brand-soft border-brand' : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700'}`}
+                                            className="w-11 h-11 shrink-0 flex items-center cursor-pointer"
                                             onClick={() => toggleHiddenTab(tab)}
                                             title={isVisible ? t('settings_tab_hidden') : t('settings_tab_active')}
                                         >
-                                            <div className={`w-4 h-4 rounded-full transition-all ${isVisible ? 'translate-x-5 bg-brand' : 'translate-x-0 bg-slate-400 dark:bg-slate-500'}`}/>
+                                            <SwitchTrack active={isVisible} />
                                         </button>
                                     </div>
                                 </div>
@@ -370,10 +381,10 @@ export default function Conta() {
                                         </span>
                                     </div>
                                     <button type="button" role="switch" aria-checked={isSelected} aria-label={source.name}
-                                        className={`w-11 h-6 shrink-0 rounded-full transition-all flex items-center px-1 cursor-pointer border ${isSelected ? 'bg-brand-soft border-brand' : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700'}`}
+                                        className="w-11 h-11 shrink-0 flex items-center cursor-pointer"
                                         onClick={() => toggleSource(source.id)}
                                     >
-                                        <div className={`w-4 h-4 rounded-full transition-all ${isSelected ? 'translate-x-5 bg-brand' : 'translate-x-0 bg-slate-400 dark:bg-slate-500'}`}/>
+                                        <SwitchTrack active={isSelected} />
                                     </button>
                                 </div>
                             );
@@ -407,10 +418,10 @@ export default function Conta() {
                                     <div className="flex items-start gap-3">
                                         <Clock size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                                         <div>
-                                            <span className="font-bold text-xs sm:text-sm text-amber-700 dark:text-amber-300 block">
+                                            <span className="font-bold text-xs sm:text-sm text-amber-900 dark:text-amber-300 block">
                                                 {t('settings_gdpr_pending_title')}
                                             </span>
-                                            <span className="text-[11px] sm:text-xs text-amber-600/90 dark:text-amber-400/80 block mt-0.5">
+                                            <span className="text-xs text-amber-900 dark:text-amber-300 block mt-0.5">
                                                 {t('settings_gdpr_pending_desc').replace('{date}', new Date(deletionRequest.createdAt).toLocaleDateString(language === 'en' ? 'en-US' : language === 'es' ? 'es-ES' : language === 'fr' ? 'fr-FR' : 'pt-PT'))}
                                             </span>
                                         </div>
@@ -425,7 +436,7 @@ export default function Conta() {
                                 </div>
                             ) : (
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <span className="text-xs text-slate-500">
+                                    <span className="text-xs text-muted">
                                         {t('settings_gdpr_title')}:
                                     </span>
                                     <button
@@ -433,7 +444,7 @@ export default function Conta() {
                                             setDeleteModalType('DELETE_DATA');
                                             setActiveModal('delete_request');
                                         }}
-                                        className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+                                        className="px-4 py-2.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs shadow-md transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
                                     >
                                         <RotateCcw size={14} />
                                         <span>{t('settings_gdpr_request_btn')}</span>
@@ -447,10 +458,13 @@ export default function Conta() {
 
             {/* Modals */}
             {activeModal && (
-                <div
-                    role="dialog" aria-modal="true"
+                <dialog ref={showSettingsDialog}
+                    onCancel={event => {
+                        event.preventDefault();
+                        if (!isDeletingAccount) setActiveModal(null);
+                    }}
                     aria-label={activeModal === 'regiao' ? t('region_modal_title') : activeModal === 'escalao' ? t('escalao_modal_title') : deleteModalType === 'DELETE_DATA' ? t('settings_delete_data_title') : t('settings_delete_account_title')}
-                    className="fixed inset-0 bg-black/60 flex items-center justify-center z-[1000] p-4 backdrop-blur-sm animate-fade-in"
+                    className="m-auto w-[min(480px,92vw)] rounded-2xl bg-transparent backdrop:bg-black/60 backdrop:backdrop-blur-sm"
                     onClick={(e) => {
                         if (e.target === e.currentTarget && !isDeletingAccount) setActiveModal(null);
                     }}
@@ -459,10 +473,11 @@ export default function Conta() {
                         <button
                             type="button" aria-label={t('action_close')}
                             onClick={() => !isDeletingAccount && setActiveModal(null)}
-                            className="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors text-2xl leading-none z-10 cursor-pointer"
+                            disabled={isDeletingAccount}
+                            className="absolute top-1 right-1 w-11 h-11 rounded-full text-muted hover:text-ink text-2xl leading-none z-10 cursor-pointer"
                         >×</button>
 
-                        <div className={`max-h-[90vh] overflow-y-auto ${activeModal === 'escalao' ? '' : 'p-5 sm:p-6'}`}>
+                        <div className={`max-h-[86dvh] overflow-y-auto ${activeModal === 'escalao' ? 'pt-6' : 'px-5 pb-5 pt-12'}`}>
                             {activeModal === 'regiao' && <RegionAssistant onApply={(val) => { setDefaultRegiao(val); setActiveModal(null); }} />}
                             {activeModal === 'escalao' && <EscalaoAssistant embedded onApply={(val) => { setDefaultEscalao(val); setActiveModal(null); }} />}
 
@@ -480,7 +495,7 @@ export default function Conta() {
                                             <h3 className="text-base font-bold text-ink">
                                                 {deleteModalType === 'DELETE_DATA' ? t('settings_delete_data_title') : t('settings_delete_account_title')}
                                             </h3>
-                                            <p className="text-xs text-slate-500">
+                                            <p className="text-xs text-muted">
                                                 {deleteModalType === 'DELETE_DATA' ? t('settings_delete_data_subtitle') : t('settings_delete_account_subtitle')}
                                             </p>
                                         </div>
@@ -533,7 +548,7 @@ export default function Conta() {
                                             disabled={isDeletingAccount}
                                             className={`px-5 py-2 rounded-xl text-xs font-bold text-white shadow-md transition-all cursor-pointer flex items-center gap-2 ${
                                                 deleteModalType === 'DELETE_DATA'
-                                                    ? 'bg-amber-600 hover:bg-amber-500'
+                                                    ? 'bg-amber-800 hover:bg-amber-900'
                                                     : 'bg-rose-600 hover:bg-rose-500'
                                             }`}
                                         >
@@ -545,7 +560,7 @@ export default function Conta() {
                             )}
                         </div>
                     </div>
-                </div>
+                </dialog>
             )}
         </div>
     );

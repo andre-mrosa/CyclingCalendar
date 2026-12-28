@@ -41,11 +41,15 @@ export default function Operations({running,output,sources,steps,activeStep,elap
     <details className={styles.detailsCard}><summary>Etapas de processamento</summary><PipelineItems title="Processamento" items={currentSteps||run?.steps}/></details>
    </div>
    <aside className={styles.stack} aria-label="Agendamento e ações de recolha">
-    <Panel title="Recolha semanal" description="FPC, Cabreira, Stop and Go, Recorde Pessoal e Apedalar.">
+    <Panel title="Agendamentos no GitHub" description="Horas em UTC. O arranque pode atrasar-se.">
      <div className={styles.scheduleCard}>
       <div className={styles.scheduleTime}><Clock3 size={19}/><span>Quarta-feira<strong>01:10 UTC</strong></span></div>
-      <p>01:10 no inverno · 02:10 no verão em Portugal continental. O arranque pode atrasar-se.</p>
-      <p>Em Run workflow, escolhe master e seleciona weekly para as cinco fontes, stopandgo para uma recolha isolada ou organizers para as organizações.</p>
+      <p>FPC, Cabreira, Stop &amp; Go, Recorde Pessoal e Apedalar.</p>
+      <div className={styles.scheduleTime}><Clock3 size={19}/><span>Restantes dias<strong>01:10 UTC</strong></span></div>
+      <p>Recolha exclusiva da Stop &amp; Go.</p>
+      <div className={styles.scheduleTime}><Clock3 size={19}/><span>Dia 1 de cada mês<strong>05:10 UTC</strong></span></div>
+      <p>Sites dos organizadores.</p>
+      <p>Para iniciar manualmente, escolhe Run workflow, o ramo master e a fonte pretendida.</p>
       <a href="https://github.com/andre-mrosa/CyclingCalendar/actions/workflows/scraper.yml" target="_blank" rel="noopener noreferrer">Abrir GitHub Actions ↗</a>
       <small>As recusas de acesso suspendem a recolha da fonte. A retoma automática aplica-se apenas a HTTP 429 dentro do tempo disponível.</small>
      </div>

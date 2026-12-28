@@ -4,10 +4,10 @@ import styles from '../admin.module.css';
 
 export default function Users({ users, total, busy, search, setSearch, roleFilter, setRoleFilter, pending, refresh, onRole, onDelete }) {
     return <div className={styles.stack}>
-        <div className={styles.sectionHeading}><div><h2>Utilizadores</h2><p>Contas, permissões e pedidos de eliminação.</p></div><RefreshButton busy={busy} onClick={refresh} /></div>
-        {pending > 0 && <Notice><span>{number(pending)} pedido(s) de eliminação aguardam revisão.</span><Button onClick={() => setRoleFilter('deletions')}>Ver pedidos</Button></Notice>}
+        <div className={styles.sectionHeading}><h2>Pesquisa e permissões</h2><RefreshButton busy={busy} onClick={refresh} /></div>
+        {pending > 0 && <Notice><span>{pending===1?'1 pedido de eliminação aguarda revisão.':number(pending)+' pedidos de eliminação aguardam revisão.'}</span><Button onClick={() => setRoleFilter('deletions')}>Ver pedidos</Button></Notice>}
         <div className={styles.toolbar}><label className={styles.search}><Search size={17} /><input aria-label="Pesquisar utilizadores por nome ou email" placeholder="Pesquisar nome ou email…" value={search} onChange={event => setSearch(event.target.value)} /></label><label className={styles.inlineField}>Mostrar<select value={roleFilter} onChange={event => setRoleFilter(event.target.value)}><option value="ALL">Todos os utilizadores</option><option value="admin">Administradores</option><option value="user">Utilizadores</option><option value="deletions">Pedidos de eliminação</option></select></label></div>
-        <Panel title={`${number(users.length)} de ${number(total)} utilizadores`} description="Contas Master estão protegidas contra alterações.">
+        <Panel title={`${number(users.length)} de ${number(total)} ${total===1?'utilizador':'utilizadores'}`} description="Contas Master estão protegidas contra alterações.">
             {busy && !users.length ? <Empty busy /> : !users.length ? <Empty>Nenhum utilizador corresponde aos filtros.</Empty> : <div className={styles.userList}>{users.map(user => {
                 const admin = user.isMaster || user.role === 'admin';
                 return <article key={user.id} className={styles.userRow}>

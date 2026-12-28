@@ -271,6 +271,9 @@
     .tab svg { display: none; }
     .sectionHeading { align-items: flex-start; flex-direction: column; gap: 14px; }
     .panelHeading { align-items: flex-start; flex-wrap: wrap; padding: 18px; }
+    .panelHeading > div:first-child { flex-basis: 155px; }
+    .panelHeading > div:has(select) { width: 100%; }
+    .panelHeading select { flex: 1; min-height: 44px; font-size: 16px; }
     .twoColumns { grid-template-columns: 1fr; }
     .overviewSummary { grid-template-columns: 1fr; }
     .overviewSummary > div { padding: 20px; }

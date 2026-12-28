@@ -62,7 +62,7 @@ export default function DiscoveryCollection({ data }) {
     const { collection, page, pages, count, path, events, today,suffix,months=[] } = data;
     const href = number => {const q=new URLSearchParams(suffix);if(number>1)q.set('pagina',String(number));return path+(q.size?'?'+q:'');};
     return <article className="max-w-5xl mx-auto px-4 py-10 sm:py-16">
-        <nav aria-label="Caminho da página" className="text-sm text-muted mb-8"><Link href="/" className="text-brand">Calendário</Link> / {collection.name}</nav>
+        <nav aria-label="Caminho da página" className="text-sm text-muted mb-8"><Link href="/" className="text-brand underline underline-offset-2">Calendário</Link> / {collection.name}</nav>
         <h1 className="text-3xl sm:text-4xl font-bold text-ink">Calendário de provas · {collection.name}</h1>
         <p className="mt-4 text-muted leading-relaxed max-w-3xl">{collection.intro}</p>
         <p className="mt-3 text-sm text-muted">As próximas datas aparecem primeiro, seguidas do arquivo. Não garantimos cobertura completa. Confirma alterações na fonte.</p>
@@ -80,12 +80,12 @@ export default function DiscoveryCollection({ data }) {
                     <p className="text-sm text-muted mt-2">{[event.tag, event.distrito, event.source].filter(Boolean).join(' · ')}</p>
                 </li>;
             })}</ul>
-        </> : <p className="text-muted">Não há registos disponíveis para esta classificação. Consulta o <Link href="/" className="text-brand">calendário geral</Link>.</p>}
+        </> : <p className="text-muted">Não há registos disponíveis para esta classificação. Consulta o <Link href="/" className="text-brand underline underline-offset-2">calendário geral</Link>.</p>}
         {pages > 1 && <nav aria-label="Paginação das provas" className="flex flex-wrap justify-between items-center gap-4 mt-8 text-brand">
             {page > 1 ? <Link href={href(page - 1)} rel="prev">← Anterior</Link> : <span />}
             <span className="text-sm text-muted">Página {page} de {pages}</span>
             {page < pages && <Link href={href(page + 1)} rel="next">Seguinte →</Link>}
         </nav>}
-        <p className="text-sm text-muted mt-10">Falta uma prova ou há um erro? <Link href="/contacto" className="text-brand">Envia uma sugestão</Link>.</p>
+        <p className="text-sm text-muted mt-10">Falta uma prova ou há um erro? <Link href="/contacto" className="text-brand underline underline-offset-2">Envia uma sugestão</Link>.</p>
     </article>;
 }
