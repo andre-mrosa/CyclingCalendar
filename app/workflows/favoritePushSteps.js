@@ -1,6 +1,6 @@
 export async function deliverFavoritePushBatch() {
     'use step';
-    const [{ prisma }, { directory }, { getPublicCalendarEvents }, helpers, { sendPush }] = await Promise.all([
+    const [{ prisma }, { directory }, { getPublicCalendarEvents, getUpcomingCatalogue }, helpers, { sendPush }] = await Promise.all([
         import('../lib/db.js'), import('../lib/sessionServer.js'), import('../lib/getPublicCalendarEvents.js'),
         import('../lib/favoritePush.js'), import('../lib/sendPush.js'),
     ]);
@@ -12,10 +12,18 @@ export async function deliverFavoritePushBatch() {
     let client;
     const counts = {};
     let cursor;
-    let events;
+    let events,upcoming;
     do {
         const rows = await prisma.favoritePushSubscription.findMany({ where: { ...where, ...(cursor ? {id:{gt:cursor}} : {}) }, orderBy: { id: 'asc' }, take: 100 });
         for (const row of rows) {
+            if (helpers.ridePushDue(row,new Date())) {
+                try {
+                    upcoming ||= await getUpcomingCatalogue();
+                    const status=await helpers.processRidePush({db:prisma,row,events:upcoming,send:sendPush});
+                    if(status==='expired') continue;
+                    if(status==='sent')counts.reviews=(counts.reviews||0)+1;
+                } catch {counts.failed=(counts.failed||0)+1;}
+            }
             if (!helpers.pushDue(row, new Date())) continue;
             client ||= await directory();
             events ||= await getPublicCalendarEvents();

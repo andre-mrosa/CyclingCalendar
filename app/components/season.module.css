@@ -67,6 +67,13 @@
     .row:hover,.months button[aria-pressed=false]:hover,.switcher button:hover {background:var(--selected)}
     .between button:hover,.dialog a:hover {text-decoration:underline}
 }
+.review,.totals {display:grid;gap:7px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px}
+.review {border-left:4px solid #ffc800}
+.totals .between {padding:8px 0;font-size:15px}
+.totals .between+.between {border-top:1px solid var(--line)}
+.form details label+label {margin-top:8px}
+.form .fields label+label {margin-top:0}
+.form details details {margin-bottom:8px}
 @media(max-width:820px){
     .months {grid-template-columns:repeat(6,minmax(0,1fr))}
     .header {display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:12px}

@@ -1,4 +1,5 @@
 'use client';
+import TripDistance,{TripHint} from './TripDistance';
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -85,6 +86,7 @@ export function RaceRow({ event, active, select, collection, comparing, compared
             <div className={layout.meta}>
                 <Sport event={event} language={language}/>
                 <span><MapPin size={14}/>{locationLabel(event) || t('summary_location_tbd')}</span>
+                <TripHint event={event} language={language}/>
                 {isStageRace(event) && <span>{interfaceText(language,'stages')}</span>}
             </div>
             {categoryFilter && <EventTrust event={event} compact/>}
@@ -142,6 +144,7 @@ export function RacePreview({ event, collection, today, rememberReturn, dismiss 
                 <span><CalendarDays size={15}/>{dates.label}</span>
                 <span><MapPin size={15}/>{locationLabel(event) || t('summary_location_tbd')}</span>
             </div>
+            <TripDistance key={event.id} event={event} language={language}/>
             <div className={layout.profile}>
                 <b>{[scope, format, license].filter(Boolean).join(' · ')}</b>
                 <EventTrust compact event={event}/>

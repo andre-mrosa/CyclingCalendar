@@ -1,4 +1,5 @@
 'use client';
+import {readConsent} from '../utils/consentRequest';
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -21,8 +22,7 @@ export default function AnalyticsTracker() {
         let changedAfterLoad = false;
         const onChoice = event => { changedAfterLoad = true; setChoice(event.detail?.choice || 'rejected'); };
         window.addEventListener(CHOICE_EVENT, onChoice);
-        fetch('/api/analytics/consent', { cache: 'no-store' })
-            .then(response => response.ok ? response.json() : Promise.reject())
+        readConsent()
             .then(data => { if (active && !changedAfterLoad) setChoice(data.choice || 'rejected'); })
             .catch(() => { if (active && !changedAfterLoad) setChoice('rejected'); });
         return () => { active = false; window.removeEventListener(CHOICE_EVENT, onChoice); };

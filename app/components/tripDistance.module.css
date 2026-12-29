@@ -1,0 +1,18 @@
+.trip {color:var(--site-accent);margin:7px 0;font-size:14px;line-height:1.45;min-width:0;text-align:left}
+.trip summary,.trip button,.content>a,.hint {display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:38px;font-size:13px;font-weight:550}
+.trip summary {display:flex;list-style:none}
+.trip summary::-webkit-details-marker {display:none}
+.trip summary::after {content:"";height:7px;width:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin:-4px 5px 0 2px}
+.trip[open] summary::after {transform:rotate(225deg);margin-top:3px}
+.content {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;border-radius:12px;padding:14px;background:var(--site-accent-soft);color:var(--foreground)}
+.content strong {overflow-wrap:anywhere;font-weight:600}
+.content small,.missing {color:var(--site-muted);font-size:12px;line-height:1.5}
+.content small a {text-decoration:underline}
+.trip select {font-size:16px;min-height:44px;padding:6px 9px;border-radius:9px;border:1px solid var(--site-line);background:var(--site-surface);color:var(--foreground);width:100%;margin-top:4px}
+.actions {display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between}
+.trip button,.content>a {color:var(--site-accent);text-align:left}
+.content>a {border-top:1px solid var(--site-line);padding:8px 0 3px}
+.trip button:disabled {opacity:.65}
+.hint {color:var(--site-accent);cursor:inherit;font-size:12px;min-height:0}
+.trip svg {flex:none}
+.trip summary:hover,.trip button:hover,.content>a:hover {text-decoration:underline}

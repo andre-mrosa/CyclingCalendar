@@ -27,8 +27,8 @@ export async function GET() {
             { version: version ? version.toISOString() : null, appVersion: process.env.NEXT_PUBLIC_APP_VERSION },
             {
                 headers: {
-                    // Share for 60s at the CDN; clients always recheck.
-                    'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=30'
+                    // Share the public stamp for one normal five-minute calendar refresh cycle.
+                    'Cache-Control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=30'
                 }
             }
         );

@@ -8,7 +8,7 @@ import {testOwnPushDevices} from '@/app/lib/pushDiagnostics';
 
 export const dynamic = 'force-dynamic';
 const response = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
-const settings = row => ({ enabled: !!row?.enabled, hour: row?.hour ?? 10, timeZone: row?.timeZone || 'Europe/Lisbon' });
+const settings = row => ({ enabled: !!row?.enabled, postRide:row?.state?.postRide===true, hour: row?.hour ?? 10, timeZone: row?.timeZone || 'Europe/Lisbon' });
 export async function GET(request) {
     const { userId } = await auth();
     if (!userId) return response({ error: 'Unauthorized' }, 401);
@@ -28,7 +28,7 @@ export async function PUT(request) {
     if (request.headers.get('origin') !== new URL(request.url).origin) return response({ error: 'Invalid origin' }, 403);
     let body;
     try { body = await request.json(); } catch { return response({ error: 'Invalid JSON' }, 400); }
-    if (!validPushSubscription(body?.subscription) || !validPushSchedule(body?.hour, body?.timeZone)) return response({ error: 'Invalid subscription or schedule' }, 400);
+    if ((body?.postRide!==undefined&&typeof body.postRide!=='boolean') || !validPushSubscription(body?.subscription) || !validPushSchedule(body?.hour, body?.timeZone)) return response({ error: 'Invalid subscription or schedule' }, 400);
     if (!pushAvailable()) return response({ error: 'Push not configured' }, 503);
     try {
         const client = await directory();
@@ -39,7 +39,7 @@ export async function PUT(request) {
             client.users.getUser(userId), getPublicCalendarEvents(),
         ]);
         if (existing && existing.userId !== userId) return response({ error: 'Device linked to another account' }, 409);
-        if (!preferences?.follow) return response({ error: 'Enable following first' }, 409);
+        if (!preferences?.follow && body.postRide!==true) return response({ error: 'Enable following first' }, 409);
         if (existing?.leaseUntil && existing.leaseUntil > new Date()) return response({ error: 'Try again shortly' }, 409);
         if (!existing && await prisma.favoritePushSubscription.count({ where: { userId } }) >= 10) return response({ error: 'Device limit reached' }, 409);
         const data = { enabled: true, hour: body.hour, timeZone: body.timeZone,
@@ -52,6 +52,10 @@ export async function PUT(request) {
             const clock = pushClock(new Date(), body.timeZone);
             // If today's chosen hour has passed, deliver the first digest tomorrow.
             data.lastDeliveryDay = clock.hour >= body.hour ? clock.day : null;
+        }
+        // Keep the evening reminder independent of the edition delivery cursor.
+        if(body.postRide!==undefined){
+            data.state={...(existing?.state||data.state),postRide:body.postRide,lastRideDay:existing?.state?.lastRideDay||''};
         }
         let row;
         if (existing) {

@@ -43,6 +43,9 @@ export function overlaps(rows,from,until) {
 
 export function weekPlan(rows,now){
     const today=now.slice(0,10),until=plusDays(today,6);
+    // Once the evening review opens, today's finished events leave the
+    // next-event card. A stage race continuing tomorrow stays in the queue.
+    if(Number(now.slice(11,13))>=20)rows=rows.filter(r=>r.end!==today);
     const upcoming=rows.filter(r=>activeRace(r)&&r.end>=today&&!r.blocked);
     const tasks=overlaps(rows,today,until);
     for(const row of rows){
@@ -69,13 +72,34 @@ export function weekPlan(rows,now){
     return {next:upcoming[0],upcomingThisWeek,tasks:tasks.sort((a,b)=>a.day.localeCompare(b.day)),until};
 }
 
+export function reviewDue(row,now,daysBack=6){
+    if(!activeRace(row)||row.blocked||!['going','registered'].includes(row.status)||
+        row.plan.reviewedOn===row.end||row.plan.riddenKm!=null)return false;
+    const day=now.slice(0,10);
+    return row.end>=plusDays(day,-daysBack)&&row.end<=day&&(row.end<day||Number(now.slice(11,13))>=20);
+}
+
+// A manually entered travel total includes fuel. Never count them twice.
+export function fuelCents({carKm,consumption,fuelPrice}){
+    if(![carKm,consumption,fuelPrice].every(Number.isFinite))return null;
+    return Math.round(Math.round(carKm*100)*Math.round(consumption*100)*Math.round(fuelPrice*1000)/1e7);
+}
+export function eventCents(plan){
+    const costs=[plan.paid,plan.travelCost,plan.lodgingCost,plan.otherCost].filter(Number.isFinite).map(n=>Math.round(n*100));
+    const fuel=plan.travelCost==null?fuelCents(plan):null;
+    if(fuel!==null)costs.push(fuel);
+    return costs.length?costs.reduce((sum,c)=>sum+c,0):null;
+}
+export function riddenTotal(rows,period){
+    const rides=rows.filter(r=>r.key.startsWith(period)&&Number.isFinite(r.plan.riddenKm));
+    return rides.length?rides.reduce((sum,r)=>sum+Math.round(r.plan.riddenKm*100),0)/100:null;
+}
 export function seasonSummary(rows,year){
     const list=rows.filter(r=>r.key.startsWith(year));
     let cents=0,withExpenses=0;
     for(const row of list){
-        const costs=['paid','travelCost','lodgingCost'].map(k=>row.plan[k]).filter(Number.isFinite);
-        if(costs.length)withExpenses++;
-        for(const v of costs)cents+=Math.round(v*100);
+        const cost=eventCents(row.plan);
+        if(cost!==null){withExpenses++;cents+=cost;}
     }
     return {count:list.length,goals:list.filter(r=>r.role==='goal'&&!r.cancelled).length,withExpenses,cents};
 }

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { planEditionNotifications, safeFavoriteIds } from '../utils/favoriteEditions.js';
+import {reviewDue,seasonRows,plusDays} from '../utils/season.js';
+import {eventDateDisplay} from '../utils/eventDateDisplay.js';
 import { eventPath } from './eventDiscovery.js';
 
 export const pushAvailable = () => !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.CRON_SECRET);
@@ -19,6 +21,62 @@ export function validPushSubscription(subscription) {
             Buffer.from(p256dh, 'base64url').length === 65 && Buffer.from(p256dh, 'base64url')[0] === 4 &&
             Buffer.from(auth, 'base64url').length === 16;
     } catch { return false; }
+}
+
+// Evening reminders use the same device permissions and lock as the existing
+// digest. Their dates use Lisbon time, matching the calendar and planner.
+export function ridePushDue(row,now){
+    const {day,hour}=pushClock(now,'Europe/Lisbon');
+    return !!row?.enabled&&row.state?.postRide===true&&hour>=20&&row.state.lastRideDay!==day;
+}
+const rideCopy={
+    pt:'Como correu a prova? Se quiseres, regista os quilómetros e as despesas.',
+    en:'How did your event go? You can now log your ride and expenses.',
+    es:'¿Cómo fue la prueba? Si quieres, registra los kilómetros y los gastos.',
+    fr:'Comment s’est passée ton épreuve ? Tu peux noter tes kilomètres et tes frais.'
+};
+
+export async function processRidePush({db,row,events,send,now=new Date()}){
+    if(!ridePushDue(row,now))return 'waiting';
+    const {day}=pushClock(now,'Europe/Lisbon');
+    const leaseUntil=new Date(now.getTime()+600000);
+    const device=db.favoritePushSubscription;
+    const claim=await device.updateMany({where:{id:row.id,userId:row.userId,enabled:true,
+        OR:[{leaseUntil:null},{leaseUntil:{lt:now}}]},data:{leaseUntil}});
+    if(!claim.count)return 'busy';
+    try{
+        const current=await device.findUnique({where:{id:row.id}});
+        if(!ridePushDue(current,now)||current.userId!==row.userId)return 'waiting';
+        const userId=row.userId;
+        const finished=events.filter(e=>eventDateDisplay(e).end===day);
+        const ids=finished.flatMap(e=>[e.id,...(e._allIds||[])]);
+        const saved=ids.length?await db.eventParticipation.findMany({
+            where:{userId,eventId:{in:ids}},select:{eventId:true,status:true,role:true,plan:true},orderBy:{updatedAt:'desc'}
+        }):[];
+        let sent=false;
+        if(saved.length){
+            const weekends=await db.seasonWeekend.findMany({where:{userId,sunday:{gte:plusDays(day,-31),lte:plusDays(day,1)}},select:{sunday:true}});
+            const find=e=>saved.find(s=>s.eventId===e.id||e._allIds?.includes(s.eventId));
+            const rows=seasonRows(finished,{weekends:weekends.map(b=>b.sunday),statusFor:e=>find(e)?.status,planFor:find});
+            if(rows.some(r=>reviewDue(r,day+'T20:00:00',0))){
+                try{
+                    await send({endpoint:current.endpoint,keys:{p256dh:current.p256dh,auth:current.auth}},{
+                        title:'Cycling Calendar',body:rideCopy[current.language]||rideCopy.pt,
+                        url:'/favoritos?plan=week',tag:'ride-review-'+day
+                    });
+                    sent=true;
+                }catch(error){
+                    if(![404,410].includes(error.statusCode))throw error;
+                    await device.deleteMany({where:{id:row.id,userId}});
+                    return 'expired';
+                }
+            }
+        }
+        await device.update({where:{id:row.id},data:{state:{...current.state,lastRideDay:day}}});
+        return sent?'sent':'unchanged';
+    }finally{
+        await device.updateMany({where:{id:row.id,leaseUntil},data:{leaseUntil:null,checkedAt:now}});
+    }
 }
 export function validPushSchedule(hour, timeZone) {
     if (!Number.isInteger(hour) || hour < 0 || hour > 23 || typeof timeZone !== 'string' || timeZone.length > 80) return false;
@@ -42,6 +100,11 @@ export function pushWindow(zones, now) {
         wait = Math.min(wait, 60 - minute);
         return { timeZone, hour:{lte:hour}, OR:[{lastDeliveryDay:null},{lastDeliveryDay:{not:day}}] };
     });
+    const lisbon=pushClock(now,'Europe/Lisbon');
+    if(zones.length&&lisbon.hour>=20)OR.push({AND:[
+        {state:{path:['postRide'],equals:true}},
+        {state:{path:['lastRideDay'],not:lisbon.day}}
+    ]});
     const wake = new Date(now);
     wake.setUTCMinutes(wake.getUTCMinutes()+wait,0,0);
     return { where:{enabled:true,OR}, nextAt:wake.toISOString() };
@@ -93,7 +156,8 @@ export async function processFavoritePush({ db, users, events, row, send, now = 
             }
         }
         await db.favoritePushSubscription.update({ where: { id: row.id }, data: {
-            state: preferences?.follow && plan.notices.length ? plan.sentState : plan.state, lastDeliveryDay: day } });
+            state: {...(preferences?.follow && plan.notices.length ? plan.sentState : plan.state),
+                ...(row.state?.postRide!==undefined?{postRide:row.state.postRide,lastRideDay:row.state.lastRideDay||''}:{})}, lastDeliveryDay: day } });
         return preferences?.follow && plan.notices.length ? 'sent' : 'unchanged';
     } finally {
         await db.favoritePushSubscription.updateMany({ where: { id: row.id, leaseUntil }, data: { leaseUntil: null, checkedAt: now } });

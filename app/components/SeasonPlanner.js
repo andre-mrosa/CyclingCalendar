@@ -1,4 +1,5 @@
 'use client';
+import TripDistance,{TripHint} from './TripDistance';
 import {useState,useEffect,useMemo} from 'react';
 import Link from 'next/link';
 import {ArrowRight,CalendarDays,Flag,List,Clock,Columns2,Ban,Check,X,ChevronRight,MapPin,AlertTriangle} from 'lucide-react';
@@ -12,7 +13,7 @@ import {formatEventLocation} from '../utils/eventLocation';
 import {formatCalendarDateRange,formatEventTitle} from '../utils/calendarPresentation';
 import {raceCover} from '../utils/raceCover';
 import {lisbonWallClock} from '../utils/planning';
-import {activeRace,seasonRows,weekPlan,seasonSummary,gapDays,overlaps,monthSundays,inMonth,plusDays} from '../utils/season';
+import {eventCents,fuelCents,riddenTotal,reviewDue,activeRace,seasonRows,weekPlan,seasonSummary,gapDays,overlaps,monthSundays,inMonth,plusDays} from '../utils/season';
 import {roles,fields,amounts,cleanPlan} from '../utils/participationPlan';
 import {activeFacts} from '../utils/raceFacts';
 import {eventPath} from '../lib/eventDiscovery';
@@ -44,7 +45,13 @@ function Action({icon:Icon,name,detail,onClick,warn,disabled,children}){
     </button>;
 }
 
-function ParticipationForm({row,collection,save,busy,today,lang,tr,my}){
+function ParticipationForm({row,collection,save,busy,today,lang,tr,my,review}){
+    const [draft,setDraft]=useState(row.plan);
+    const fuel=fuelCents(draft),total=eventCents(draft);
+    function onInput(e){
+        const {name,value,valueAsNumber}=e.target;
+        if(Object.hasOwn(amounts,name))setDraft(old=>({...old,[name]:value===''||!Number.isFinite(valueAsNumber)?undefined:valueAsNumber}));
+    }
     const routes=activeFacts(row.event,today)?.routes||[];
     const [km,setKm]=useState(row.plan.km??'');
     const [gain,setGain]=useState(row.plan.gain??'');
@@ -53,11 +60,14 @@ function ParticipationForm({row,collection,save,busy,today,lang,tr,my}){
         e.preventDefault();
         const form=new FormData(e.currentTarget),plan={};
         for(const key of Object.keys(fields))plan[key]=form.get(key)||'';
-        for(const key of Object.keys(amounts))if(form.get(key)!=='')plan[key]=Number(form.get(key));
+        for(const key of Object.keys(amounts))if(form.has(key)&&form.get(key)!=='')plan[key]=Number(form.get(key));
+        if(row.plan.riddenKm!=null&&!form.has('riddenKm'))plan.riddenKm=row.plan.riddenKm;
+        if(review)plan.reviewedOn=row.end;
+        else if(row.plan.reviewedOn)plan.reviewedOn=row.plan.reviewedOn;
         save({...payload(row),status:form.get('status'),role:form.get('role'),plan:cleanPlan(plan)});
     }
     function number(key,props={defaultValue:row.plan[key]??''}){
-        return <label>{tr(key)}<input name={key} type="number" step={key==='gain'?1:0.01} inputMode={key==='gain'?'numeric':'decimal'} min="0" max={amounts[key]} {...props}/></label>;
+        return <label>{tr(key)}<input name={key} type="number" step={key==='gain'?1:key==='fuelPrice'?0.001:0.01} inputMode={key==='gain'?'numeric':'decimal'} min="0" max={amounts[key]} {...props}/></label>;
     }
     const input=key=><label>{tr(key)}<input name={key} defaultValue={row.plan[key]||''} maxLength={fields[key]}/></label>;
     return <>
@@ -69,7 +79,8 @@ function ParticipationForm({row,collection,save,busy,today,lang,tr,my}){
                 {!row.cancelled&&row.start&&<GoogleCalendarAction event={row.event} collection={collection} inCalendar={marked} caption={calendarText(lang,marked?'remove':'add')}/>}
             </div>
         </div>
-        <form className={styles.form} onSubmit={submit} autoComplete="off">
+        <TripDistance event={row.event} language={lang}/>
+        <form className={styles.form} onSubmit={submit} onInput={onInput} autoComplete="off">
             <div className={styles.fields}>
                 <label>{tr('role')}<select name="role" defaultValue={row.role}>
                     {roles.map(v=><option key={v} value={v}>{tr(v)}</option>)}
@@ -78,6 +89,7 @@ function ParticipationForm({row,collection,save,busy,today,lang,tr,my}){
                     {['interested','going','registered'].map(v=><option key={v} value={v}>{my(v)}</option>)}
                 </select></label>
             </div>
+            {row.end&&row.end<=today&&number('riddenKm')}
             {input('route')}
             {routes.length>0&&<div className={styles.choices}>{routes.map(r=><button type="button" key={r.km} onClick={()=>{setKm(r.km);setGain(r.gainM??'');}}>{r.km} km{r.gainM!=null?' · '+r.gainM+' m D+':''}</button>)}</div>}
             <div className={styles.fields}>
@@ -85,11 +97,19 @@ function ParticipationForm({row,collection,save,busy,today,lang,tr,my}){
                 {number('gain',{value:gain,onChange:e=>setGain(e.target.value)})}
             </div>
             {number('paid')}
-            <details open={Boolean(row.plan.notes||row.plan.lodging||row.plan.travel||row.plan.lodgingCost!=null||row.plan.travelCost!=null)}>
+            <details open={Boolean(review||row.plan.carKm!=null||row.plan.consumption!=null||row.plan.fuelPrice!=null||row.plan.otherCost!=null||row.plan.notes||row.plan.lodging||row.plan.travel||row.plan.lodgingCost!=null||row.plan.travelCost!=null)}>
                 <summary>{tr('extra')}</summary>
                 <div className={styles.fields}>{input('travel')}{number('travelCost')}{input('lodging')}{number('lodgingCost')}</div>
+                <details open={Boolean(row.plan.carKm!=null||row.plan.consumption!=null||row.plan.fuelPrice!=null)}>
+                    <summary>{tr('estimate')}</summary>
+                    <small>{tr('fuelRule')}</small>
+                    <div className={styles.fields}>{number('carKm')}{number('consumption')}{number('fuelPrice')}
+                        {fuel!=null&&draft.travelCost==null&&<small>{tr('fuel')} · {money(fuel/100,lang)}</small>}</div>
+                </details>
+                {number('otherCost')}
                 <label>{tr('notes')}<textarea name="notes" defaultValue={row.plan.notes||''} rows={3} maxLength={fields.notes}/></label>
             </details>
+            {total!==null&&<div className={styles.between}><small>{tr('total')}</small><strong>{fuel!=null&&draft.travelCost==null?'≈ ':''}{money(total/100,lang)}</strong></div>}
             <small>{tr(collection.isSignedIn?'account':'guest')}</small>
             <button type="submit" className={styles.primary} disabled={busy||!collection.canEdit}>{tr('save')}</button>
         </form>
@@ -122,6 +142,16 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
     const years=[...new Set([today.slice(0,4),String(Number(today.slice(0,4))+1),year,
         ...rows.flatMap(r=>[r.year,r.end?.slice(0,4)]).filter(Boolean).map(String),...collection.weekends.map(d=>d.slice(0,4))])].sort();
     const summary=seasonSummary(rows,year);
+    const reviews=rows.filter(row=>reviewDue(row,now));
+    function totals(period,label){
+        const {count,cents,withExpenses}=seasonSummary(rows,period);
+        const ridden=riddenTotal(rows,period);
+        const estimate=rows.some(r=>r.key.startsWith(period)&&r.plan.travelCost==null&&fuelCents(r.plan)!==null);
+        return <div className={styles.between}>
+            <span>{label}{withExpenses>0&&<small> · {withExpenses}/{count}</small>}</span>
+            <strong>{ridden!=null&&new Intl.NumberFormat(lang).format(ridden)+' km · '}{withExpenses?(estimate?'≈ ':'')+money(cents/100,lang):'—'}</strong>
+        </div>;
+    }
     const monthly=rows.filter(r=>inMonth(r,month));
     const unknown=rows.filter(r=>r.key==='unknown');
     const active=monthly.filter(r=>activeRace(r)&&!r.blocked).at(-1);
@@ -139,6 +169,7 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
         setBusy(true);setFailed(false);
         try{
             await collection.savePlan(change);
+            if(editRow?.year&&change.plan?.reviewedOn)setSelected(editRow.key);
             if(!keepOpen){close();setMessage(tr('done'));}
         }catch{setFailed(true);}
         finally{setBusy(false);}
@@ -151,6 +182,7 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
             <span className={styles.stamp}><b>{row.start?row.start.slice(8):'—'}</b>{row.year?nameOfMonth(row.key,lang,'short'):''}</span>
             <span className={styles.body}><strong>{title(row)}</strong>
                 <small>{[!row.start?my('dayPending'):!row.singleDay?detailDate(row,lang):'',formatEventLocation(row.event),my(row.status)].filter(Boolean).join(' · ')}</small>
+                <TripHint event={row.event} language={lang}/>
                 {(row.plan.route||row.plan.km!=null||row.plan.gain!=null)&&<small>{[row.plan.route,row.plan.km!=null&&row.plan.km+' km',row.plan.gain!=null&&row.plan.gain+' m D+'].filter(Boolean).join(' · ')}</small>}
             </span>
             <span className={styles.kind}>{row.cancelled?t('planning_cancelled'):row.blocked?tr('busy'):<><i data-role={row.role}/>{tr(row.role)}</>}</span>
@@ -187,6 +219,16 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
             {(collection.error||error)&&<p role="alert">{my('loadError')} <button type="button" onClick={()=>{if(collection.error)collection.refreshCalendar();if(error)retry();}}>{t('btn_try_again')}</button></p>}
             {!rows.length&&<div className={styles.empty}><p>{my('empty')}</p><Link className={styles.primary} href="/">{t('page_favorites_explore_btn')}</Link></div>}
             {view==='week'&&rows.length>0&&<>
+                {reviews.map(row=><div key={row.event.id} className={styles.review}>
+                    <h2>{tr('review')}</h2>
+                    <strong>{title(row)}</strong>
+                    <small>{tr('reviewHelp')}</small>
+                    <div className={styles.between}>
+                        <button type="button" onClick={()=>open(row)}>{tr('edit')} <ArrowRight size={16}/></button>
+                        <button type="button" disabled={busy||!collection.canEdit} onClick={()=>save({...payload(row),plan:{...row.plan,reviewedOn:row.end}})}>{tr('skip')}</button>
+                    </div>
+                </div>)}
+                {failed&&!editRow&&!dialog&&<p role="alert">{tr('failed')}</p>}
                 {next?<button type="button" className={styles.hero} onClick={()=>open(next)} style={cover?{'--cover':'url('+cover+')'}:undefined}>
                     <span><small><Flag size={15}/>{interval<0?tr('ongoing'):tr('next')+' · '+(interval===0?tr('today'):interval===1?tr('tomorrow'):tr('days',interval))}</small>
                     <strong>{title(next)}</strong>
@@ -230,16 +272,18 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
                 {clashes.length>0&&<div className={styles.box}>{clashes.map(task)}</div>}
                 {gap>0&&<p className={styles.gap}>{tr(gap===1?'oneDay':'gap',gap)} · {title(following)}</p>}
                 {unknown.length>0&&<><h2>{tr('noDate')}</h2><div className={styles.box}>{unknown.map(tile)}</div></>}
-                {summary.withExpenses>0&&<div className={styles.between}>
-                    <small>{tr('costs')} · {year} ({summary.withExpenses}/{summary.count})</small>
-                    <strong>{money(summary.cents/100,lang)}</strong>
-                </div>}
+                {(summary.withExpenses>0||riddenTotal(rows,year)!=null)&&<section className={styles.totals}>
+                    <h2>{tr('costs')}</h2>
+                    {totals(month,nameOfMonth(month,lang))}
+                    {totals(year,year)}
+                    <small>{tr('byStart')}{rows.some(r=>r.key.startsWith(year)&&r.plan.travelCost==null&&fuelCents(r.plan)!==null)&&' ≈ '+tr('fuel')}</small>
+                </section>}
             </>}
             </>)}
         {ready&&(editRow||dialog)&&<Sheet label={modalTitle} dismiss={()=>{if(!busy)close();}}>
             <div className={styles.dialog}>
                 <div className={styles.between}><h2>{modalTitle}</h2><button type="button" aria-label={t('action_close')} disabled={busy} onClick={close}><X size={20}/></button></div>
-                {editRow?<ParticipationForm key={editRow.event.id} {...{row:editRow,collection,save,busy,today,lang,tr,my}}/>:
+                {editRow?<ParticipationForm key={editRow.event.id} {...{row:editRow,collection,save,busy,today,lang,tr,my,review:reviews.includes(editRow)}}/>:
                     dialog.kind==='clash'?<>
                         <p>{tr('chooseHelp')}</p>
                         {[dialog.row,dialog.other].map((r,i)=><Action key={r.event.id} icon={Flag} name={title(r)} detail={[detailDate(r,lang),place(r,lang)].filter(Boolean).join(' · ')}

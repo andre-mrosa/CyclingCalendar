@@ -1,4 +1,5 @@
 'use client';
+import {readConsent} from '../utils/consentRequest';
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -18,11 +19,7 @@ function useConsentChoice() {
         let changedAfterLoad = false;
         const onChoice = event => { changedAfterLoad = true; setChoice(event.detail?.choice || null); setError(false); };
         window.addEventListener(CHOICE_EVENT, onChoice);
-        fetch('/api/analytics/consent', { cache: 'no-store' })
-            .then(async response => {
-                if (!response.ok) throw new Error('preference-read-failed');
-                return response.json();
-            })
+        readConsent()
             .then(data => { if (active && !changedAfterLoad) setChoice(data.choice || null); })
             .catch(() => { if (active && !changedAfterLoad) setChoice(null); })
             .finally(() => { if (active) setLoaded(true); });

@@ -1,4 +1,5 @@
 'use client';
+import TripDistance from './TripDistance';
 import {RaceFacts} from './RaceFacts';
 import {useToday} from '../hooks/useToday';
 import {eventLabel} from '../i18n/eventLabels';
@@ -59,6 +60,7 @@ export default function EventDetail({ event, related = [] }) {
             <p className={styles.eyebrow}>{eventLabel(event,discipline,language)}{event.ambito && <> · {translateAmbito(event.ambito, language)}</>}</p>
             <h1>{formatEventTitle(event.title)}</h1>
             <div className={styles.detailMeta}><span><CalendarDays size={17} aria-hidden="true" />{dates.precision==='month'?`— ${monthLabel(dates.key,language)} · ${ui('unknownDate')}`:dates.start ? <time dateTime={dates.start}>{formatCalendarDateRange(dates.start, dates.end, language)}</time> : ui('unknownDate')}</span>{location && <span><MapPin size={17} aria-hidden="true" />{location}</span>}</div>
+            <TripDistance key={event.id} event={event} language={language} showMissing/>
         </header>
         <div className={styles.detailLayout}>
             <div className={styles.detailContent}>
