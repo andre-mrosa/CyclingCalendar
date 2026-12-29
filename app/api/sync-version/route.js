@@ -1,4 +1,5 @@
 import { prisma } from '@/app/lib/db';
+import { revalidateTag } from 'next/cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,15 +14,21 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
     try {
-        const [latestSync, latestEvent] = await Promise.all([prisma.systemLog.findFirst({
-            where: {
-                source: 'SCRAPER',
-                message: { contains: 'Sincronização global concluída' }
-            },
-            orderBy: { createdAt: 'desc' },
-            select: { createdAt: true }
-        }), prisma.event.findFirst({ orderBy:{ updatedAt:'desc' }, select:{ updatedAt:true } })]);
-        const version = [latestSync?.createdAt, latestEvent?.updatedAt].filter(Boolean).sort((a,b) => b.getTime() - a.getTime())[0];
+        // One database round trip per CDN miss. Only a trusted catalogue publication
+        // can set this flag. Match the timestamp to avoid clearing a newer publication.
+        const id = 'operational-catalogue-v1-pending-refresh';
+        const [stamp] = await prisma.$queryRaw`
+            SELECT GREATEST(
+                (SELECT max("createdAt") FROM "SystemLog" WHERE "source"='SCRAPER'
+                  AND "message" LIKE '%Sincronização global concluída%'),
+                (SELECT max("updatedAt") FROM "Event")
+            ) AS version,
+            (SELECT "createdAt" FROM "SystemLog" WHERE id=${id}) AS pending`;
+        const { version, pending } = stamp;
+        if (pending && process.env.VERCEL_ENV === 'production') {
+            revalidateTag('calendar-events', {expire:0});
+            await prisma.systemLog.deleteMany({where:{id,createdAt:pending}});
+        }
 
         return Response.json(
             { version: version ? version.toISOString() : null, appVersion: process.env.NEXT_PUBLIC_APP_VERSION },

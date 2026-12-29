@@ -1,28 +1,37 @@
 'use client';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {ArrowUpRight,LocateFixed,Navigation2,X} from 'lucide-react';
-import {referencePlaces,tripDestination,tripKm} from '../utils/tripDistance';
+import {referencePlaces,tripDestination,tripKm,nearestOrigin,roadAsset} from '../utils/tripDistance';
 import {normalizeLocation} from '../utils/eventLocation';
-import {drivingMapUrl,validCoordinates} from '../utils/distance';
+import {drivingMapUrl} from '../utils/distance';
 import styles from './tripDistance.module.css';
 
 const copy={
     open:['Distância até à prova','Distance to the event','Distancia a la prueba','Distance vers l’épreuve'],
-    straight:['em linha reta','as the crow flies','en línea recta','à vol d’oiseau'],
+    road:['por estrada','by car','por carretera','par la route'],
+    noRoute:['Sem estimativa entre estas localidades. Confirma o trajeto no Maps.','No estimate between these towns. Check Maps for directions.','Sin estimación entre estas localidades. Consulta Maps.','Pas d’estimation entre ces localités. Consulte Maps.'],
+    loading:['A consultar percurso…','Loading route…','Consultando ruta…','Recherche de l’itinéraire…'],
     location:['Usar localização atual','Use current location','Usar ubicación actual','Utiliser ma position'],
     select:['Escolher localidade de origem','Choose a starting town','Elegir localidad de origen','Choisir une localité de départ'],
     clear:['Limpar origem','Clear origin','Borrar origen','Effacer le départ'],
-    gps:['Localização atual','Current location','Ubicación actual','Position actuelle'],
-    error:['GPS indisponível. Escolhe uma localidade.','Location unavailable. Choose a town.','Ubicación no disponible. Elige una localidad.','Position indisponible. Choisis une localité.'],
-    note:['Estimativa até à localidade. Confirma a partida com a organização.','Estimate to the town. Check the start with the organiser.','Estimación hasta la localidad. Confirma la salida con la organización.','Estimation jusqu’à la localité. Vérifie le départ auprès de l’organisation.'],
-    privacy:['A origem fica só em memória neste separador. Ao abrir o Maps, só enviamos o destino.','Your origin stays in memory in this tab. Only the destination is sent when you open Maps.','El origen queda solo en memoria en esta pestaña. Solo enviamos el destino al abrir Maps.','Le départ reste en mémoire dans cet onglet. Seule la destination est transmise à l’ouverture de Maps.'],
+    gps:['Localidade próxima','Nearby town','Localidad cercana','Localité proche'],
+    error:['Não foi possível identificar uma localidade próxima. Escolhe a origem.','No nearby town found. Select a starting town.','No se encontró una localidad cercana. Elige el origen.','Aucune localité proche trouvée. Choisis un départ.'],
+    note:['Ida de carro entre centros de localidades, sem trânsito em tempo real. Confirma o local de partida da prova.','One-way drive between town centres without live traffic. Check the event start point.','Ida en coche entre centros urbanos, sin tráfico en directo. Confirma la salida de la prueba.','Aller en voiture entre centres de localités, sans trafic en direct. Vérifie le départ de l’épreuve.'],
+    privacy:['O GPS fica neste dispositivo. Ao abrir o Maps enviamos o destino e, se escolhida à mão, a origem.','GPS stays on this device. Opening Maps shares the destination and any manually selected origin.','El GPS queda en el dispositivo. Al abrir Maps se envían el destino y el origen elegido a mano.','Le GPS reste sur cet appareil. Maps reçoit la destination et le départ sélectionné manuellement.'],
     maps:['Ver trajeto no Google Maps','Get directions in Google Maps','Ver ruta en Google Maps','Voir le trajet dans Google Maps'],
     missing:['Localização insuficiente para calcular a distância.','Not enough location information to estimate the distance.','Ubicación insuficiente para calcular la distancia.','Localisation insuffisante pour estimer la distance.'],
 };
 const tr=(language,key)=>copy[key][['pt','en','es','fr'].indexOf(language)]||copy[key][0];
 
 // Browser memory only. Do not copy GPS into URLs, favorites, analytics or saved searches.
-let origin=null,expires,revision=0;
+let origin=null,expires,revision=0,roads,loading;
+async function loadRoads(){
+    const response=await fetch(roadAsset,{credentials:'omit'});
+    if(!response.ok)throw Error('Roads unavailable');
+    const data=await response.arrayBuffer();
+    if(data.byteLength!==2*referencePlaces.size**2)throw Error('Incomplete road data');
+    return new DataView(data);
+}
 const listeners=new Set();
 function subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
 function snapshot(){return origin;}
@@ -32,21 +41,30 @@ function setOrigin(value){
     revision++;
     clearTimeout(expires);
     window.removeEventListener('pagehide',reset);
-    origin=value;
+    origin=value&&{...value,pending:!roads};
     if(value){
         window.addEventListener('pagehide',reset);
-        if(!value.name)expires=setTimeout(reset,30*60*1000);
+        if(value.gps)expires=setTimeout(reset,30*60*1000);
+        if(!roads&&!loading){
+            loading=loadRoads().then(result=>{roads=result;}).catch(()=>{}).finally(()=>{
+                loading=null;
+                if(origin){
+                    origin={...origin,pending:false};
+                    for(const fn of listeners)fn();
+                }
+            });
+        }
     }
     for(const fn of listeners)fn();
 }
 const useOrigin=()=>useSyncExternalStore(subscribe,snapshot,empty);
-const summary=(km,lang)=>(km===0?'< 1':'≈ '+km)+' km '+tr(lang,'straight');
+const summary=(km,lang)=>'≈ '+km+' km '+tr(lang,'road');
 
 export function TripHint({event,language}){
     const from=useOrigin();
     if(!from)return null;
-    const dest=tripDestination(event),km=tripKm(from,dest);
-    return km===null?null:<span className={styles.hint} title={(from.name||tr(language,'gps'))+' → '+dest.name}>
+    const dest=tripDestination(event),km=tripKm(from,dest,roads);
+    return km===null?null:<span className={styles.hint} title={from.name+' → '+dest.name}>
         <Navigation2 size={13} aria-hidden="true"/>{summary(km,language)}
     </span>;
 }
@@ -60,15 +78,16 @@ export default function TripDistance({event,language,showMissing=false}){
     const text=k=>tr(language,k);
     const dest=tripDestination(event);
     if(!dest)return showMissing?<p className={styles.missing}>{text('missing')}</p>:null;
-    const km=tripKm(from,dest);
+    const km=tripKm(from,dest,roads);
     function locate(){
         const request=revision;
         setState('busy');
         const finish=point=>{
             if(!mounted.current)return;
             if(request!==revision){setState('');return;}
-            if(!validCoordinates(point)){setState('error');return;}
-            setOrigin(point);
+            const town=nearestOrigin(point);
+            if(!town){setState('error');return;}
+            setOrigin({...town,gps:true});
             setState('');
         };
         try{
@@ -80,7 +99,8 @@ export default function TripDistance({event,language,showMissing=false}){
     return <details className={styles.trip} onToggle={e=>setExpanded(e.currentTarget.open)}>
         <summary><Navigation2 size={15} aria-hidden="true"/>{km===null?text('open'):summary(km,language)}</summary>
         {expanded&&<div className={styles.content}>
-            <strong>{from?(from.name||text('gps'))+' → ':''}{dest.name}</strong>
+            <strong>{from?.gps&&text('gps')+' · '}{from&&from.name+' → '}{dest.name}</strong>
+            {from&&km===null&&<small role="status">{text(from.pending?'loading':'noRoute')}</small>}
             <small>{text('note')}</small>
             <select aria-label={text('select')} value={from?.name||''} onChange={e=>{
                 setOrigin(referencePlaces.get(normalizeLocation(e.target.value))||null);setState('');
@@ -93,8 +113,8 @@ export default function TripDistance({event,language,showMissing=false}){
                 {from&&<button type="button" onClick={()=>{reset();setState('');}}><X size={15}/>{text('clear')}</button>}
             </div>
             {state==='error'&&<small role="alert">{text('error')}</small>}
-            <a href={drivingMapUrl(null,dest)} target="_blank" rel="noopener noreferrer">{text('maps')} <ArrowUpRight size={15}/></a>
-            <small>{text('privacy')} <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small>
+            <a href={drivingMapUrl(from?.gps?null:from,dest)} target="_blank" rel="noopener noreferrer">{text('maps')} <ArrowUpRight size={15}/></a>
+            <small>{text('privacy')} <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a></small>
         </div>}
     </details>;
 }

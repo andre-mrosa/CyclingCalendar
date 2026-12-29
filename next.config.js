@@ -2,6 +2,14 @@ const { withWorkflow } = require("workflow/next");
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA || process.env.APP_VERSION || require('./package.json').version },
+  // Keep the indexable first page static. Only real filters and pagination need request-time rendering.
+  async rewrites() {
+    return { beforeFiles: ['modalidade','regiao','mes','pagina'].map(key => ({
+      source: '/:kind(modalidades|regioes|meses)/:slug',
+      has: [{ type: 'query', key }],
+      destination: '/filtrar-colecao/:kind/:slug',
+    })) };
+  },
   async redirects() {
     return [{ source: '/termos', destination: '/terms-of-service', permanent: true }, { source: '/privacidade', destination: '/privacy-policy', permanent: true }];
   },

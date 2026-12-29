@@ -2,11 +2,18 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getDiscoveryEvents } from '../lib/getPublicCalendarEvents';
-import { DISCIPLINES, REGIONS, eventPath, collectionPath } from '../lib/eventDiscovery';
+import { DISCIPLINES, REGIONS, availableCollections, eventPath, collectionPath } from '../lib/eventDiscovery';
 import { eventDateDisplay } from '../utils/eventDateDisplay';
 import { lisbonWallClock } from '../utils/planning';
 import { pageMetadata, itemListStructuredData, jsonLd } from '../lib/seo';
 import {monthCollection,availableMonths} from '../lib/calendarMonths';
+
+export async function collectionParams(kind) {
+    const events = await getDiscoveryEvents();
+    const items = kind === 'meses' ? availableMonths(events) :
+        availableCollections(events, kind === 'modalidades' ? DISCIPLINES : REGIONS);
+    return items.map(({slug}) => ({slug}));
+}
 
 const PAGE_SIZE = 60;
 export async function loadCollection(kind, params, searchParams) {
@@ -66,7 +73,7 @@ export default function DiscoveryCollection({ data }) {
         <h1 className="text-3xl sm:text-4xl font-bold text-ink">Calendário de provas · {collection.name}</h1>
         <p className="mt-4 text-muted leading-relaxed max-w-3xl">{collection.intro}</p>
         <p className="mt-3 text-sm text-muted">As próximas datas aparecem primeiro, seguidas do arquivo. Não garantimos cobertura completa. Confirma alterações na fonte.</p>
-        {!!months.length&&<nav aria-label="Explorar por mês" className="mt-5 flex flex-wrap gap-3 text-sm text-brand">{months.map(item=><Link key={item.slug} href={item.href}>{item.name}</Link>)}</nav>}
+        {!!months.length&&<nav aria-label="Explorar por mês" className="mt-5 flex flex-wrap gap-3 text-sm text-brand">{months.map(item=><Link prefetch={false} key={item.slug} href={item.href}>{item.name}</Link>)}</nav>}
         <p className="mt-3 text-sm"><Link href="/calendarios" className="text-brand">Explorar modalidades, classificações regionais e meses →</Link></p>
         <h2 className="mt-9 mb-4 text-xl font-semibold text-ink">Registos do calendário <span className="text-muted font-normal">({count})</span></h2>
         {events.length > 0 ? <>
@@ -82,9 +89,9 @@ export default function DiscoveryCollection({ data }) {
             })}</ul>
         </> : <p className="text-muted">Não há registos disponíveis para esta classificação. Consulta o <Link href="/" className="text-brand underline underline-offset-2">calendário geral</Link>.</p>}
         {pages > 1 && <nav aria-label="Paginação das provas" className="flex flex-wrap justify-between items-center gap-4 mt-8 text-brand">
-            {page > 1 ? <Link href={href(page - 1)} rel="prev">← Anterior</Link> : <span />}
+            {page > 1 ? <Link prefetch={false} href={href(page - 1)} rel="prev">← Anterior</Link> : <span />}
             <span className="text-sm text-muted">Página {page} de {pages}</span>
-            {page < pages && <Link href={href(page + 1)} rel="next">Seguinte →</Link>}
+            {page < pages && <Link prefetch={false} href={href(page + 1)} rel="next">Seguinte →</Link>}
         </nav>}
         <p className="text-sm text-muted mt-10">Falta uma prova ou há um erro? <Link href="/contacto" className="text-brand underline underline-offset-2">Envia uma sugestão</Link>.</p>
     </article>;

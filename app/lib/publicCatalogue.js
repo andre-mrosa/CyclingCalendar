@@ -52,6 +52,11 @@ export async function publishCatalogue(db) {
             details:gzipSync(JSON.stringify(value)).toString('base64')};
         return db.systemLog.upsert({where:{id},create:{id,...row},update:row});
     });
+    // The GitHub publisher cannot directly purge Next's cache. Coalesce publications
+    // until the next normal version check. No external purge token or new cron.
+    const id = key('pending-refresh');
+    const pending = {source:'SYSTEM',level:'INFO',message:stamp('events',version),createdAt:new Date()};
+    writes.push(db.systemLog.upsert({where:{id},create:{id,...pending},update:pending}));
     if (version !== await revision(db)) throw Error('Catálogo alterado durante a publicação');
     await db.$transaction(writes);
     return { events: events.length, discovery: data.discovery.length, upcoming: upcoming.length };

@@ -13,7 +13,7 @@ import {formatEventLocation} from '../utils/eventLocation';
 import {formatCalendarDateRange,formatEventTitle} from '../utils/calendarPresentation';
 import {raceCover} from '../utils/raceCover';
 import {lisbonWallClock} from '../utils/planning';
-import {eventCents,fuelCents,riddenTotal,reviewDue,activeRace,seasonRows,weekPlan,seasonSummary,gapDays,overlaps,monthSundays,inMonth,plusDays} from '../utils/season';
+import {eventCents,fuelCents,reviewDue,activeRace,seasonRows,weekPlan,seasonSummary,gapDays,overlaps,monthSundays,inMonth,plusDays} from '../utils/season';
 import {roles,fields,amounts,cleanPlan} from '../utils/participationPlan';
 import {activeFacts} from '../utils/raceFacts';
 import {eventPath} from '../lib/eventDiscovery';
@@ -89,7 +89,6 @@ function ParticipationForm({row,collection,save,busy,today,lang,tr,my,review}){
                     {['interested','going','registered'].map(v=><option key={v} value={v}>{my(v)}</option>)}
                 </select></label>
             </div>
-            {row.end&&row.end<=today&&number('riddenKm')}
             {input('route')}
             {routes.length>0&&<div className={styles.choices}>{routes.map(r=><button type="button" key={r.km} onClick={()=>{setKm(r.km);setGain(r.gainM??'');}}>{r.km} km{r.gainM!=null?' · '+r.gainM+' m D+':''}</button>)}</div>}
             <div className={styles.fields}>
@@ -145,11 +144,10 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
     const reviews=rows.filter(row=>reviewDue(row,now));
     function totals(period,label){
         const {count,cents,withExpenses}=seasonSummary(rows,period);
-        const ridden=riddenTotal(rows,period);
         const estimate=rows.some(r=>r.key.startsWith(period)&&r.plan.travelCost==null&&fuelCents(r.plan)!==null);
         return <div className={styles.between}>
             <span>{label}{withExpenses>0&&<small> · {withExpenses}/{count}</small>}</span>
-            <strong>{ridden!=null&&new Intl.NumberFormat(lang).format(ridden)+' km · '}{withExpenses?(estimate?'≈ ':'')+money(cents/100,lang):'—'}</strong>
+            <strong>{withExpenses?(estimate?'≈ ':'')+money(cents/100,lang):'—'}</strong>
         </div>;
     }
     const monthly=rows.filter(r=>inMonth(r,month));
@@ -272,7 +270,7 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
                 {clashes.length>0&&<div className={styles.box}>{clashes.map(task)}</div>}
                 {gap>0&&<p className={styles.gap}>{tr(gap===1?'oneDay':'gap',gap)} · {title(following)}</p>}
                 {unknown.length>0&&<><h2>{tr('noDate')}</h2><div className={styles.box}>{unknown.map(tile)}</div></>}
-                {(summary.withExpenses>0||riddenTotal(rows,year)!=null)&&<section className={styles.totals}>
+                {summary.withExpenses>0&&<section className={styles.totals}>
                     <h2>{tr('costs')}</h2>
                     {totals(month,nameOfMonth(month,lang))}
                     {totals(year,year)}

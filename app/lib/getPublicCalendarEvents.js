@@ -23,13 +23,16 @@ export const getPublicCalendarEvents = unstable_cache(
 
 export const getDiscoveryEvents = unstable_cache(
     async () => await readCatalogue(prisma, 'discovery') ?? discoveryRows(await getPublicCalendarEventsFresh()),
-    ['calendar-discovery-v5'],
-    catalogueCacheOptions
+    ['calendar-discovery-v6'],
+    { ...catalogueCacheOptions, revalidate: 21600 }
 );
 
+const upcoming = async () => await readCatalogue(prisma, 'upcoming') ?? mergeEvents(await getPublicCalendarEventsFresh());
+// Notifications retain their independent five-minute freshness window.
+export const getUpcomingForPages = unstable_cache(upcoming, ['upcoming-pages-v1'],
+    { ...catalogueCacheOptions, revalidate: 21600 });
 export const getUpcomingCatalogue = unstable_cache(
-    async () => await readCatalogue(prisma, 'upcoming') ?? mergeEvents(await getPublicCalendarEventsFresh()),
-    ['upcoming-calendar-v4'], catalogueCacheOptions
+    upcoming, ['upcoming-calendar-v4'], catalogueCacheOptions
 );
 
 export const getSitemapPublication = () => readCatalogue(prisma, 'sitemap');

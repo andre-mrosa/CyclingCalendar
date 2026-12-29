@@ -90,10 +90,6 @@ export function eventCents(plan){
     if(fuel!==null)costs.push(fuel);
     return costs.length?costs.reduce((sum,c)=>sum+c,0):null;
 }
-export function riddenTotal(rows,period){
-    const rides=rows.filter(r=>r.key.startsWith(period)&&Number.isFinite(r.plan.riddenKm));
-    return rides.length?rides.reduce((sum,r)=>sum+Math.round(r.plan.riddenKm*100),0)/100:null;
-}
 export function seasonSummary(rows,year){
     const list=rows.filter(r=>r.key.startsWith(year));
     let cents=0,withExpenses=0;

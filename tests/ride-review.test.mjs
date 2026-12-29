@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {weekPlan,reviewDue,seasonSummary,eventCents,fuelCents,riddenTotal,seasonRows} from '../app/utils/season.js';
+import {weekPlan,reviewDue,seasonSummary,eventCents,fuelCents,seasonRows} from '../app/utils/season.js';
 import {cleanPlan} from '../app/utils/participationPlan.js';
 import {ridePushDue,processRidePush,pushWindow,processFavoritePush} from '../app/lib/favoritePush.js';
 import {activatePushDevice} from '../app/utils/pushOnboarding.js';
@@ -35,8 +35,6 @@ test('monthly and annual costs separately track entered ride distance, not cours
     const rows=[{key:'2027-05',plan},{key:'2027-06',plan:{km:70,paid:12.50}},{key:'2028-05',plan:{riddenKm:99}}];
     assert.equal(seasonSummary(rows,'2027-05').cents,10961);
     assert.equal(seasonSummary(rows,'2027').cents,12211);
-    assert.equal(riddenTotal(rows,'2027'),108.25);
-    assert.equal(riddenTotal(rows,'2027-06'),null);
     for(const invalid of [{fuelPrice:-1},{carKm:-1},{fuelPrice:1.1234},{consumption:201},{reviewedOn:'2027-02-29'},{riddenKm:0.001}])assert.throws(()=>cleanPlan(invalid));
 });
 function fixture(){

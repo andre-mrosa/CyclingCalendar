@@ -1,5 +1,5 @@
 import { PUBLIC_RELEASE_APPROVED, maintenanceResponse } from './app/lib/contentReleasePolicy';
-import { retiredContentResponse } from './app/lib/publicEvent';
+import { retiredContentResponse } from './app/lib/retiredContent';
 import { isPublicBootAsset } from './app/lib/publicBootAssets';
 import { NextResponse } from 'next/server';
 

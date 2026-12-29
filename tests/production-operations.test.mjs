@@ -77,7 +77,8 @@ test('catalogue publishes only projected public data atomically, rejects changes
         $transaction:writes=>writes.forEach(row=>rows.set(row.id,row))};
     const result = await publishCatalogue(db);
     assert.equal(result.events,1);
-    assert.equal(rows.size,4);
+    assert.equal(rows.size,5);
+    assert.equal(rows.get('operational-catalogue-v1-pending-refresh').message,rows.get('operational-catalogue-v1-events').message);
     const all = await readCatalogue(db,'events');
     assert.equal(all[0].privateField,undefined);
     assert.deepEqual(await catalogueList(db,['2027'],['FPC']),all);

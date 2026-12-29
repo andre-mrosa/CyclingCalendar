@@ -163,7 +163,4 @@ export function toPublicEvent(event) {
     return row;
 }
 
-export function retiredContentResponse() {
-    return Response.json({ success: false, code: 'CONTENT_REMOVED', error: 'Consulta a página original da prova.' },
-        { status: 410, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
-}
+export { retiredContentResponse } from './retiredContent.js';

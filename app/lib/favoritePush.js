@@ -30,10 +30,10 @@ export function ridePushDue(row,now){
     return !!row?.enabled&&row.state?.postRide===true&&hour>=20&&row.state.lastRideDay!==day;
 }
 const rideCopy={
-    pt:'Como correu a prova? Se quiseres, regista os quilómetros e as despesas.',
-    en:'How did your event go? You can now log your ride and expenses.',
-    es:'¿Cómo fue la prueba? Si quieres, registra los kilómetros y los gastos.',
-    fr:'Comment s’est passée ton épreuve ? Tu peux noter tes kilomètres et tes frais.'
+    pt:'Como correu a prova? Se quiseres, regista as despesas.',
+    en:'How did your event go? You can now log your expenses.',
+    es:'¿Cómo fue la prueba? Si quieres, registra los gastos.',
+    fr:'Comment s’est passée ton épreuve ? Tu peux noter tes frais.'
 };
 
 export async function processRidePush({db,row,events,send,now=new Date()}){
