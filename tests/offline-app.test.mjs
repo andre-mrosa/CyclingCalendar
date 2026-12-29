@@ -66,6 +66,8 @@ test('the worker warms only its own reader and serves a cold navigation and asse
     assert.ok(w.calls.every(call=>!new URL(call.url).pathname.startsWith('/api/')));
     w.setOnline(false);const response=await w.request('/minhas-provas');assert.equal(response.headers.get('X-Cycling-Offline'),'1');assert.match(await response.text(),/OFFLINE READER/);
     const calls=w.calls.length;assert.equal(await (await w.request('/offline.js',{mode:'cors'})).text(),'ASSET');assert.equal(w.calls.length,calls);
+    assert.equal((await w.request('/brand-maskable.png?v=2',{mode:'cors'})).status,200);
+    assert.equal(w.calls.length,calls);
 });
 test('authenticated pages and APIs never enter the cache; POST, HEAD and third-party requests are untouched',async()=>{
     const w=worker();await w.run('install');const response=await w.request('/admin');assert.equal(await response.text(),'PERSONAL_HTML');

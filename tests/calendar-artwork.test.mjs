@@ -28,7 +28,22 @@ test('each discipline has two stable, distinct, local editorial covers', async (
     assert.equal(raceCover({title:'BTT XCM',id:'17'}),raceCover({title:'BTT',id:'17'}));
 });
 
-test('app and Apple artwork match the supplied transparent and maskable vectors', async () => {
+test('the installed app keeps both calendar rings and the rider inside the Android safe circle', async () => {
+    const raw = await sharp(await file('/public/brand-maskable.png')).ensureAlpha().raw().toBuffer();
+    const rgb = (x,y) => raw.subarray(4*(y*512+x),4*(y*512+x)+3).toString('hex');
+    for (const x of [174,338]) {
+        assert.equal(rgb(x,101),'17191d');
+        assert.equal(rgb(x,134),'17191d');
+    }
+    assert.equal(rgb(256,101),'f7f8fa');
+    assert.equal(rgb(256,134),'ffc800');
+    for(let i=0;i<512*512;i++) {
+        assert.equal(raw[i*4+3],255);
+        if(raw[i*4]<100)assert.ok(Math.hypot(i%512-255.5,Math.floor(i/512)-255.5)<512*0.4);
+    }
+});
+
+test('app and Apple artwork match the transparent and maskable vectors', async () => {
     for (const [path,size,opaque] of [
         ['/icon-192x192.png',192,false], ['/icon-512x512.png',512,false],
         ['/brand-maskable.png',512,true], ['/app/apple-icon.png',512,true], ['/app/icon.png',192,false],

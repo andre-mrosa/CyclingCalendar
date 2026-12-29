@@ -1,7 +1,7 @@
 // Cache only our independent offline reader. Never cache authenticated HTML,
 // APIs, Clerk, Google responses, imported pages or third-party media.
 const appVersion = new URL(self.location.href).searchParams.get('app') || 'current';
-const OFFLINE_CACHE = 'cycling-offline-shell-v3-' + (/^[a-zA-Z0-9._-]{1,100}$/.test(appVersion) ? appVersion : 'current');
+const OFFLINE_CACHE = 'cycling-offline-shell-v4-' + (/^[a-zA-Z0-9._-]{1,100}$/.test(appVersion) ? appVersion : 'current');
 const OFFLINE_ASSETS = ['/offline.html', '/offline.css', '/offline.js', '/offline-model.js', '/icon-192x192.png', '/icon-512x512.png', '/logo.svg', '/brand-maskable.png'];
 // Race the complete response, not just its headers. Some mobile connections
 // stay "online" while neither delivering a body nor rejecting the request.
@@ -45,7 +45,7 @@ async function offlineResponse() {
 self.addEventListener('fetch', event => {
     const request = event.request, url = new URL(request.url);
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-    if (OFFLINE_ASSETS.includes(url.pathname) && !url.search) {
+    if (OFFLINE_ASSETS.includes(url.pathname) && (!url.search || (url.pathname === '/brand-maskable.png' && url.search === '?v=2'))) {
         event.respondWith((async () => (await (await caches.open(OFFLINE_CACHE)).match(url.pathname)) || fetch(request))());
     } else if (request.mode === 'navigate') {
         event.respondWith((async () => {

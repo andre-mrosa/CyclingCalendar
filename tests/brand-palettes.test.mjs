@@ -97,6 +97,6 @@ test('Published vector and install metadata use the same new identity', async ()
     }
     const manifest = JSON.parse(await readFile(new URL('../public/manifest.json', import.meta.url), 'utf8'));
     assert.equal(manifest.theme_color, '#17191d');
-    assert.equal(manifest.icons.find(i => i.purpose === 'maskable').src, '/brand-maskable.png');
+    assert.equal(manifest.icons.find(i => i.purpose === 'maskable').src, '/brand-maskable.png?v=2');
     for (const icon of manifest.icons) assert.ok((await readFile(new URL('../public' + icon.src, import.meta.url))).length > 0);
 });

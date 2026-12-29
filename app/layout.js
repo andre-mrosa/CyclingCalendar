@@ -27,7 +27,7 @@ export const metadata = {
   icons: {
     icon: [{ url: "/icon-192x192.png", type: "image/png", sizes: "192x192" }, { url: "/logo.svg", type: "image/svg+xml", sizes: "any" }],
     shortcut: "/favicon.ico",
-    apple: [{ url: "/brand-maskable.png", type: "image/png", sizes: "512x512" }],
+    apple: [{ url: "/brand-maskable.png?v=2", type: "image/png", sizes: "512x512" }],
   },
   manifest: "/manifest.json",
 };

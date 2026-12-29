@@ -13,16 +13,13 @@ export function brandSVG() {
 `;
 }
 
+// Reuse the complete logo, including both calendar rings. At 65% even the
+// rounded lower corners fit within the 40%-radius Android safe area.
 export function maskableSVG() {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#FFC800"/>
-  <g transform="translate(25.6 -11.3) scale(.9)">
-    <g fill="none" stroke="#17191D" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="130" cy="388" r="56"/>
-      <circle cx="382" cy="388" r="56"/>
-      <path d="M346 290L292 208L186 258L256 320V408"/>
-    </g>
-    <circle cx="350" cy="168" r="34" fill="#17191D"/>
+  <rect width="512" height="512" fill="#F7F8FA"/>
+  <g transform="translate(89.6 89.6) scale(.65)">
+    ${brandSVG().trim()}
   </g>
 </svg>
 `;
