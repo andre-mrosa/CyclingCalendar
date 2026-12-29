@@ -1,0 +1,103 @@
+.planner {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;line-height:1.4;overflow-wrap:anywhere}
+.header,.between,.switcher,.row,.hero,.kind,.legend,.legend span,.months span,.choices,.mark,.primary,.hero small,.hero span span,.between button,.header h1,.switcher button {display:flex;align-items:center;gap:8px}
+.header,.between,.hero {justify-content:space-between}
+.header h1 {font-size:clamp(24px,3vw,34px);font-weight:700;letter-spacing:-.045em;gap:12px}
+.header h1:before {content:'';width:.48em;height:.78em;transform:skewX(-17deg);background:linear-gradient(90deg,var(--green) 40%,transparent 40% 60%,#ffc800 60%);margin-left:3px}
+.switcher,.box,.months,.empty {background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.switcher,.months {padding:4px;gap:3px;border-radius:12px}
+.switcher button {white-space:nowrap;border-radius:8px;min-height:40px;padding:0 20px;justify-content:center;flex:1 0 auto;font-size:14px;font-weight:550;color:var(--muted)}
+.switcher button[aria-pressed=true],.mark,.choices button {color:var(--green);background:var(--site-accent-soft)}
+.message:empty {display:none}
+.message,.gap,.between button,.planner>button:not(.hero),.dialog a {color:var(--green);font-size:14px;font-weight:600}
+.hero {padding:30px;text-align:left;background:linear-gradient(90deg,#090b0dee 0%,#090b0d99 55%,#090b0d22),linear-gradient(0deg,#0009,transparent 90%),var(--cover,none) 50% 40%/cover,#212423;border-radius:18px;color:white;min-height:208px;align-items:flex-end}
+.planner .hero small {font-size:12px;letter-spacing:.09em;font-weight:700;text-transform:uppercase;color:#ffda4b}
+.hero strong {display:block;font-size:clamp(23px,3.2vw,38px);font-weight:650;letter-spacing:-.04em;line-height:1.14;margin:30px 0 9px;text-wrap:balance}
+.hero span span {font-size:14px}
+.hero span span+span {margin-top:5px;font-weight:600}
+.hero>svg {background:white;color:#17191d;padding:9px;width:40px;height:40px;border-radius:50%}
+.planner svg,.stamp,.mark {flex-shrink:0}
+.planner h2 {font-size:20px;letter-spacing:-.03em;font-weight:650}
+.between {flex-wrap:wrap}
+.between button {min-height:40px}
+.planner small,.blank,.dialog p {font-size:14px;color:var(--muted)}
+.between select {font:inherit;color:inherit;background:var(--paper);padding:4px;border-radius:8px}
+.box {overflow:hidden}
+.row {text-align:left;width:100%;padding:18px 20px;gap:15px;min-height:78px}
+.row+.row {border-top:1px solid var(--line)}
+.row>svg,.kind {color:var(--green)}
+.mark {background:var(--site-accent-soft);justify-content:center;width:40px;height:40px;border-radius:11px}
+.mark[data-warn=true] {background:#fff0d9;color:#964500}
+.body {flex:1;min-width:0}
+.body strong,.body small {display:block}
+.body strong {font-weight:620;font-size:16px;letter-spacing:-.018em}
+.body small {margin-top:4px}
+.choose,.kind,.stamp,.legend,.choices button {font-size:13px;font-weight:550}
+.stamp {text-align:center;min-width:50px;border-right:1px solid var(--line);padding-right:14px;color:var(--green);text-transform:uppercase}
+.stamp b {display:block;font-size:22px;line-height:1.2;font-weight:550;color:var(--foreground)}
+.months {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));border-radius:16px;padding:6px}
+.months button {border-radius:10px;font-size:14px;padding:8px 0}
+.months button[aria-pressed=true],.primary {background:var(--green);color:var(--paper);font-weight:600}
+.months span {height:16px;margin-top:3px;justify-content:center;font-size:10px;gap:4px}
+.legend {justify-content:center;flex-wrap:wrap;color:var(--muted);gap:6px 16px;font-weight:400;margin:-5px 0 6px}
+.planner i[data-role] {display:inline-block;width:7px;height:7px;flex-shrink:0}
+.planner i[data-role=goal] {transform:rotate(45deg);background:#ffc800;box-shadow:0 0 0 1px #0001}
+.planner i[data-role=prep] {border-radius:50%;background:var(--green)}
+.months [aria-pressed=true] i[data-role=prep] {background:currentColor}
+.planner i[data-role=backup] {border-radius:50%;border:1px solid}
+.planner i[data-role=undecided] {height:2px;background:currentColor;opacity:.65}
+.empty,.blank {text-align:center;padding:30px 15px}
+.empty button,.empty a {margin:16px auto 0}
+.primary {justify-content:center;font-size:15px;width:100%;min-height:46px;border-radius:10px;padding:10px 15px}
+.empty .primary {max-width:260px}
+.dialog {padding:20px;display:grid;gap:14px}
+.dialog .between button {min-width:40px;justify-content:center}
+.dialog .row {padding:12px 4px}
+.dialog p[role=alert] {font-weight:600;color:var(--foreground)}
+.identity {display:grid;gap:5px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.form,.form label {display:grid;gap:12px}
+.form label {font-size:13px;gap:5px;align-content:end;font-weight:550;min-width:0}
+.fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form input,.form select,.form textarea {font-size:16px;width:100%;min-height:43px;background:var(--background);color:var(--foreground);font-weight:400;padding:9px;border:1px solid var(--line);border-radius:9px}
+.form summary {color:var(--green);font-weight:600;font-size:14px;padding:10px 0}
+.form details>.fields {margin:4px 0 12px}
+.choices {flex-wrap:wrap}
+.choices button {padding:9px;border-radius:10px}
+.planner button:disabled {opacity:.65;cursor:wait}
+@media(hover:hover){
+    .row:hover,.months button[aria-pressed=false]:hover,.switcher button:hover {background:var(--selected)}
+    .between button:hover,.dialog a:hover {text-decoration:underline}
+}
+@media(max-width:820px){
+    .months {grid-template-columns:repeat(6,minmax(0,1fr))}
+    .header {display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:12px}
+    .switcher button {flex:1 1 0;padding:0 3px;font-size:13px}
+}
+@media(max-width:560px){
+    .planner {gap:13px}
+    .planner h2 {font-size:18px}
+    .planner small,.dialog p {font-size:12px}
+    .between button,.dialog a,.message,.gap {font-size:13px}
+    .hero {min-height:162px;padding:17px}
+    .hero>svg {width:33px;height:33px;padding:7px}
+    .planner .hero small {font-size:10.5px}
+    .hero span span {font-size:12px;gap:4px}
+    .hero strong {margin:25px 0 7px}
+    .mark {width:32px;height:34px}
+    .row {min-height:74px;padding:15px 11px;gap:9px}
+    .body strong {font-size:14px}
+    .choose {display:none}
+    .legend,.kind,.stamp {font-size:11px;gap:5px}
+    .legend {gap:5px 10px}
+    .legend span {gap:4px}
+    .stamp {min-width:37px;padding-right:9px}
+    .stamp b {font-size:20px}
+    .months button {font-size:13px;padding:5px 0}
+    .months span {gap:3px}
+    .dialog {padding:15px}
+    .fields {gap:9px}
+}
+@media(max-width:360px){
+    .switcher svg {display:none}
+    .legend {display:grid;grid-template-columns:auto auto}
+    .fields {grid-template-columns:1fr}
+}

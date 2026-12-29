@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AnalyticsConsentSettings } from '../components/AnalyticsConsent';
 import {trustText} from '../i18n/trustCopy';
 import {experienceText} from '../i18n/experienceCopy';
+import {seasonText} from '../i18n/seasonCopy';
 
 
 export default function PrivacyPolicy() {
@@ -33,6 +34,7 @@ export default function PrivacyPolicy() {
         </header>
 
         <div className="space-y-6">
+          <p className="text-sm leading-relaxed">{seasonText(language,'privacy')}</p>
           {sections.map((section, index) => {
             const Icon = section.icon;
             return (

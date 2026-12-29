@@ -10,6 +10,12 @@
     color:var(--foreground);
 }
 .page button,.page select,.page summary { cursor:pointer; }
+.savedTools { display:flex; flex-wrap:wrap; gap:9px; margin-top:20px; }
+.savedTools .search { flex:1 1 270px; margin:0; }
+.savedTools .month { width:155px; height:44px; margin:0; }
+.savedTools .filter { flex:1 0 auto; justify-content:center; min-width:90px; }
+@media(min-width:650px){ .savedTools .filter { flex:none; } }
+@media(max-width:600px){ .savedTools .search { flex-basis:100%; } .savedTools .month{ flex:1; min-width:116px; } }
 .page :disabled { cursor:default; opacity:.65; }
 .top { display:grid; grid-template-columns:1fr minmax(210px,29%) 148px auto; align-items:center; gap:10px; }
 .top h1 { display:flex; align-items:center; gap:14px; font-size:clamp(30px,3vw,40px); font-weight:690; letter-spacing:-.045em; line-height:1.13; }

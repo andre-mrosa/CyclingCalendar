@@ -322,8 +322,17 @@ model EventParticipation {
   userId String
   eventId String
   status String
+  role String @default("undecided")
+  plan Json @default("{}")
   updatedAt DateTime @updatedAt
   @@id([userId, eventId])
+}
+
+model SeasonWeekend {
+  userId String
+  sunday String
+  user CcUser @relation(fields:[userId], references:[id], onDelete:Cascade)
+  @@id([userId, sunday])
 }
 
 model FavoriteChangePreference {
@@ -358,6 +367,7 @@ model CcUser {
   sessions      CcSession[]
   accounts      CcAccount[]
   profile       CcProfile?
+  weekends      SeasonWeekend[]
 }
 
 model CcProfile {

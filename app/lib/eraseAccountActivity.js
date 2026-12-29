@@ -9,6 +9,7 @@ export async function eraseAccountActivity(db, userId) {
         await tx.searchAlert.deleteMany({where:{userId}});
         await tx.savedSearch.deleteMany({where:{userId}});
         await tx.eventParticipation.deleteMany({where:{userId}});
+        await tx.seasonWeekend.deleteMany({where:{userId}});
         await tx.favoriteChangePreference.deleteMany({where:{userId}});
         await tx.organizerSubmission.deleteMany({where:{userId,status:{not:'APPROVED'}}});
         await tx.organizerSubmission.updateMany({where:{userId},data:{userId:null,userEmail:null,organizerName:null,reviewNote:null}});

@@ -11,6 +11,7 @@ import { formatEventLocation, cleanLocation } from '../utils/eventLocation';
 import { useClientReady, useOnline, useStoredString, writeStored } from '../hooks/useBrowserState';
 import { useToday } from '../hooks/useToday';
 import { FavoriteChanges, FavoriteSubscription } from './FavoritePlanning';
+import { onWeekend } from '../utils/season';
 import { eventDateDisplay } from "../utils/eventDateDisplay";
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -97,6 +98,7 @@ export default function CalendarView({
     forceLicenca = null,
     forceEscalao = null,
     personal = false,
+    Planner = null,
     filterByFavorites = false,
     filterByAgenda = false,
     filterLeisure = false,
@@ -115,6 +117,8 @@ export default function CalendarView({
     const [participationFilter, setParticipationFilter] = useState('all');
     const [selectedLocation, setSelectedLocation] = useState('');
     const [personalFilter, setPersonalFilter] = useState('all');
+    const [planView,setPlanView]=useState('week');
+    const [editId,setEditId]=useState(null);
     const {
         defaultEscalao,
         defaultRegiao,
@@ -252,7 +256,13 @@ export default function CalendarView({
 
     useEffect(() => {
         const restore = () => {
-            const value = decodeSearch(new URLSearchParams(window.location.search).get('filters'));
+            const params=new URLSearchParams(window.location.search);
+            const value = decodeSearch(params.get('filters'));
+            if(personal){
+                setPlanView(params.get('plan')==='season'?'season':params.get('plan')==='week'?'week':
+                    params.get('plan')==='list'||value||params.has('compare')||window.location.pathname==='/agenda'||window.location.hash?'list':'week');
+                setEditId(params.get('participation'));
+            }
             if (value) applySearchRef.current(value);
             else if (urlReadyRef.current) applySearchRef.current({});
             urlReadyRef.current = true;
@@ -261,7 +271,7 @@ export default function CalendarView({
         restore();
         window.addEventListener('popstate', restore);
         return () => window.removeEventListener('popstate', restore);
-    }, []);
+    }, [personal]);
     const serializedSearch = JSON.stringify(searchFilters);
 
     useEffect(()=>{
@@ -274,12 +284,17 @@ export default function CalendarView({
         if (!urlReady) return;
         const timer = setTimeout(() => {
             const url = new URL(searchUrl(window.location.href, JSON.parse(serializedSearch)));
+            if(personal){
+                url.searchParams.delete('participation');
+                url.searchParams.set('plan',planView);
+                if(planView!=='list')url.searchParams.delete('filters');
+            }
             const event = new URLSearchParams(window.location.search).get('event');
             if (event) url.searchParams.set('event', event);
             window.history.replaceState(window.history.state, '', url);
         }, 350);
         return () => clearTimeout(timer);
-    }, [serializedSearch, urlReady]);
+    }, [serializedSearch, urlReady, personal, planView]);
     const isInitialLoading = (personal && collection.personalLoading) || (loading && events.length === 0) || (!initialEvents && !mounted && events.length === 0);
     // Track search queries with debounce
 
@@ -330,7 +345,10 @@ export default function CalendarView({
         return years.size === 1 ? [...years][0] : null;
     }, [filteredEvents]);
     const allPersonalEvents = useMemo(() => events.filter(event => statusFor(event)), [events, statusFor]);
-    const nextRace = personal ? nextPersonalEvent(allPersonalEvents, today, statusFor) : null;
+    const nextRace = personal && planView==='list' ? nextPersonalEvent(allPersonalEvents, today, event=>{
+        const dates=eventDateDisplay(event);
+        return collection.planFor(event)?.role!=='backup' && !collection.weekends.some(day=>onWeekend(dates,day));
+    }) : null;
     const nextRaceDate = nextRace ? eventDateDisplay(nextRace).start : null;
     const locationOptions = useMemo(() => publishedLocationOptions(events), [events]);
 
@@ -505,6 +523,7 @@ export default function CalendarView({
 
     useEffect(() => {
         function compare() {
+            setPlanView('list');
             setViewMode('list');
             setComparing(true);
             feedRef.current?.scrollIntoView({block:'start'});
@@ -531,10 +550,18 @@ export default function CalendarView({
         };
     }, []);
 
+    const editParticipation = event => { closePreview(); setEditId(event.id); };
+    const useList = !Planner || planView==='list';
+    const previewCollection = Planner ? {...collection,editParticipation} : collection;
     return (
         <div className={layout.page}>
-            <header className={layout.top}>
-                <h1>{hero ? <><span>{copy('title')}</span><span>{copy('short')}</span></> : pageTitle}</h1>
+            {Planner && <Planner key={collection.accountId||'guest'} events={allPersonalEvents} collection={collection}
+                today={today} view={planView} setView={setPlanView} editId={editId} setEditId={setEditId}
+                loading={isInitialLoading||!urlReady} error={error} offline={isOffline} retry={()=>mutate()} />}
+            {!useList && <FavoriteChanges events={events} favorites={favorites} ready={Array.isArray(fetchedEvents) && !error && !isOffline} onSelect={setSelectedEvent} />}
+            {useList && <>
+            <header className={Planner ? layout.savedTools : layout.top}>
+                {!Planner && <h1>{hero ? <><span>{copy('title')}</span><span>{copy('short')}</span></> : pageTitle}</h1>}
                 <label className={layout.search}>
                     <Search size={18}/><input ref={searchRef} type="search" aria-label={t('ui_search_label')}
                         placeholder={copy('search')} value={searchTerm} onChange={onSearchChange}/>
@@ -868,17 +895,18 @@ export default function CalendarView({
                 )}
             </section>
                 {showPreview && (dialogOpen ? <Sheet label={preview.title} dismiss={closePreview}>
-                    <RacePreview key={preview.id} event={preview} collection={collection} today={today} rememberReturn={rememberReturn} dismiss={closePreview}/>
+                    <RacePreview key={preview.id} event={preview} collection={previewCollection} today={today} rememberReturn={rememberReturn} dismiss={closePreview}/>
                 </Sheet> : viewMode === 'list' && <aside key={preview.id} className={layout.aside}>
-                    <RacePreview event={preview} collection={collection} today={today} rememberReturn={rememberReturn}/>
+                    <RacePreview event={preview} collection={previewCollection} today={today} rememberReturn={rememberReturn}/>
                 </aside>)}
             </div>
+            </>}
             {personal && <>
                 <details className={styles.personalOptions}><summary>{trPersonal('options')}</summary>
                     <FavoriteEditionControls preferences={editionPreferences} isSignedIn={isSignedIn} />
                     <FavoriteChangeControls /><FavoriteSubscription />
                     {isSignedIn&&<RegistrationReminderSettings />}
-                    {!isInitialLoading && scopedEvents.length > 0 && <AgendaOverview events={scopedEvents} onSelect={setSelectedEvent} />}
+                    {!isInitialLoading && scopedEvents.length > 0 && <AgendaOverview events={scopedEvents.filter(event=>collection.planFor(event)?.role!=='backup')} onSelect={event=>{setPlanView('list');setSelectedEvent(event);}} />}
                 </details></>}
         </div>
     );

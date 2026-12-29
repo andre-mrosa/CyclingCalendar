@@ -1,7 +1,7 @@
 'use client';
 import { useFavorites } from './useFavorites';
 import { useCalendarEvents } from './useCalendarEvents';
-import { useParticipationStates } from './useParticipationStates';
+import { useParticipationStates, participationFor } from './useParticipationStates';
 import { personalStatus, changePersonalStatus, removePersonalEvent } from '../utils/personalCollection';
 import { removeCalendarEvent } from '../utils/calendarRemoval';
 import { useTranslation } from '../i18n/useTranslation';
@@ -18,8 +18,9 @@ export function useMyEvents(events) {
     const participation = useParticipationStates();
     const online = useOnline();
     const statusFor = useCallback(event => personalStatus(event, saved.favorites, calendar.markedSet, participation.states), [saved.favorites, calendar.markedSet, participation.states]);
-    const entries=useMemo(()=>plannedEntries(events,statusFor,calendar.markedEntries),[events,statusFor,calendar.markedEntries]);
-    const getDateConflict=useCallback(event=>findCalendarConflict(event,entries),[entries]);
+    const planFor=useCallback(event=>participationFor(event,participation.states),[participation.states]);
+    const entries=useMemo(()=>plannedEntries(events,event=>planFor(event)?.role!=='backup' && statusFor(event),calendar.markedEntries),[events,statusFor,calendar.markedEntries,planFor]);
+    const getDateConflict=useCallback(event=>planFor(event)?.role==='backup' ? {hasConflict:false} : findCalendarConflict(event,entries),[entries,planFor]);
     const offlineScope = participation.user?.id || (saved.isSignedIn ? '' : 'guest');
     useEffect(() => {
         if (!online || !saved.isLoaded || !offlineScope) return;
@@ -31,13 +32,11 @@ export function useMyEvents(events) {
         } catch { /* The live app still works when browser storage is blocked. */ }
     }, [online, saved.isLoaded, saved.isSignedIn, offlineScope, participation.data, participation.error, calendar.isLoading, calendar.error, calendar.isMarked,calendar.markedEntries, events, statusFor]);
     async function setStatus(event, status) {
-        const persist = () => changePersonalStatus(event, status, { favorites: saved.favorites, toggleFavorite: saved.toggleFavorite, persist: participation.user ? async body => {
-            const response = await fetch('/api/planning/states', {
-                method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-            });
-            if (!response.ok) throw new Error('Could not save event');
-        } : null });
+        const persist = () => changePersonalStatus(event,status,{
+            favorites:saved.favorites,toggleFavorite:saved.toggleFavorite,
+            persist:participation.user ? participation.save : !status && planFor(event)
+                ? body=>participation.save({...body,status:''}) : null
+        });
         if (!status) {
             if (saved.isSignedIn && (calendar.isLoading || calendar.error)) throw new Error('Calendar state unavailable');
             const inCalendar = calendar.isMarked(event.id, 'event', event._allIds || []);
@@ -49,12 +48,13 @@ export function useMyEvents(events) {
             });
             if (!confirmed) return false;
         } else await persist();
-        if (participation.user) await participation.mutate();
         return true;
     }
     return { ...saved, ...calendar, statusFor, setStatus, getDateConflict,
+        planFor, savePlan:participation.save, weekends:participation.weekends, accountId:participation.user?.id,
         canEdit: saved.isLoaded && (!participation.user || Boolean(participation.data && !participation.error)),
         personalLoading: !saved.isLoaded || Boolean(participation.user && ((!participation.data && !participation.error) || calendar.isLoading)),
+        planError: participation.error,
         personalError: participation.error || calendar.error,
         refreshPersonal: () => { participation.mutate(); calendar.refreshCalendar(); },
     };

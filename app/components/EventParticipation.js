@@ -25,7 +25,7 @@ export default function EventParticipation({ event, collection, compact = false,
             {['interested', 'going', 'registered'].map(value => <option key={value} value={value}>{tr(value)}</option>)}
         </select> : <button type="button" className={styles.participationSelect} aria-pressed={!!status} title={tr(status ? 'remove' : 'save')}
             aria-label={tr(status ? 'remove' : 'save') + ': ' + event.title} disabled={busy || !collection.canEdit}
-            onClick={() => change(status ? '' : 'interested')}>{status ? <BookmarkCheck size={compact ? 20 : 16} /> : <Bookmark size={compact ? 20 : 16} />} {!compact && (status ? tr('interested') : saveLabel || tr('save'))}</button>}
+            onClick={() => change(status ? '' : 'interested')}>{status ? <BookmarkCheck size={compact ? 20 : 16} /> : <Bookmark size={compact ? 20 : 16} />} {!compact && (status ? tr(status) : saveLabel || tr('save'))}</button>}
         {busy && <LoaderCircle size={13} className={styles.participationSaving} aria-hidden="true" />}
         {failed && <span role="alert">{experienceText(language, 'error')}</span>}
     </span>;

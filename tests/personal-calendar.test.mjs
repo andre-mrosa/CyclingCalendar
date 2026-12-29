@@ -30,7 +30,7 @@ test('saved search endpoints require authentication and never delete another acc
  assert.equal((await api.DELETE(request('DELETE',{id:'search-1',userId:'user_b'}))).status,200);assert.deepEqual(where,{userId:'user_a',id:'search-1'});
 });
 test('personal statuses are private, bounded, validated and remain distinct from registration',async()=>{
- const operations=[];const tx={eventParticipation:{deleteMany:async arg=>operations.push(arg),findUnique:async()=>null,count:async()=>0,upsert:async arg=>operations.push(arg)}};
+ const operations=[];const tx={eventParticipation:{deleteMany:async arg=>operations.push(arg),findFirst:async()=>null,count:async()=>0,upsert:async arg=>operations.push(arg)}};
  const api=await fixtureModule('../app/api/planning/states/route.js',{'@/app/lib/sessionServer':{auth:async()=>({userId:'user_a'})},'@/app/lib/db':{prisma:{$transaction:fn=>fn(tx)}},'@/app/lib/requestBody':await import('../app/lib/requestBody.js'),'@/app/lib/getPublicCalendarEvents':{getPublicEvent:async id=>id==='race'?race:null}});
  assert.equal((await api.PUT(request('PUT',{eventId:'race',status:'paid'}))).status,400);
  assert.equal((await api.PUT(request('PUT',{eventId:'missing',status:'registered'}))).status,404);assert.equal(operations.length,0);

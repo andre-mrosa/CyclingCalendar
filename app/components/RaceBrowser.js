@@ -33,7 +33,7 @@ export function Sheet({ label, dismiss, children }) {
         return () => dialog.close();
     }, []);
     return <dialog ref={ref} className={layout.sheet} aria-label={label}
-        onCancel={e => { e.stopPropagation(); dismiss(); }}
+        onCancel={e => { e.preventDefault(); e.stopPropagation(); dismiss(); }}
         onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
         {children}
     </dialog>;
@@ -153,6 +153,9 @@ export function RacePreview({ event, collection, today, rememberReturn, dismiss 
                 <GoogleCalendarAction event={event} collection={collection} inCalendar={marked} caption={tr(marked ? 'remove' : 'add')}/>
             </div>
             <div className={layout.links}>
+                {collection.statusFor(event) && (collection.editParticipation
+                    ? <button type="button" onClick={()=>collection.editParticipation(event)}>{myEventsText(language,'editPlan')}</button>
+                    : <Link prefetch={false} href={'/minhas-provas?participation='+encodeURIComponent(event.id)}>{myEventsText(language,'editPlan')}</Link>)}
                 {source && <a href={source} target="_blank" rel="noopener noreferrer">{tr('source')} <ArrowUpRight size={15}/></a>}
                 <Link prefetch={false} href={eventPath(event)} onClick={rememberReturn}>{tr('details')} <ArrowUpRight size={15}/></Link>
             </div>

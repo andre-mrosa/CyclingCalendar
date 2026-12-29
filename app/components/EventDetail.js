@@ -92,6 +92,7 @@ export default function EventDetail({ event, related = [] }) {
                 <RegistrationBadge collection={collection} event={event} />
                 {status && <p className={styles.detailStateLabel}>{ui('yourStatus')}</p>}
                 <EventParticipation event={event} collection={collection} />
+                {status && <Link prefetch={false} className="text-sm text-brand underline underline-offset-2" href={'/minhas-provas?participation='+encodeURIComponent(event.id)}>{personalText('editPlan')}</Link>}
                 {status && <p className={styles.detailStateHint}>{ui('stateHint')}</p>}
                 <div className={styles.detailGoogle}><span data-active={inCalendar}><CalendarCheck size={17} aria-hidden="true" />{inCalendar ? personalText('google') : 'Google Calendar'}</span><GoogleCalendarAction event={event} inCalendar={inCalendar} collection={collection} /></div>
                 {collection.personalError && <p role="alert" className={styles.detailStateHint}>{personalText('loadError')} <button type="button" onClick={collection.refreshPersonal}>{t('btn_try_again')}</button></p>}
