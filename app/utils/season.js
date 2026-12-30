@@ -35,13 +35,20 @@ export function freeDates(catalogue,rows,weekends,today,month,discipline){
         const left=new Date(start).getUTCDay()===0?plusDays(start,-1):start;
         const right=new Date(end).getUTCDay()===6?plusDays(end,1):end;
         if(occupied.some(([a,b])=>left<=b&&right>=a))continue;
-        choices.push({event,start,end,left,match:interests.has(discipline(event))});
+        choices.push({event,start,end,left,right,match:interests.has(discipline(event))});
     }
     choices.sort((a,b)=>a.left.localeCompare(b.left)||Number(b.match)-Number(a.match)||a.start.localeCompare(b.start));
-    const dates=new Set(),first=[],rest=[];
+    // Keep recurring dates and alternatives available, but don't spend the
+    // entire preview on a single series or races covering the same weekend.
+    const names=new Set(),first=[],rest=[];
     for(const row of choices){
-        (dates.has(row.left)?rest:first).push(row);
-        dates.add(row.left);
+        const name=row.event.title.trim().toLowerCase().replace(/\s+/g,' ');
+        if(first.length>=3||names.has(name)||first.some(r=>r.right>=row.left)){
+            rest.push(row);
+        }else{
+            first.push(row);
+            names.add(name);
+        }
     }
     return [...first,...rest];
 }

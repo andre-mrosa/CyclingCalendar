@@ -21,6 +21,14 @@ test('free dates respect weekends, multi-day races, aliases, blocked and partial
     assert.deepEqual(pick([],'2027-06'),[]);
 });
 
+test('the preview prioritises different series and non-overlapping dates without losing alternatives',()=>{
+    const race=(id,title,date)=>({id,title,date,tag:'BTT',source:'FPC'});
+    const events=[race('1','Passeio BTT','02 JAN 2027'),race('2','Passeio BTT','09 JAN 2027'),
+        race('3','Etapas','15 JAN 2027 a 17 JAN 2027'),race('4','Maratona','16 JAN 2027'),race('5','Gravel','24 JAN 2027')];
+    const results=freeDates(events,[],[],'2026-12-30',null,e=>e.tag);
+    assert.deepEqual(results.map(r=>r.event.id),['1','3','5','2','4']);
+});
+
 test('consented analytics batches combine repeated actions without accepting private paths',async()=>{
     const writes=[];
     const api=await fixtureModule('../app/api/analytics/track/route.js',{
