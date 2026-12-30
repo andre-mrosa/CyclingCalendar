@@ -1,4 +1,7 @@
 const copy = {
+    editions:['Novas edições','New editions','Nuevas ediciones','Nouvelles éditions'],
+    noEditions:['Ainda não há novas edições nas tuas guardadas.','No new editions in your saved events yet.','Todavía no hay nuevas ediciones en tus pruebas guardadas.','Aucune nouvelle édition dans tes favoris pour le moment.'],
+    missingEdition:['Algumas provas do aviso já não estão disponíveis no calendário.','Some events in the alert are unavailable in the calendar.','Algunas pruebas del aviso no están disponibles en el calendario.','Certaines épreuves de l’alerte ne sont pas disponibles dans le calendrier.'],
     freeDates:['Provas em datas livres','Events on free dates','Pruebas en fechas libres','Épreuves aux dates libres'],
     sixWeeks:['Próximas 6 semanas','Next 6 weeks','Próximas 6 semanas','6 prochaines semaines'],
     suggestSave:['Guardar','Save','Guardar','Enregistrer'],

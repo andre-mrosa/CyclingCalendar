@@ -119,6 +119,7 @@ export default function CalendarView({
     const [selectedLocation, setSelectedLocation] = useState('');
     const [personalFilter, setPersonalFilter] = useState('all');
     const [planView,setPlanView]=useState('week');
+    const [editionIds,setEditionIds]=useState([]);
     const [editId,setEditId]=useState(null);
     const {
         defaultEscalao,
@@ -188,7 +189,7 @@ export default function CalendarView({
     };
     const { data: fetchedEvents, error, isLoading: loading, mutate } = useSWR(
         effectiveSources.length ? [eventsUrl, forceAmbito || 'Todos'] : null,
-        () => loadEvents(),
+        () => loadEvents(personal && new URLSearchParams(location.search).get('plan')==='editions'),
         {
             fallbackData: includeArchive ? undefined : initialSourceEvents,
             revalidateOnMount: true,
@@ -264,7 +265,9 @@ export default function CalendarView({
             const params=new URLSearchParams(window.location.search);
             const value = decodeSearch(params.get('filters'));
             if(personal){
-                setPlanView(params.get('plan')==='season'?'season':params.get('plan')==='week'?'week':
+                const editions=params.get('plan')==='editions';
+                setEditionIds(editions ? new URLSearchParams(location.hash.slice(1)).getAll('id') : []);
+                setPlanView(editions?'editions':params.get('plan')==='season'?'season':params.get('plan')==='week'?'week':
                     params.get('plan')==='list'||value||params.has('compare')||window.location.pathname==='/agenda'||window.location.hash?'list':'week');
                 setEditId(params.get('participation'));
             }
@@ -291,6 +294,7 @@ export default function CalendarView({
             const url = new URL(searchUrl(window.location.href, JSON.parse(serializedSearch)));
             if(personal){
                 url.searchParams.delete('participation');
+                if(!editionIds.length && url.hash.startsWith('#id='))url.hash='';
                 url.searchParams.set('plan',planView);
                 if(planView!=='list')url.searchParams.delete('filters');
             }
@@ -299,7 +303,7 @@ export default function CalendarView({
             window.history.replaceState(window.history.state, '', url);
         }, 350);
         return () => clearTimeout(timer);
-    }, [serializedSearch, urlReady, personal, planView]);
+    }, [serializedSearch, urlReady, personal, planView, editionIds.length]);
     const isInitialLoading = (personal && collection.personalLoading) || (loading && events.length === 0) || (!initialEvents && !mounted && events.length === 0);
     // Track search queries with debounce
 
@@ -357,7 +361,7 @@ export default function CalendarView({
     const nextRaceDate = nextRace ? eventDateDisplay(nextRace).start : null;
     const locationOptions = useMemo(() => publishedLocationOptions(events), [events]);
 
-    const filterCount = [Object.values(limits).some(n=>n!=null),selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, quickPeriod, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), !browsingMonth && explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
+    const filterCount = [personalFilter === 'calendar', participationFilter !== 'all', Object.values(limits).some(n=>n!=null),selectedLocation, selectedDistrito !== 'Todos', selectedRegiao !== 'Todas', selectedTags.length, selectedType !== 'Todos', selectedEscaloes.length, quickPeriod, selectedAmbito !== (forceAmbito || 'Todos'), selectedLicenca !== (forceLicenca || 'Todas'), !browsingMonth && explicitYears?.length, monthFrom !== 1 || monthTo !== 12].filter(Boolean).length;
     const hasFilters = filterCount > 0 || searchTerm || selectedDay || quickPeriod || (!browsingMonth && pastEventsFilter !== defaultPastEventsFilter);
 
     const showMonthNavigation = Boolean(selectedMonth) || viewMode === 'calendar';
@@ -556,12 +560,24 @@ export default function CalendarView({
     }, []);
 
     const editParticipation = event => { closePreview(); setEditId(event.id); };
+    function applyPeriod(value) {
+        setPastEventsFilter(value);
+        setSelectedMonth(null);
+        setSelectedDay(null);
+        setSelectedYears(null);
+        setQuickPeriod('');
+    }
+    const periodOptions = ['futuros', 'passados', 'todos'].map((value, i) => ({value, label: ui(['upcoming', 'history', 'allDates'][i])}));
     const useList = !Planner || planView==='list';
     const previewCollection = Planner ? {...collection,editParticipation} : collection;
     return (
         <div className={layout.page}>
             {Planner && <Planner key={collection.accountId||'guest'} events={allPersonalEvents} catalogue={events} collection={collection}
-                today={today} view={planView} setView={setPlanView} editId={editId} setEditId={setEditId}
+                editionIds={editionIds} nextLink={nextRace && nextRaceDate && <Link prefetch={false} href={eventPath(nextRace)} onClick={rememberReturn} className={layout.nextLink}
+                    title={[formatEventTitle(nextRace.title),formatEventLocation(nextRace)].filter(Boolean).join(' · ')}>
+                    {ui('nextEvent')} <ArrowRight size={16} aria-hidden="true" />
+                </Link>}
+                today={today} view={planView} setView={view=>{setEditionIds([]);setPlanView(view);}} editId={editId} setEditId={setEditId}
                 loading={isInitialLoading||!urlReady} error={error} offline={isOffline} retry={()=>mutate(loadEvents(true),{revalidate:false}).catch(()=>{})} />}
             {!useList && <FavoriteChanges events={events} favorites={favorites} ready={Array.isArray(fetchedEvents) && !error && !isOffline} onSelect={setSelectedEvent} />}
             {useList && <>
@@ -572,6 +588,9 @@ export default function CalendarView({
                         placeholder={copy('search')} value={searchTerm} onChange={onSearchChange}/>
                     {!searchTerm && <kbd>/</kbd>}
                 </label>
+                {personal && <select className={layout.savedPeriod} aria-label={t('filter_past_upcoming')} value={pastEventsFilter} onChange={e => applyPeriod(e.target.value)}>
+                    {periodOptions.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
+                </select>}
                 <select className={layout.month} aria-label={t('ui_month_calendar')} value={viewMode === 'calendar' ? calendarMonth : selectedMonth || ''}
                     onChange={e => e.target.value ? browseMonth(e.target.value) : allMonths()}>
                     <option value="">{copy('dates')}</option>
@@ -584,20 +603,8 @@ export default function CalendarView({
                     <SlidersHorizontal size={17}/>{ui('filters')}{filterCount > 0 && <small>{filterCount}</small>}
                 </button>
             </header>
-                {nextRace && nextRaceDate && <Link prefetch={false} href={eventPath(nextRace)} onClick={rememberReturn} className={styles.nextRace}>
-                    <span className={styles.nextRaceDate}><strong>{Number(nextRaceDate.slice(8))}</strong><small>{new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' }).format(new Date(nextRaceDate + 'T12:00:00Z'))}</small></span>
-                    <span><small>{ui('nextEvent')}</small><strong>{formatEventTitle(nextRace.title)}</strong><span>{formatEventLocation(nextRace)} · {trPersonal(statusFor(nextRace))}</span></span><ArrowRight size={16} aria-hidden="true" />
-                </Link>}
             {pageIntro}
-            {personal && <>
-                <div className={styles.personalTabs} role="group" aria-label={trPersonal('title')}>
-                    {['all', 'calendar'].map(status => <button key={status} type="button" aria-pressed={personalFilter === status} onClick={() => {
-                        setPersonalFilter(status); setSelectedMonth(null); setSelectedDay(null);
-                    }}>{status === 'calendar' && <CalendarCheck size={16} aria-hidden="true" />}{status === 'calendar' ? 'Google Calendar' : ui('allEvents')}<small>{status === 'calendar' ? events.filter(event => isMarked(event.id, 'event', event._allIds || [])).length : allPersonalEvents.length}</small></button>)}
-                </div>
-                {personalFilter === 'calendar' && <p className={styles.collectionNote}><Info size={14} aria-hidden="true" />{ui('googleNote')}</p>}
-                {collection.personalError && <p role="alert">{trPersonal('loadError')} <button type="button" onClick={collection.refreshPersonal}>{t('btn_try_again')}</button></p>}
-            </>}
+            {personal && collection.personalError && <p role="alert">{trPersonal('loadError')} <button type="button" onClick={collection.refreshPersonal}>{t('btn_try_again')}</button></p>}
             {filterByFavorites && <FavoriteEditionControls preferences={editionPreferences} isSignedIn={isSignedIn} />}
             {filterByFavorites && <FavoriteChangeControls />}
                 {isOffline && (
@@ -606,12 +613,11 @@ export default function CalendarView({
                         <span>{t('offline_mode_banner')}</span>
                     </div>
                 )}
-            <div className={layout.quick}>
+            <div className={layout.quick} data-personal={personal}>
                     {personal ? <>
                         <div className={styles.periods} role="group" aria-label={t('filter_past_upcoming')}>
-                            {['futuros', 'passados', 'todos'].map(value => <button key={value} type="button" aria-pressed={pastEventsFilter === value} onClick={() => { setPastEventsFilter(value); setSelectedMonth(null); setSelectedDay(null); setSelectedYears(null); setQuickPeriod(''); }}>{ui(value === 'futuros' ? 'upcoming' : value === 'passados' ? 'history' : 'allDates')}</button>)}
+                            {periodOptions.map(({value, label}) => <button key={value} type="button" aria-pressed={pastEventsFilter === value} onClick={() => applyPeriod(value)}>{label}</button>)}
                         </div>
-                        <select className={styles.participationFilter} aria-label={trPersonal('status')} value={participationFilter} onChange={e => { setParticipationFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); }}><option value="all">{ui('allStates')}</option>{['interested','going','registered'].map(value => <option key={value} value={value}>{trPersonal(value)}</option>)}</select>
                     </> : <>
                 <div className={layout.chips} role="group" aria-label={t('planning_modality')}>
                     {['', ...quickTags].map(tag => <button key={tag} type="button"
@@ -624,8 +630,10 @@ export default function CalendarView({
                 </div>
             {hasFilters && <div className={layout.summaryFilters}>
                 <button type="button" onClick={clearAllFilters}><X size={14}/>{t('filter_clear_all')}</button>
+                {personalFilter === 'calendar' && filterChip('calendar', 'Google Calendar', () => setPersonalFilter('all'))}
+                {participationFilter !== 'all' && filterChip('participation', trPersonal(participationFilter), () => setParticipationFilter('all'))}
                 {selectedEscaloes.map(value => filterChip(value, translateEscalao(value, language), !forceEscalao && (() => onEscalaoToggle(value))))}
-                {selectedTags.filter(tag => selectedTags.length > 1 || !quickTags.includes(tag)).map(tag => filterChip(tag, translateTag(tag,language), () => onTagToggle(tag)))}
+                {selectedTags.filter(tag => personal || selectedTags.length > 1 || !quickTags.includes(tag)).map(tag => filterChip(tag, translateTag(tag,language), () => onTagToggle(tag)))}
                 {selectedAmbito !== 'Todos' && filterChip('scope', translateAmbito(selectedAmbito,language), !forceAmbito && (() => setSelectedAmbito('Todos')))}
                 {selectedLicenca !== 'Todas' && filterChip('license', translateLicenca(selectedLicenca,language), !forceLicenca && (() => setSelectedLicenca('Todas')))}
                 {selectedRegiao !== 'Todas' && filterChip('region', selectedRegiao, () => setSelectedRegiao('Todas'))}
@@ -644,6 +652,15 @@ export default function CalendarView({
                         <button aria-label={t('action_close')} onClick={dismissFilters}><X size={21}/></button>
                     </div>
                     <div className={layout.fields}>
+                        {personal && <FilterGroup icon={CalendarCheck} label={trPersonal('status')+' · Google Calendar'} values={[personalFilter==='calendar' && 'Google Calendar', participationFilter!=='all' && trPersonal(participationFilter)]}>
+                            <div className={styles.personalTabs} role="group" aria-label={trPersonal('title')}>
+                                {['all', 'calendar'].map(status => <button key={status} type="button" aria-pressed={personalFilter === status} onClick={() => {
+                                    setPersonalFilter(status); setSelectedMonth(null); setSelectedDay(null);
+                                }}>{status === 'calendar' && <CalendarCheck size={16} aria-hidden="true" />}{status === 'calendar' ? 'Google Calendar' : ui('allEvents')}<small>{status === 'calendar' ? events.filter(event => isMarked(event.id, 'event', event._allIds || [])).length : allPersonalEvents.length}</small></button>)}
+                            </div>
+                            {personalFilter === 'calendar' && <p className={styles.collectionNote}><Info size={14} aria-hidden="true" />{ui('googleNote')}</p>}
+                            <select className={styles.participationFilter} aria-label={trPersonal('status')} value={participationFilter} onChange={e => { setParticipationFilter(e.target.value); setSelectedMonth(null); setSelectedDay(null); }}><option value="all">{ui('allStates')}</option>{['interested','going','registered'].map(value => <option key={value} value={value}>{trPersonal(value)}</option>)}</select>
+                        </FilterGroup>}
                         {(activeFilters.includes('escalao') || forceEscalao) &&
                             <FilterGroup icon={Users} label={t('filter_categories')}
                                 values={selectedEscaloes.map(esc => translateEscalao(esc, language))}>
@@ -842,9 +859,9 @@ export default function CalendarView({
                         <div className={styles.empty}>
                             <Search size={30} className="text-brand mx-auto mb-5" aria-hidden="true" />
                             <p className="text-muted mb-6 text-base">
-                                {personal && !scopedEvents.length && personalFilter === 'all' ? trPersonal('empty') : personal && personalFilter === 'calendar' && !scopedEvents.length ? trPersonal('calendarEmpty') : t('filter_no_events')}
+                                {personal && !allPersonalEvents.length && personalFilter === 'all' ? trPersonal('empty') : personal && personalFilter === 'calendar' && participationFilter === 'all' && !scopedEvents.length ? trPersonal('calendarEmpty') : t('filter_no_events')}
                             </p>
-                            {personal && !scopedEvents.length && personalFilter === 'all' ? <Link href="/" className={styles.primaryButton}>{t('page_favorites_explore_btn')}</Link> : <button type="button" onClick={clearAllFilters} className={styles.filterButton}><X size={14} />{t('filter_clear_all')}</button>}
+                            {personal && !allPersonalEvents.length && personalFilter === 'all' ? <Link href="/" className={styles.primaryButton}>{t('page_favorites_explore_btn')}</Link> : <button type="button" onClick={clearAllFilters} className={styles.filterButton}><X size={14} />{t('filter_clear_all')}</button>}
                             {!error&&!isOffline&&<SearchSuggestions events={scopedEvents} filters={{...searchFilters,selectedYears}} context={{today,filterByFavorites,favorites,filterByAgenda,markedSet,filterLeisure,fixed:{...(forceEscalao?{selectedEscaloes:[forceEscalao]}:{}),...(forceAmbito?{selectedAmbito:forceAmbito}:{}),...(forceLicenca?{selectedLicenca:forceLicenca}:{})}}} apply={applySearch}/>}
                             {selectedRegiao !== 'Todas' && (
                                 <div className="bg-surface border border-line p-8 rounded-xl max-w-lg mx-auto">

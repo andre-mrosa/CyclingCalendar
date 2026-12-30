@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { validPushSubscription, validPushSchedule, pushClock, pushDue, pushId, processFavoritePush } from '../app/lib/favoritePush.js';
+import { validPushSubscription, validPushSchedule, pushClock, pushDue, pushId, processFavoritePush, editionPushMessage } from '../app/lib/favoritePush.js';
 import { planFavoriteEditions, safeFavoriteIds } from '../app/utils/favoriteEditions.js';
 
 const subscription = { endpoint:'https://fcm.googleapis.com/fcm/send/fixture',
@@ -139,6 +139,49 @@ test('service worker displays pushes and opens only same-origin event or favorit
         handlers.notificationclick({notification:{data:{url},close:()=>closed++},waitUntil:value=>{done=value;}});await done;
     }
     assert.deepEqual(opened,['https://calendar.test/provas/race','https://calendar.test/favoritos','https://calendar.test/favoritos']);assert.equal(closed,3);
+});
+
+test('edition alerts carry public race IDs in the fragment and fall back to the full list for a large batch', () => {
+    const single=editionPushMessage([{event:second}],'pt','favorite-editions');
+    assert.equal(single.editionList,'/favoritos?plan=editions#id=race-2027');
+    const batch=editionPushMessage([{event:second},{event:{id:'btt #7&8'}}],'en','favorite-editions');
+    assert.equal(batch.url,'/favoritos?plan=editions');
+    assert.deepEqual(new URLSearchParams(batch.editionList.split('#')[1]).getAll('id'),['race-2027','btt #7&8']);
+    assert.equal(editionPushMessage(Array(100).fill({event:{id:'x'.repeat(50)}}),'pt','digest').editionList,batch.url);
+});
+
+test('push clicks open the notified editions with closed, stale, open and unrelated tabs', async () => {
+    const handlers={},opened=[],navigated=[];
+    const origin='https://calendar.test';
+    let displayed,tabs=[],pending,focused=0;
+    const self={location:{origin,href:origin+'/sw.js'},addEventListener:(key,handler)=>{handlers[key]=handler;},
+        registration:{showNotification:async(_,options)=>{displayed=options;}},
+        clients:{matchAll:async()=>tabs,openWindow:async url=>opened.push(url)}};
+    vm.runInNewContext(await readFile(new URL('../public/sw.js',import.meta.url),'utf8'),{self,URL});
+    const waitUntil=value=>{pending=value;};
+    const msg=editionPushMessage([{event:first},{event:second}],'pt','favorite-editions-2026-12-30');
+    handlers.push({data:{json:()=>msg},waitUntil});await pending;
+    const click=async(notification=displayed)=>{
+        handlers.notificationclick({notification:{...notification,close(){}},waitUntil});await pending;
+    };
+    const target=origin+msg.editionList;
+    await click();
+    tabs=[{url:origin+'/organizador',navigate:async()=>assert.fail('unrelated tab')}];
+    await click();
+    tabs=[{url:origin+'/favoritos',navigate:async()=>{throw Error('closed');}}];
+    await click();
+    tabs=[{url:origin+'/minhas-provas',navigate:async()=>null}];
+    await click();
+    tabs=[{url:origin+'/minhas-provas',navigate:async url=>{navigated.push(url);return {focus:async()=>focused++};}}];
+    await click();
+    tabs=[{url:target,focus:async()=>focused++}];
+    await click();
+    assert.equal(focused,2);
+    assert.deepEqual(navigated,[target]);
+    tabs=[];
+    await click({tag:msg.tag,data:{url:'/favoritos'}});
+    await click({tag:'ride-review',data:{url:'/favoritos?plan=week'}});
+    assert.deepEqual(opened,[target,target,target,target,origin+'/favoritos?plan=editions',origin+'/favoritos?plan=week']);
 });
 
 test('test notifications require an enabled owned device and are rate limited independently of digests', async () => {

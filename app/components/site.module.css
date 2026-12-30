@@ -291,6 +291,13 @@
 .settingsControls main > section { padding: 24px; }
 .settingsControls select { border-radius: 8px; background: var(--site-surface); border-color: var(--site-line); }
 .settingsControls h2 { font-weight: 600; }
+.settingGroup {border-radius:16px;border:1px solid var(--site-line);background:var(--site-surface);padding:0 20px}
+.settingGroup summary {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;font-weight:600;cursor:pointer;list-style:none}
+.settingGroup summary::-webkit-details-marker {display:none}
+.settingGroup[open] {padding-bottom:18px}
+.settingGroup[open] summary svg {transform:rotate(180deg)}
+.settingGroup p {margin-bottom:12px}
+.settingGroup summary svg {color:var(--site-accent);flex-shrink:0}
 .languageButton { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--site-line); border-radius: 8px; color: var(--site-muted); font-size: 12px; cursor: pointer; }
 @media (max-width: 760px) {
   .homeHeading { padding: 6px 0 16px; margin-bottom: 4px; }

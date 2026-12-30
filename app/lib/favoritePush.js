@@ -116,8 +116,12 @@ export function editionPushMessage(notices, language, tag) {
         es: ['Nuevas ediciones de tus favoritos', 'Hay nuevas ediciones de tus pruebas favoritas.'],
         fr: ['Nouvelles éditions de vos favoris', 'De nouvelles éditions de vos épreuves favorites sont disponibles.'],
     }[language] || ['Novas edições dos favoritos', 'Há novas edições de provas nos teus favoritos.'];
-    return { title: labels[0], body: notices.length === 1 ? notices[0].event.title.slice(0, 150) : labels[1],
-        url: notices.length === 1 ? eventPath(notices[0].event) : '/favoritos', tag };
+    // Keep the public race IDs out of HTTP requests. Oversized digests open
+    // the complete automatic-edition list instead of dropping a partial batch.
+    const ids = new URLSearchParams(notices.map(({ event }) => ['id', event.id])).toString();
+    const editionList = '/favoritos?plan=editions' + (ids.length <= 1800 ? '#' + ids : '');
+    return { title: labels[0], editionList, body: notices.length === 1 ? notices[0].event.title.slice(0, 150) : labels[1],
+        url: notices.length === 1 ? eventPath(notices[0].event) : '/favoritos?plan=editions', tag };
 }
 
 // A separate cursor per device keeps email delivery and other devices independent.

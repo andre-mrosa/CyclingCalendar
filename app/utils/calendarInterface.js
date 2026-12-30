@@ -33,7 +33,7 @@ export function calendarReturnPath(value) {
     try {
         if (typeof value !== 'string' || value.length > 20000) return '/';
         const url = new URL(value, 'https://cyclingcalendar.pt');
-        return url.origin === 'https://cyclingcalendar.pt' && /^\/(?:minhas-provas|favoritos|agenda|nacionais|internacionais|regionais|tacas|lazer)?$/.test(url.pathname) ? url.pathname + url.search : '/';
+        return url.origin === 'https://cyclingcalendar.pt' && /^\/(?:minhas-provas|favoritos|agenda|nacionais|internacionais|regionais|tacas|lazer)?$/.test(url.pathname) ? url.pathname + url.search + (url.searchParams.get('plan')==='editions' && url.hash.startsWith('#id=') ? url.hash : '') : '/';
     } catch { return '/'; }
 }
 // A direct link still opens the original source record. Resolve the same

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { useToday } from '../hooks/useToday';
 import { Users } from 'lucide-react';
 import { useTranslation } from '../i18n/useTranslation';
 import { translateEscalao } from '../i18n/formatters';
@@ -15,8 +16,9 @@ export default function EscalaoAssistant({ onApply, embedded = false }) {
     const [teamLevel, setTeamLevel] = useState('Clube');
     const [escalaoMessage, setEscalaoMessage] = useState('');
     const [suggestedEscalao, setSuggestedEscalao] = useState(null);
-    const currentYear = new Date().getFullYear();
-    const [season, setSeason] = useState(currentYear);
+    const currentYear = Number(useToday().slice(0, 4));
+    const [selectedSeason, setSeason] = useState(null);
+    const season = selectedSeason >= currentYear ? selectedSeason : currentYear;
     const resetSuggestion = () => { setSuggestedEscalao(null); setEscalaoMessage(''); };
     const extra = {
         pt:['Época','Sugestão de filtro. Confirma o escalão e as condições de participação no regulamento da prova.'],

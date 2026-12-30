@@ -2,7 +2,7 @@
 import TripDistance,{TripHint} from './TripDistance';
 import {useState,useEffect,useMemo} from 'react';
 import Link from 'next/link';
-import {ArrowRight,CalendarDays,Flag,List,Clock,Columns2,Ban,Check,X,ChevronRight,MapPin,AlertTriangle} from 'lucide-react';
+import {ArrowRight,CalendarDays,Flag,List,Clock,Columns2,Ban,Check,X,ChevronRight,MapPin,AlertTriangle,BookmarkPlus} from 'lucide-react';
 import {useTranslation} from '../i18n/useTranslation';
 import {seasonText} from '../i18n/seasonCopy';
 import {myEventsText} from '../i18n/myEventsCopy';
@@ -11,6 +11,7 @@ import {eventLabel} from '../i18n/eventLabels';
 import {getEventDiscipline} from '../utils/eventClassifier';
 import {formatEventLocation} from '../utils/eventLocation';
 import {formatCalendarDateRange,formatEventTitle} from '../utils/calendarPresentation';
+import {eventDateDisplay} from '../utils/eventDateDisplay';
 import {raceCover} from '../utils/raceCover';
 import {lisbonWallClock} from '../utils/planning';
 import {freeDates} from '../utils/season';
@@ -137,14 +138,14 @@ function FreeDates({catalogue,rows,collection,today,month,lang,tr}){
             {suggestions.slice(0,expanded?suggestions.length:3).map(row=><div key={row.event.id} className={styles.row}>
                 <Link prefetch={false} href={eventPath(row.event)} className={styles.body}
                     onClick={()=>writeStored('cycling_calendar_return',location.pathname+location.search)}>
-                    <small>{detailDate(row,lang)}</small>
+                    <time dateTime={row.start}>{detailDate(row,lang)}</time>
                     <strong>{title(row)}</strong>
                     <small>{place(row,lang)}</small>
                     <TripHint event={row.event} language={lang}/>
                 </Link>
                 <button type="button" className={styles.addSuggestion} disabled={!!pending||!collection.canEdit}
-                    aria-label={tr('suggestSave')+' '+title(row)} onClick={()=>add(row.event)}>
-                    {pending===row.event.id?'…':tr('suggestSave')}
+                    title={tr('suggestSave')} aria-label={tr('suggestSave')+' '+title(row)} onClick={()=>add(row.event)}>
+                    {pending===row.event.id?'…':<><BookmarkPlus size={19} aria-hidden="true"/><span>{tr('suggestSave')}</span></>}
                 </button>
             </div>)}
         </div>}
@@ -154,7 +155,38 @@ function FreeDates({catalogue,rows,collection,today,month,lang,tr}){
     </section>;
 }
 
-export default function SeasonPlanner({events,catalogue=[],collection,today,view,setView,editId,setEditId,loading,error,offline,retry}){
+function EditionInbox({catalogue,ids,digest,lang,tr,error,retry}){
+    const {t}=useTranslation();
+    const requested=new Set(ids);
+    const found=new Set();
+    const matches=catalogue.filter(event=>{
+        const keys=[event.id,...(event._allIds||[])].filter(id=>requested.has(id));
+        if(!keys.length||keys.every(id=>found.has(id)))return false;
+        keys.forEach(id=>found.add(id));
+        return true;
+    }).map(event=>({event,...eventDateDisplay(event)}))
+      .sort((a,b)=>(a.start||a.periodStart||'z').localeCompare(b.start||b.periodStart||'z'));
+    const missing=digest&&found.size<requested.size;
+    return <section className={styles.suggestions+' '+styles.inbox} aria-label={tr('editions')}>
+        {(error||missing)&&<div className={styles.between} role="status">
+            <p>{error?myEventsText(lang,'loadError'):tr('missingEdition')}</p>
+            <button type="button" onClick={retry}>{t('btn_try_again')}</button>
+        </div>}
+        {matches.length>0?<div className={styles.box}>{matches.map(row=>
+            <Link key={row.event.id} prefetch={false} href={eventPath(row.event)} className={styles.row}
+                onClick={()=>writeStored('cycling_calendar_return',location.pathname+'?plan=editions'+(digest?location.hash:''))}>
+                <span className={styles.body}>
+                    <time dateTime={row.start||undefined}>{detailDate(row,lang)}</time>
+                    <strong>{title(row)}</strong>
+                    <small>{place(row,lang)}</small>
+                </span>
+                <ChevronRight size={18} aria-hidden="true"/>
+            </Link>
+        )}</div>:!missing&&!error&&<p className={styles.empty}>{tr('noEditions')}</p>}
+    </section>;
+}
+
+export default function SeasonPlanner({events,catalogue=[],editionIds=[],collection,today,view,setView,nextLink,editId,setEditId,loading,error,offline,retry}){
     const {language:lang,t}=useTranslation();
     const tr=(key,n)=>seasonText(lang,key,n),my=key=>myEventsText(lang,key);
     const [selected,setSelected]=useState('');
@@ -172,6 +204,8 @@ export default function SeasonPlanner({events,catalogue=[],collection,today,view
         return ()=>{clearInterval(timer);window.removeEventListener('focus',update);};
     },[]);
     const rows=useMemo(()=>seasonRows(events,collection),[events,collection]);
+    const automatic = new Set(collection.automaticFavorites);
+    const editionCount = rows.filter(({event})=>automatic.has(event.id)||event._allIds?.some(id=>automatic.has(id))).length;
     const now=clock.startsWith(today)?clock:today+'T00:00:00.000Z';
     const {next,tasks,until,upcomingThisWeek}=useMemo(()=>weekPlan(rows,now),[rows,now]);
     const first=rows.find(r=>(r.end||r.periodEnd)>=today&&!r.cancelled&&r.role!=='backup')||rows.find(r=>(r.end||r.periodEnd)>=today);
@@ -215,10 +249,12 @@ export default function SeasonPlanner({events,catalogue=[],collection,today,view
         save({choices:[{...payload(row),role:'goal'},{...payload(other),role:'backup'}]});
     }
     function tile(row){
+        const sameMonth = row.end?.slice(0,7)===row.key;
+        const day = row.start ? row.start.slice(8)+(sameMonth && row.end>row.start ? '–'+row.end.slice(8) : '') : '—';
         return <button type="button" key={row.event.id} className={styles.row} onClick={()=>open(row)}>
-            <span className={styles.stamp}><b>{row.start?row.start.slice(8):'—'}</b>{row.year?nameOfMonth(row.key,lang,'short'):''}</span>
+            <span className={styles.stamp}><b>{day}</b>{row.year?nameOfMonth(row.key,lang,'short'):''}</span>
             <span className={styles.body}><strong>{title(row)}</strong>
-                <small>{[!row.start?my('dayPending'):!row.singleDay?detailDate(row,lang):'',formatEventLocation(row.event),my(row.status)].filter(Boolean).join(' · ')}</small>
+                <small>{[!row.start?my('dayPending'):!row.singleDay&&!sameMonth?detailDate(row,lang):'',formatEventLocation(row.event),my(row.status)].filter(Boolean).join(' · ')}</small>
                 <TripHint event={row.event} language={lang}/>
                 {(row.plan.route||row.plan.km!=null||row.plan.gain!=null)&&<small>{[row.plan.route,row.plan.km!=null&&row.plan.km+' km',row.plan.gain!=null&&row.plan.gain+' m D+'].filter(Boolean).join(' · ')}</small>}
             </span>
@@ -243,17 +279,22 @@ export default function SeasonPlanner({events,catalogue=[],collection,today,view
     const ready=!loading&&!collection.planError;
     return <div className={styles.planner}>
         <header className={styles.header}>
-            <h1>{my('title')}</h1>
+            <div className={styles.titleLine}><h1>{view==='editions'?tr('editions'):my('title')}</h1>{nextLink}
+                {view==='week'&&editionCount>0&&<button type="button" className={styles.editionLink} onClick={()=>setView('editions')}>{tr('editions')} ({editionCount}) <ChevronRight size={15}/></button>}
+            </div>
             <div className={styles.switcher} role="group" aria-label={my('title')}>
                 {Object.entries(tabs).map(([v,Icon])=><button key={v} type="button" aria-pressed={view===v} onClick={()=>{setMessage('');setView(v);}}><Icon size={16}/>{tr(v)}</button>)}
             </div>
         </header>
         <div role="status" className={styles.message}>{message}</div>
-        {view!=='list'&&(loading?<CalendarLoading/>:collection.planError||error&&!rows.length?
+        {view==='editions'&&(loading?<CalendarLoading/>:<EditionInbox {...{catalogue,lang,tr,retry,error}} ids={editionIds.length?editionIds:collection.automaticFavorites} digest={editionIds.length>0}/>)}
+        {view!=='list'&&view!=='editions'&&(loading?<CalendarLoading/>:collection.planError||error&&!rows.length?
             <div className={styles.empty} role="alert">{my('loadError')} <button type="button" onClick={()=>{collection.refreshPersonal();retry();}}>{t('btn_try_again')}</button></div>:
             <>
             {offline&&<p>{t('offline_mode_banner')}</p>}
             {(collection.error||error)&&<p role="alert">{my('loadError')} <button type="button" onClick={()=>{if(collection.error)collection.refreshCalendar();if(error)retry();}}>{t('btn_try_again')}</button></p>}
+            <div className={styles.columns}>
+            <div className={styles.schedule}>
             {!rows.length&&<div className={styles.empty}><p>{my('empty')}</p><Link className={styles.primary} href="/">{t('page_favorites_explore_btn')}</Link></div>}
             {view==='week'&&rows.length>0&&<>
                 {reviews.map(row=><div key={row.event.id} className={styles.review}>
@@ -278,10 +319,6 @@ export default function SeasonPlanner({events,catalogue=[],collection,today,view
                     <div className={styles.box}>{tasks.slice(0,expanded?tasks.length:3).map(task)}{upcomingThisWeek.map(tile)}</div>
                     {!expanded&&tasks.length>3&&<button type="button" onClick={()=>setExpanded(true)}>{tr('more')} (+{tasks.length-3})</button>}
                 </>}
-                <div className={styles.between}>
-                    <button type="button" onClick={()=>setView('season')}>{tr('seeSeason')} <ArrowRight size={16}/></button>
-                    <button type="button" onClick={()=>setView('list')}>{tr('saved')} <ArrowRight size={16}/></button>
-                </div>
             </>}
             {view==='season'&&<>
                 <div className={styles.between}>
@@ -316,8 +353,10 @@ export default function SeasonPlanner({events,catalogue=[],collection,today,view
                     <small>{tr('byStart')}{rows.some(r=>r.key.startsWith(year)&&r.plan.travelCost==null&&fuelCents(r.plan)!==null)&&' ≈ '+tr('fuel')}</small>
                 </section>}
             </>}
+            </div>
             {view!=='list'&&!error&&!collection.error&&!offline&&<FreeDates key={view==='season'?month:view}
                 month={view==='season'?month:null} {...{catalogue,rows,collection,today,lang,tr}}/>}
+            </div>
             </>)}
         {ready&&(editRow||dialog)&&<Sheet label={modalTitle} dismiss={()=>{if(!busy)close();}}>
             <div className={styles.dialog}>

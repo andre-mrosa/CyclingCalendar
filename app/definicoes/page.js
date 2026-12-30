@@ -134,30 +134,10 @@ export default function Conta() {
         <div className={`${styles.page} ${styles.secondary} ${styles.settingsControls}`}>
             <PageHeading title={t('settings_title')} subtitle={t('settings_subtitle')} icon={Settings} />
 
-            <main className="flex flex-col gap-6">
-                <FavoritePushSettings isSignedIn={isLoaded && isSignedIn} userId={user?.id} />
-                <EmailTestSettings isSignedIn={isLoaded&&isSignedIn}/>
-                {isAdmin && (
-                    <section className="bg-brand-soft border border-brand rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-in">
-                        <div className="flex items-center gap-3.5">
-                            <div className="w-11 h-11 rounded-xl bg-brand-strong text-white flex items-center justify-center shrink-0">
-                                <Shield size={22} />
-                            </div>
-                            <div>
-                                <h3 className="font-bold text-ink text-base">{t('settings_admin_title')}</h3>
-                                <p className="text-xs text-muted mt-0.5">{t('settings_admin_desc')}</p>
-                            </div>
-                        </div>
-                        <Link
-                            href="/admin"
-                            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:brightness-110 text-surface text-xs sm:text-sm font-bold shadow-md transition-all !no-underline shrink-0"
-                        >
-                            <Shield size={16} />{t('settings_admin_open')}</Link>
-                    </section>
-                )}
+            <main className="flex flex-col gap-4">
                 <section className="bg-surface border border-line rounded-2xl p-6 sm:p-8 shadow-sm">
                     {/* Idioma da Aplicação */}
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between py-6 border-b border-slate-100 dark:border-slate-800/60 gap-4">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-5 border-b border-slate-100 dark:border-slate-800/60 gap-4">
                         <div>
                             <h3 className="font-semibold text-ink flex items-center mb-1 text-base gap-2">
                                 <Globe size={16} className="text-brand" />
@@ -165,7 +145,7 @@ export default function Conta() {
                             </h3>
                             <p className="text-sm text-muted">{t('settings_lang_desc')}</p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                             {[
                                 { code: 'pt', label: t('settings_lang_pt') || 'Português' },
                                 { code: 'en', label: t('settings_lang_en') || 'English' },
@@ -283,13 +263,10 @@ export default function Conta() {
 
                 </section>
 
-                <section className="bg-surface border border-line rounded-2xl p-6 sm:p-8 shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800/60 gap-2">
-                        <div>
-                            <h3 className="font-semibold text-ink mb-1 text-base">{t('settings_reorder_tabs')}</h3>
-                            <p className="text-sm text-muted">{t('settings_reorder_tabs_desc')}</p>
-                        </div>
-                        <button
+                <details className={styles.settingGroup}>
+                    <summary>{t('settings_reorder_tabs')}<ChevronDown size={18} aria-hidden="true"/></summary>
+                    <p className="text-sm text-muted">{t('settings_reorder_tabs_desc')}</p>
+                    <button
                             onClick={resetTabsOrder}
                             className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-brand transition-colors py-1 px-2.5 rounded-lg border border-line hover:border-brand shrink-0 self-start sm:self-auto cursor-pointer font-medium"
                             title={t('settings_reset_tabs')}
@@ -297,8 +274,6 @@ export default function Conta() {
                             <RotateCcw size={13} />
                             <span>{t('settings_reset_tabs')}</span>
                         </button>
-                    </div>
-
                     <div className="pt-3 flex flex-col gap-2">
                         {(tabsOrder && tabsOrder.length > 0 ? tabsOrder : ['Geral', 'Favoritos', 'Nacionais', 'Internacionais', 'Taças', 'Regionais', 'Lazer']).map((tab, idx, arr) => {
                             const isVisible = !hiddenTabs.includes(tab);
@@ -359,14 +334,11 @@ export default function Conta() {
                             );
                         })}
                     </div>
-                </section>
+                </details>
 
-                <section className="bg-surface border border-line rounded-2xl p-6 sm:p-8 shadow-sm">
-                    <div className="pb-4">
-                        <h3 className="font-semibold text-ink mb-1 text-base">{t('settings_sources_title')}</h3>
-                        <p className="text-sm text-muted">{t('settings_sources_desc')}</p>
-                    </div>
-
+                <details className={styles.settingGroup}>
+                    <summary>{t('settings_sources_title')}<ChevronDown size={18} aria-hidden="true"/></summary>
+                    <p className="text-sm text-muted">{t('settings_sources_desc')}</p>
                     <div className="pt-2 flex flex-col gap-3">
                         {CALENDAR_SOURCE_OPTIONS.map(source => {
                             const isSelected = selectedSources.includes(source.id);
@@ -390,7 +362,28 @@ export default function Conta() {
                             );
                         })}
                     </div>
-                </section>
+                </details>
+
+                <FavoritePushSettings isSignedIn={isLoaded && isSignedIn} userId={user?.id} />
+                <EmailTestSettings isSignedIn={isLoaded&&isSignedIn}/>
+                {isAdmin && (
+                    <section className="bg-brand-soft border border-brand rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-in">
+                        <div className="flex items-center gap-3.5">
+                            <div className="w-11 h-11 rounded-xl bg-brand-strong text-white flex items-center justify-center shrink-0">
+                                <Shield size={22} />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-ink text-base">{t('settings_admin_title')}</h3>
+                                <p className="text-xs text-muted mt-0.5">{t('settings_admin_desc')}</p>
+                            </div>
+                        </div>
+                        <Link
+                            href="/admin"
+                            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:brightness-110 text-surface text-xs sm:text-sm font-bold shadow-md transition-all !no-underline shrink-0"
+                        >
+                            <Shield size={16} />{t('settings_admin_open')}</Link>
+                    </section>
+                )}
 
                 {/* Zona de Privacidade • Eliminação de Dados */}
                 {isSignedIn && !isMaster && (

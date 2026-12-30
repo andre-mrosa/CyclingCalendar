@@ -35,6 +35,6 @@ export default function OrganizerPage(){
             <button disabled={busy} className="rounded-xl bg-brand text-white px-5 py-3 font-semibold">{busy?tr('saving'):tr('submit')}</button>
         </form>:<p>{tr('saving')}</p>}
         {message&&<p role="status" className="rounded-xl bg-soft p-4">{message}</p>}
-        {!!data?.submissions.length&&<section><h2 className="text-xl font-semibold mb-3">{tr('mySubmissions')}</h2><ul className="space-y-3">{data.submissions.map(row=><li key={row.id} className="border border-line rounded-xl p-3"><strong>{row.payload.title}</strong><p>{row.status==='PENDING'?tr('pending'):row.status==='APPROVED'?({pt:'Aprovada',en:'Approved',es:'Aprobada',fr:'Approuvée'}[language]):({pt:'Não aprovada',en:'Not approved',es:'No aprobada',fr:'Non approuvée'}[language])}</p></li>)}</ul></section>}
+        {!!data?.submissions?.length&&<section><h2 className="text-xl font-semibold mb-3">{tr('mySubmissions')}</h2><ul className="space-y-3">{data.submissions.map(row=><li key={row.id} className="border border-line rounded-xl p-3"><strong>{row.payload.title}</strong><p>{row.status==='PENDING'?tr('pending'):row.status==='APPROVED'?({pt:'Aprovada',en:'Approved',es:'Aprobada',fr:'Approuvée'}[language]):({pt:'Não aprovada',en:'Not approved',es:'No aprobada',fr:'Non approuvée'}[language])}</p></li>)}</ul></section>}
     </article>;
 }

@@ -68,23 +68,28 @@ export function collectionMetadata(data) {
 export default function DiscoveryCollection({ data }) {
     const { collection, page, pages, count, path, events, today,suffix,months=[] } = data;
     const href = number => {const q=new URLSearchParams(suffix);if(number>1)q.set('pagina',String(number));return path+(q.size?'?'+q:'');};
-    return <article className="max-w-5xl mx-auto px-4 py-10 sm:py-16">
-        <nav aria-label="Caminho da página" className="text-sm text-muted mb-8"><Link href="/" className="text-brand underline underline-offset-2">Calendário</Link> / {collection.name}</nav>
+    return <article className="max-w-5xl mx-auto px-4 py-6 sm:py-10">
+        <nav aria-label="Caminho da página" className="text-sm text-muted mb-4"><Link href="/" className="text-brand underline underline-offset-2">Calendário</Link> / {collection.name}</nav>
         <h1 className="text-3xl sm:text-4xl font-bold text-ink">Calendário de provas · {collection.name}</h1>
         <p className="mt-4 text-muted leading-relaxed max-w-3xl">{collection.intro}</p>
-        <p className="mt-3 text-sm text-muted">As próximas datas aparecem primeiro, seguidas do arquivo. Não garantimos cobertura completa. Confirma alterações na fonte.</p>
-        {!!months.length&&<nav aria-label="Explorar por mês" className="mt-5 flex flex-wrap gap-3 text-sm text-brand">{months.map(item=><Link prefetch={false} key={item.slug} href={item.href}>{item.name}</Link>)}</nav>}
-        <p className="mt-3 text-sm"><Link href="/calendarios" className="text-brand">Explorar modalidades, classificações regionais e meses →</Link></p>
-        <h2 className="mt-9 mb-4 text-xl font-semibold text-ink">Registos do calendário <span className="text-muted font-normal">({count})</span></h2>
+        <nav className="mt-4 flex flex-wrap items-start gap-x-6 text-brand text-sm">
+            <Link href="/calendarios" className="inline-flex min-h-11 items-center hover:underline">Todos os calendários →</Link>
+            {!!months.length&&<details className="grow basis-44">
+                <summary className="cursor-pointer py-3 font-semibold">Explorar por mês</summary>
+                <nav aria-label="Explorar por mês" className="flex flex-wrap gap-2">{months.map(item=><Link className="rounded-lg px-3 py-3 border border-line bg-surface hover:border-brand" prefetch={false} key={item.slug} href={item.href}>{item.name}</Link>)}</nav>
+            </details>}
+        </nav>
+        <h2 className="mt-5 text-xl font-semibold text-ink">Provas <span className="text-muted font-normal">({count})</span></h2>
+        <p className="mt-1 mb-4 text-sm text-muted">Inclui arquivo. A cobertura pode ser parcial. Confirma os dados na fonte.</p>
         {events.length > 0 ? <>
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemListStructuredData(events, collection.name)) }} />
-            <ul className="space-y-3">{events.map(event => {
+            <ul className="rounded-2xl bg-surface border border-line divide-y divide-line">{events.map(event => {
                 const dates = eventDateDisplay(event);
                 const past = (dates.end||dates.periodEnd) && (dates.end||dates.periodEnd) < today;
-                return <li key={event.id} className="bg-surface border border-line rounded-xl p-5">
-                    <p className="text-xs text-muted mb-2">{past ? 'Arquivo · ' : ''}{dates.start ? <time dateTime={dates.start}>{event.date}</time> : dates.precision==='month'?event.date+' · Dia por confirmar':'Data por confirmar na fonte'}</p>
-                    <h3 className="text-lg font-semibold"><Link prefetch={false} href={eventPath(event)} className="text-brand break-words">{event.title}</Link></h3>
-                    <p className="text-sm text-muted mt-2">{[event.tag, event.distrito, event.source].filter(Boolean).join(' · ')}</p>
+                return <li key={event.id} className="px-4 py-4">
+                    <p className="text-xs text-muted mb-1">{past ? 'Arquivo · ' : ''}{dates.start ? <time dateTime={dates.start}>{event.date}</time> : dates.precision==='month'?event.date+' · Dia por confirmar':'Data por confirmar na fonte'}</p>
+                    <h3 className="text-base font-semibold"><Link prefetch={false} href={eventPath(event)} className="text-brand break-words">{event.title}</Link></h3>
+                    <p className="text-sm text-muted mt-1">{[event.tag, event.distrito, event.source].filter(Boolean).join(' · ')}</p>
                 </li>;
             })}</ul>
         </> : <p className="text-muted">Não há registos disponíveis para esta classificação. Consulta o <Link href="/" className="text-brand underline underline-offset-2">calendário geral</Link>.</p>}

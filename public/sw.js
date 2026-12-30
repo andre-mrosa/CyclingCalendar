@@ -63,21 +63,47 @@ self.addEventListener('push', event => {
         body: message?.body || 'Consulta as novidades dos teus favoritos.',
         icon: '/icon-192x192.png', badge: '/icon-192x192.png',
         tag: message?.tag || 'favorite-editions', renotify: false,
-        data: { url: message?.url || '/favoritos' },
+        data: { url: message?.editionList || message?.url || '/favoritos' },
     }));
 });
+function notificationDestination(notification) {
+    const { origin } = self.location;
+    try {
+        const target = new URL(notification.data?.url || '/favoritos', origin);
+        if (target.origin === origin && !target.username && !target.password) {
+            if (target.pathname === '/favoritos' || target.pathname === '/minhas-provas') {
+                // Older multi-event digests only supplied the favorites URL.
+                if (notification.tag?.startsWith('favorite-editions') && !target.search) {
+                    target.searchParams.set('plan', 'editions');
+                }
+                return target.href;
+            }
+            if (target.pathname.startsWith('/provas/') || target.pathname === '/definicoes') return target.href;
+        }
+    } catch { /* Invalid push payload. */ }
+    return new URL('/favoritos', origin).href;
+}
+
+async function openNotification(url) {
+    let tabs = [];
+    try { tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); }
+    catch { /* A fresh window can still be opened. */ }
+    const existing = tabs.find(tab => tab.url === url);
+    // Never navigate away from an unrelated page, e.g. a form being edited.
+    const tab = existing || tabs.find(tab => {
+        const current = new URL(tab.url);
+        return current.origin === self.location.origin && ['/minhas-provas', '/favoritos'].includes(current.pathname);
+    });
+    if (tab) {
+        try {
+            if (existing) return await tab.focus();
+            const updated = await tab.navigate(url);
+            if (updated) return await updated.focus();
+        } catch { /* The tab may have closed, or the document may have changed. */ }
+    }
+    return self.clients.openWindow(url);
+}
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const target = new URL(event.notification.data?.url || '/favoritos', self.location.origin);
-    const url = target.origin === self.location.origin && (target.pathname === '/favoritos' || target.pathname.startsWith('/provas/'))
-        ? target.href : new URL('/favoritos', self.location.origin).href;
-    event.waitUntil((async () => {
-        const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        for (const tab of tabs) {
-            if (new URL(tab.url).origin === self.location.origin) {
-                await tab.navigate(url); return tab.focus();
-            }
-        }
-        return self.clients.openWindow(url);
-    })());
+    event.waitUntil(openNotification(notificationDestination(event.notification)));
 });

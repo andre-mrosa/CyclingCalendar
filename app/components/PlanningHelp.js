@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useTranslation } from '../i18n/useTranslation';
 const copy = {
   "pt": [
@@ -75,5 +76,10 @@ const copy = {
 };
 export default function PlanningHelp() {
  const { language } = useTranslation();
- return <div className="grid gap-3 mb-8">{(copy[language] || copy.pt).map(([title, body]) => <section key={title} className="border border-line bg-surface rounded p-4"><h2 className="text-base font-bold text-ink mb-2">{title}</h2><p className="text-sm text-muted leading-relaxed">{body}</p></section>)}</div>;
+ return <div className="mb-8 rounded-2xl bg-surface border border-line divide-y divide-line">
+    {(copy[language] || copy.pt).map(([title, body]) => <details key={title} className="group px-5">
+        <summary className="flex items-center justify-between gap-3 cursor-pointer py-4 font-semibold text-ink">{title}<ChevronDown size={18} aria-hidden="true" className="shrink-0 text-brand group-open:rotate-180"/></summary>
+        <p className="pb-5 text-sm text-muted leading-relaxed max-w-3xl">{body}</p>
+    </details>)}
+ </div>;
 }
