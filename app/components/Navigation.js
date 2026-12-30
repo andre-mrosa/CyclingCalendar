@@ -53,13 +53,13 @@ export default function Navigation() {
         const fetchNotifications = async () => {
             if (cancelled || document.visibilityState !== 'visible') return;
             try {
-                const response = await fetch('/api/admin/notifications');
+                const response = await fetch('/api/admin/notifications?count=1');
                 const data = await response.json();
                 if (!cancelled && response.ok && data.success) setAdminPendingCount(data.notifications?.deletionRequests?.count || 0);
             } catch {}
         };
         fetchNotifications();
-        const timer = setInterval(fetchNotifications, 60000);
+        const timer = setInterval(fetchNotifications, 900000);
         window.addEventListener('admin-notif-update', fetchNotifications);
         return () => { cancelled = true; clearInterval(timer); window.removeEventListener('admin-notif-update', fetchNotifications); };
     }, [isAdmin, user?.id]);

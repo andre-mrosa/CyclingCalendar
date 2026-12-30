@@ -5,6 +5,7 @@ import {usePathname} from 'next/navigation';
 import useSWR, {useSWRConfig} from 'swr';
 import {fetchJsonDeadline} from '../utils/fetchJsonDeadline';
 import {useStoredString,readStored,writeStored} from './useBrowserState';
+import {takeInitial} from '../utils/initialAccount';
 import {updateSeason} from '../utils/participationPlan';
 
 const EMPTY=[];
@@ -32,10 +33,12 @@ export function useParticipationStates(){
     const guest=useMemo(()=>localData(raw),[raw]);
     const {mutate:other}=useSWRConfig();
     const {data,error,mutate}=useSWR(user?[personal?seasonPath:path,user.id]:null,async([url])=>{
+        const initial=takeInitial(user.id,'planning',personal);
+        if(initial)return initial;
         const {response,data:body}=await fetchJsonDeadline(url,{cache:'no-store'});
         if(!response.ok||!Array.isArray(body?.states))throw Error();
         return body;
-    },{dedupingInterval:15000,revalidateOnFocus:true,focusThrottleInterval:60000});
+    },{dedupingInterval:60000,revalidateOnFocus:true,focusThrottleInterval:180000});
 
     async function save(change) {
         if(!isLoaded)throw Error('Session pending');

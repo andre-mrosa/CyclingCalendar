@@ -6,6 +6,7 @@ import {calendarConnection,calendarKey,fetchCalendar} from '../utils/calendarCon
 import {fetchJsonDeadline} from '../utils/fetchJsonDeadline';
 import useSWR from 'swr';
 import {useTranslation} from '../i18n/useTranslation';
+import {seedAccount} from '../utils/initialAccount';
 import {loginText} from '../i18n/loginCopy';
 
 const Session=createContext(null);
@@ -17,11 +18,18 @@ export async function accountRequest(path,body) {
     return response.json();
 }
 export default function SessionProvider({children}) {
+    const first=useRef(true);
     const {data,error,mutate}=useSWR('/api/account/profile',async path=>{
         if(!document.cookie.split(/;\s*/).includes('cycling_active=1'))return {user:null};
-        const {response,data}=await fetchJsonDeadline(path,{cache:'no-store'},{milliseconds:8000});
+        const page=window.location.pathname;
+        const mode=['/minhas-provas','/agenda','/favoritos'].includes(page)?'season':
+            /^\/(?:nacionais|internacionais|tacas|regionais|lazer|provas\/[^/]+)?$/.test(page)?'list':'';
+        const start=first.current&&mode;
+        first.current=false;
+        const {response,data}=await fetchJsonDeadline(path+(start?'?start='+mode:''),{cache:'no-store'},{milliseconds:8000});
         if(!response.ok)throw Error('Profile unavailable');
-        return data;
+        if(start)seedAccount(data.user?.id,data.initial);
+        return {user:data.user};
     },{
         dedupingInterval:30000,focusThrottleInterval:60000,errorRetryCount:1,
     });
@@ -69,6 +77,11 @@ export function AccountButton({settings,help}){
         try{
             if (!id) {
                 await accountRequest('/api/auth/sign-out',{});
+                seedAccount(null);
+                try{
+                    sessionStorage.removeItem('cc_agenda_cursor_'+user.id);
+                    localStorage.removeItem('cycling_agenda_'+user.id);
+                }catch{}
                 window.location.replace('/');
             } else {
                 await accountRequest('/api/account/devices',{id});

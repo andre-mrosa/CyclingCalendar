@@ -1,3 +1,5 @@
+import {initialAccount} from '../../../lib/initialAccount.js';
+import {getPublicCalendarEvents} from '../../../lib/getPublicCalendarEvents.js';
 import {prisma} from '../../../lib/db.js';
 import {auth} from '../../../lib/sessionServer.js';
 import {login} from '../../../lib/login.js';
@@ -25,7 +27,10 @@ export async function GET(request) {
     }});
     const session=row?.sessions[0];
     if(!session)return privateJson({user:null});
-    const response=privateJson({user:{...publicProfile(row),role:getUserRole(accountView(row))}});
+    const user={...publicProfile(row),role:getUserRole(accountView(row))};
+    const mode=new URL(request.url).searchParams.get('start');
+    const initial=await initialAccount(prisma,user,mode,getPublicCalendarEvents);
+    const response=privateJson({user,initial});
     // The browser receives the refreshed HttpOnly cookie on the profile call.
     // Read-only API calls must never consume the refresh without sending it.
     if(session.expiresAt-session.createdAt>DAY*1000 && Date.now()-session.updatedAt>=DAY*1000) {

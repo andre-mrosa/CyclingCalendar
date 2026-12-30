@@ -1,8 +1,9 @@
+import {inventorySnapshot} from '../../../lib/admin/inventorySnapshot.js';
 import { prisma } from '@/app/lib/db';
 import { directory } from '@/app/lib/sessionServer';
 import { requireAdmin } from '@/app/lib/auth-helpers';
 import { analyticsSince } from '@/app/lib/analyticsAggregate';
-import { buildEventInventory, PUBLISHED_EVENTS_WHERE } from '@/app/lib/admin/eventInventory';
+import { PUBLISHED_EVENTS_WHERE } from '@/app/lib/admin/eventInventory';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,21 +34,7 @@ export async function GET(request) {
 
     try {
         const [eventInventory, errorCount, totalUsers, aggregates] = await Promise.all([
-            prisma.$transaction(async tx => {
-                const groups = await tx.event.groupBy({ by: ['source', 'sortDate','date'], _count: { _all: true } });
-                const inventory = buildEventInventory(groups);
-                const [withRegistration, withLocation, withLink, withTranslations] = await Promise.all([
-                    tx.event.count({ where: { ...PUBLISHED_EVENTS_WHERE, registrationClosesAt: { not: null } } }),
-                    tx.event.count({ where: { AND: [PUBLISHED_EVENTS_WHERE, { details: { not: null } }, { NOT: { details: '' } }] } }),
-                    tx.event.count({ where: { AND: [PUBLISHED_EVENTS_WHERE, { link: { not: null } }, { NOT: { link: '' } }] } }),
-                    tx.event.count({ where: { ...PUBLISHED_EVENTS_WHERE, translations: { some: {} } } }),
-                ]);
-                inventory.withRegistration = withRegistration;
-                inventory.withLocation = withLocation;
-                inventory.withLink = withLink;
-                inventory.withTranslations = withTranslations;
-                return inventory;
-            }, { isolationLevel: 'RepeatableRead' }),
+            inventorySnapshot(prisma),
             prisma.systemLog.count({ where: { level: 'ERROR', id: { not: { startsWith: 'operational-' } } } }).catch(() => null),
             (async () => {
                 try {

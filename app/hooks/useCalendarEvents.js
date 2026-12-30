@@ -19,14 +19,19 @@ export function useCalendarEvents() {
         {
             revalidateOnFocus: true,
             revalidateOnReconnect: true,
-            dedupingInterval: 15000,
+            dedupingInterval: 120000, focusThrottleInterval: 300000, refreshInterval: 900000,
             shouldRetryOnError: false
         }
     );
 
     const online = useOnline();
     const confirmCalendarWrite = useCallback(change =>
-        mutate(current => calendarAfterWrite(current, change), { revalidate:false }), [mutate]);
+        mutate(current => {
+            if(change.calendar&&change.calendar!==current?.calendar){
+                try{sessionStorage.removeItem('cc_agenda_cursor_'+userId);}catch{}
+            }
+            return calendarAfterWrite(current,change);
+        }, { revalidate:false }), [mutate,userId]);
     useEffect(() => {
         const refresh = () => { void mutate(); };
         window.addEventListener('cycling-calendar-updated', refresh);

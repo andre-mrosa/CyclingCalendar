@@ -1,4 +1,8 @@
 const copy = {
+    freeDates:['Provas em datas livres','Events on free dates','Pruebas en fechas libres','Épreuves aux dates libres'],
+    sixWeeks:['Próximas 6 semanas','Next 6 weeks','Próximas 6 semanas','6 prochaines semaines'],
+    suggestSave:['Guardar','Save','Guardar','Enregistrer'],
+    showLess:['Ver menos','Show less','Ver menos','Voir moins'],
     review:['Como correu a prova?','How did the event go?','¿Cómo fue la prueba?','Comment s’est passée l’épreuve ?'],
     reviewHelp:['Regista as despesas da prova, se quiseres.','Add your event expenses if you like.','Si quieres, añade los gastos de la prueba.','Ajoute tes frais si tu le souhaites.'],
     skip:['Dispensar','Dismiss','Descartar','Ignorer'],

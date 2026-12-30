@@ -6,7 +6,7 @@ import {Button,Notice,dateTime} from './ui';
 import styles from '../admin.module.css';
 export default function SourceRetry(){
     const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
-    const {data,error,mutate}=useSWR('/api/admin/scraper-retry',async url=>{const response=await fetch(url,{cache:'no-store'});const value=await response.json();if(!response.ok)throw Error(value.error);return value;},{refreshInterval:15000});
+    const {data,error,mutate}=useSWR('/api/admin/scraper-retry',async url=>{const response=await fetch(url,{cache:'no-store'});const value=await response.json();if(!response.ok)throw Error(value.error);return value;},{refreshInterval:state=>state?.status==='running'?15000:120000});
     async function schedule(){setBusy(true);setMessage('');try{const response=await fetch('/api/admin/scraper-retry',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(response.status===428)return window.location.replace('/sign-in?next=/admin&fresh=1');const value=await response.json();if(!response.ok)throw Error(value.error);await mutate();}catch(error){setMessage(error.message||'Não foi possível agendar.');}finally{setBusy(false);}}
     if(error)return <Notice error>{error.message}</Notice>;
     if(!data||['completed','cancelled'].includes(data.status)||data.status==='none'&&!data.scheduledAt)return null;

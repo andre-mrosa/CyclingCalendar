@@ -4,7 +4,7 @@ import { getPublicSeason } from './lib/getPublicCalendarEvents';
 import SeoOverviewSection from './components/SeoOverviewSection';
 import { packCalendarEvents } from './lib/calendarPayload';
 import { mergeEvents } from './utils/mergeEvents';
-export const revalidate = 300;
+export const revalidate = 1800;
 export const metadata = pageMetadata(...PUBLIC_PAGES[0]);
 export default async function HomePage() {
     const {events:initialEvents,availableYears} = await getPublicSeason();

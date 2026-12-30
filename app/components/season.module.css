@@ -22,6 +22,11 @@
 .planner small,.blank,.dialog p {font-size:14px;color:var(--muted)}
 .between select {font:inherit;color:inherit;background:var(--paper);padding:4px;border-radius:8px}
 .box {overflow:hidden}
+.suggestions {display:grid;gap:12px;min-width:0;margin-top:8px}
+.suggestions .body:hover strong {text-decoration:underline}
+.suggestions>button {justify-self:start;min-height:44px;color:var(--green)}
+.suggestions .addSuggestion {min-height:44px;flex-shrink:0;background:var(--site-accent-soft);color:var(--site-accent);padding:8px 12px;border-radius:10px;font-size:14px;font-weight:600}
+.suggestions .addSuggestion:disabled {opacity:.55}
 .row {text-align:left;width:100%;padding:18px 20px;gap:15px;min-height:78px}
 .row+.row {border-top:1px solid var(--line)}
 .row>svg,.kind {color:var(--green)}

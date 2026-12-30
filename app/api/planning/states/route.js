@@ -1,3 +1,4 @@
+import {participationData} from '../../../lib/initialAccount.js';
 import {auth} from '@/app/lib/sessionServer';
 import {prisma} from '@/app/lib/db';
 import {sameOriginJson,privateJson,requestError} from '@/app/lib/requestBody';
@@ -13,13 +14,7 @@ export async function GET(request) {
     if (!userId) return privateJson({error:'Unauthorized'},401);
     const season = request && new URL(request.url).searchParams.get('season') === '1';
     try {
-        const [states, blocks] = await Promise.all([
-            prisma.eventParticipation.findMany({where:{userId},select:{
-                eventId:true,status:true,role:true,updatedAt:true,plan:Boolean(season)
-            },take:500,orderBy:{updatedAt:'desc'}}),
-            season ? prisma.seasonWeekend.findMany({where:{userId},select:{sunday:true}}) : []
-        ]);
-        return privateJson({states,...(season ? {weekends:blocks.map(b=>b.sunday)} : {})});
+        return privateJson(await participationData(prisma,userId,!!season));
     } catch {return privateJson({error:'Unavailable'},503);}
 }
 

@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "./components/ThemeProvider";
 import SessionProvider from "./components/SessionProvider";
+import {LisbonDayProvider} from "./hooks/useToday";
+import {lisbonWallClock} from "./utils/planning";
 import CalendarShell from "./components/CalendarShell";
 import ColorPaletteManager from "./components/ColorPaletteManager";
 import ServiceWorkerRegistration from "./components/ServiceWorkerRegistration";
@@ -38,11 +40,13 @@ export default function RootLayout({ children }) {
       <head><style id="color-palettes">{paletteCSS()}</style><script dangerouslySetInnerHTML={{ __html: paletteBootstrap }} /><script dangerouslySetInnerHTML={{ __html: bootRecovery }} /><script dangerouslySetInnerHTML={{__html:startupScript}} /></head>
       <body className={`${geistSans.className} ${geistSans.variable} ${geistMono.variable} min-h-screen bg-canvas text-ink antialiased`} suppressHydrationWarning>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem={true}>
+          <LisbonDayProvider day={lisbonWallClock().slice(0,10)}>
           <SessionProvider>
             <ColorPaletteManager />
             <ServiceWorkerRegistration />
             <div className="calendar-shell"><CalendarShell>{children}</CalendarShell></div>
           </SessionProvider>
+          </LisbonDayProvider>
         </ThemeProvider>
       </body>
     </html>

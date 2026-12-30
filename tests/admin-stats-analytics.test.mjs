@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import {inventorySnapshot} from '../app/lib/admin/inventorySnapshot.js';
 
 let sequence = 0;
 async function loadStats(deps) {
@@ -12,7 +13,7 @@ async function loadStats(deps) {
 }
 
 function dependencies(aggregateRows) {
-    const tx = { event: { groupBy: async () => [], count: async () => 0 } };
+    const tx = { $queryRaw:async()=>[{version:'1'}],systemLog:{findUnique:async()=>null},event: { groupBy: async () => [], count: async () => 0 } };
     const prisma = {
         $transaction: async operation => operation(tx),
         systemLog: { count: async () => 2 },
@@ -22,7 +23,7 @@ function dependencies(aggregateRows) {
     return {
         prisma, requireAdmin: async () => ({ authorized: true }), directory: async () => ({ users: { getCount: async () => 14 } }),
         analyticsSince: value => value === '7d' ? new Date('2026-09-25T00:00:00Z') : value === 'today' ? new Date('2026-10-01T00:00:00Z') : null,
-        buildEventInventory: () => ({ total: 0, upcoming: 0, quarantined: 0 }),
+        inventorySnapshot,
         PUBLISHED_EVENTS_WHERE: { source: { not: { contains: 'Quarentena' } } },
     };
 }
@@ -30,7 +31,7 @@ function dependencies(aggregateRows) {
 test('all quality counts retain the published-only filter alongside non-empty fields',async()=>{
     const deps=dependencies([]),clauses=[];
     deps.PUBLISHED_EVENTS_WHERE={NOT:{source:{contains:'Quarentena'}}};
-    deps.prisma.$transaction=async callback=>callback({event:{groupBy:async()=>[],count:async({where})=>{clauses.push(where);return 0;}}});
+    deps.prisma.$transaction=async callback=>callback({$queryRaw:async()=>[{version:'1'}],systemLog:{findUnique:async()=>null},event:{groupBy:async()=>[],count:async({where})=>{clauses.push(where);return 0;}}});
     const api=await loadStats(deps);assert.equal((await api.GET(new Request('https://site.test/api/admin/stats'))).status,200);
     const excludes=value=>Boolean(value?.NOT?.source?.contains==='Quarentena'||value?.AND?.some(excludes));
     assert.equal(clauses.length,4);for(const where of clauses)assert.ok(excludes(where),'quarantine must remain excluded');

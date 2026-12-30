@@ -21,6 +21,7 @@ on:
           - stopandgo
           - facts
           - indexnow
+          - catalogue
 
 permissions:
   contents: read
@@ -54,7 +55,7 @@ jobs:
         id: venue_tests
         run: node --test tests/published-venue.test.mjs tests/seo-publication.test.mjs tests/edition-references.test.mjs
       - name: Executar recolha
-        if: inputs.scope != 'facts' && inputs.scope != 'indexnow'
+        if: inputs.scope != 'facts' && inputs.scope != 'indexnow' && inputs.scope != 'catalogue'
         env:
           SCRAPER_SCOPE: ${{ inputs.scope || (github.event.schedule == '10 5 1 * *' && 'organizers' || github.event.schedule == '10 1 * * 0-2,4-6' && 'stopandgo' || 'weekly') }}
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
@@ -69,7 +70,13 @@ jobs:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-race-facts.mjs
       - name: Medir cobertura e notificar o IndexNow
-        if: ${{ !cancelled() && steps.venue_tests.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.venue_tests.outcome == 'success' && inputs.scope != 'catalogue' }}
         env:
           SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
         run: node maintenance/run-indexnow.mjs
+      - name: Publicar e verificar o catálogo estático
+        if: ${{ !cancelled() && steps.venue_tests.outcome == 'success' }}
+        env:
+          REBUILD: ${{ inputs.scope == 'catalogue' }}
+          SCRAPER_DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
+        run: node maintenance/publish-download.mjs

@@ -13,6 +13,7 @@ import {formatEventLocation} from '../utils/eventLocation';
 import {formatCalendarDateRange,formatEventTitle} from '../utils/calendarPresentation';
 import {raceCover} from '../utils/raceCover';
 import {lisbonWallClock} from '../utils/planning';
+import {freeDates} from '../utils/season';
 import {eventCents,fuelCents,reviewDue,activeRace,seasonRows,weekPlan,seasonSummary,gapDays,overlaps,monthSundays,inMonth,plusDays} from '../utils/season';
 import {roles,fields,amounts,cleanPlan} from '../utils/participationPlan';
 import {activeFacts} from '../utils/raceFacts';
@@ -115,7 +116,45 @@ function ParticipationForm({row,collection,save,busy,today,lang,tr,my,review}){
     </>;
 }
 
-export default function SeasonPlanner({events,collection,today,view,setView,editId,setEditId,loading,error,offline,retry}){
+function FreeDates({catalogue,rows,collection,today,month,lang,tr}){
+    const [expanded,setExpanded]=useState(false);
+    const [pending,setPending]=useState(null);
+    const [notice,setNotice]=useState('');
+    const suggestions=useMemo(()=>freeDates(catalogue,rows,collection.weekends,today,month,getEventDiscipline),
+        [catalogue,rows,collection.weekends,today,month]);
+    async function add(event){
+        if(pending)return;
+        setPending(event.id);
+        try{await collection.setStatus(event,'interested');setNotice(formatEventTitle(event.title)+' · '+myEventsText(lang,'interested'));}
+        catch{setNotice(tr('failed'));}
+        finally{setPending(null);}
+    }
+    if(!suggestions.length&&!notice)return null;
+    return <section className={styles.suggestions}>
+        <div className={styles.between}><h2>{tr('freeDates')}</h2><small>{month?nameOfMonth(month,lang):tr('sixWeeks')}</small></div>
+        {notice&&<small role="status">{notice}</small>}
+        {!!suggestions.length&&<div className={styles.box}>
+            {suggestions.slice(0,expanded?suggestions.length:3).map(row=><div key={row.event.id} className={styles.row}>
+                <Link prefetch={false} href={eventPath(row.event)} className={styles.body}
+                    onClick={()=>writeStored('cycling_calendar_return',location.pathname+location.search)}>
+                    <small>{detailDate(row,lang)}</small>
+                    <strong>{title(row)}</strong>
+                    <small>{place(row,lang)}</small>
+                    <TripHint event={row.event} language={lang}/>
+                </Link>
+                <button type="button" className={styles.addSuggestion} disabled={!!pending||!collection.canEdit}
+                    aria-label={tr('suggestSave')+' '+title(row)} onClick={()=>add(row.event)}>
+                    {pending===row.event.id?'…':tr('suggestSave')}
+                </button>
+            </div>)}
+        </div>}
+        {suggestions.length>3&&<button type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+            {expanded?tr('showLess'):tr('more')+' (+'+(suggestions.length-3)+')'}
+        </button>}
+    </section>;
+}
+
+export default function SeasonPlanner({events,catalogue=[],collection,today,view,setView,editId,setEditId,loading,error,offline,retry}){
     const {language:lang,t}=useTranslation();
     const tr=(key,n)=>seasonText(lang,key,n),my=key=>myEventsText(lang,key);
     const [selected,setSelected]=useState('');
@@ -277,6 +316,8 @@ export default function SeasonPlanner({events,collection,today,view,setView,edit
                     <small>{tr('byStart')}{rows.some(r=>r.key.startsWith(year)&&r.plan.travelCost==null&&fuelCents(r.plan)!==null)&&' ≈ '+tr('fuel')}</small>
                 </section>}
             </>}
+            {view!=='list'&&!error&&!collection.error&&!offline&&<FreeDates key={view==='season'?month:view}
+                month={view==='season'?month:null} {...{catalogue,rows,collection,today,lang,tr}}/>}
             </>)}
         {ready&&(editRow||dialog)&&<Sheet label={modalTitle} dismiss={()=>{if(!busy)close();}}>
             <div className={styles.dialog}>

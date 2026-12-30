@@ -1,3 +1,4 @@
+import {editionData} from '../../../lib/initialAccount.js';
 import { auth, directory } from '@/app/lib/sessionServer';
 import { prisma } from '@/app/lib/db';
 import { Prisma } from '@prisma/client';
@@ -12,9 +13,8 @@ export async function GET() {
     if (!userId) return response({ error: 'Unauthorized' }, 401);
     try {
         const client = await directory();
-        const [user, row, events] = await Promise.all([client.users.getUser(userId),
-            prisma.favoriteEditionPreference.findUnique({ where: { userId } }), getPublicCalendarEvents()]);
-        return response(favoriteEditionSettings(row, events, user));
+        const user=await client.users.getUser(userId);
+        return response(await editionData(prisma,user,getPublicCalendarEvents));
     } catch { return response({ error: 'Edition preferences unavailable' }, 503); }
 }
 export async function PUT(request) {

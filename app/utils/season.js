@@ -16,6 +16,36 @@ export function monthSundays(month){
 }
 export const onWeekend=(row,sunday)=>Boolean(row.start && row.start<=sunday && row.end>=plusDays(sunday,-1));
 
+// Keep a weekend together even across a month boundary. A multi-day suggestion
+// must fit in full, including the days outside the displayed period.
+export function freeDates(catalogue,rows,weekends,today,month,discipline){
+    const saved=new Set(rows.flatMap(r=>[r.event.id,...(r.event._allIds||[])]));
+    const interests=new Set(rows.filter(r=>!r.cancelled).map(r=>discipline(r.event)).filter(Boolean));
+    const occupied=rows.filter(r=>r.start&&!r.cancelled).map(r=>[r.start,r.end]);
+    for(const sunday of weekends)occupied.push([plusDays(sunday,-1),sunday]);
+    const from=month?month+'-01':today;
+    const until=month?monthEnd(month):plusDays(today,41);
+    if(until<today)return [];
+    const choices=[];
+    for(const event of catalogue){
+        if(event.sortDate&&String(event.sortDate).slice(0,4)<today.slice(0,4))continue;
+        if(saved.has(event.id)||event._allIds?.some(id=>saved.has(id))||isCancelled(event))continue;
+        const {start,end}=eventDateDisplay(event);
+        if(!start||!end||start<today||start<from||start>until)continue;
+        const left=new Date(start).getUTCDay()===0?plusDays(start,-1):start;
+        const right=new Date(end).getUTCDay()===6?plusDays(end,1):end;
+        if(occupied.some(([a,b])=>left<=b&&right>=a))continue;
+        choices.push({event,start,end,left,match:interests.has(discipline(event))});
+    }
+    choices.sort((a,b)=>a.left.localeCompare(b.left)||Number(b.match)-Number(a.match)||a.start.localeCompare(b.start));
+    const dates=new Set(),first=[],rest=[];
+    for(const row of choices){
+        (dates.has(row.left)?rest:first).push(row);
+        dates.add(row.left);
+    }
+    return [...first,...rest];
+}
+
 export function seasonRows(events,collection) {
     return events.map(event=>{
         const date=eventDateDisplay(event),saved=collection.planFor(event);

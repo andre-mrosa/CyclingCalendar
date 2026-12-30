@@ -4,13 +4,17 @@ import { logError } from '@/app/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
     const adminCheck = await requireAdmin();
     if (!adminCheck.authorized) {
         return Response.json({ success: false, error: adminCheck.error }, { status: adminCheck.status });
     }
 
     try {
+        if(new URL(request.url).searchParams.get('count')==='1'){
+            const count=await prisma.accountDeletionRequest.count({where:{status:'PENDING'}});
+            return Response.json({success:true,notifications:{deletionRequests:{count}}},{headers:{'Cache-Control':'private, no-store'}});
+        }
         const oneDayAgo = new Date();
         oneDayAgo.setHours(oneDayAgo.getHours() - 24);
 

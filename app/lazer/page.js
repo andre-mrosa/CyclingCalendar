@@ -1,7 +1,7 @@
 import LazerClient from './LazerClient';
 import { getPublicSeason } from '../lib/getPublicCalendarEvents';
 
-export const revalidate = 300;
+export const revalidate = 1800;
 
 export default async function LazerPage() {
     const {events,availableYears} = await getPublicSeason();

@@ -13,7 +13,7 @@ import { PUBLIC_PAGES } from './seo.js';
 const key = name => 'operational-catalogue-v1-' + name;
 // Invalidate earlier projections without reviewed edition references.
 const stamp = (name, version) => 'public-links-v5:' + name + ':' + version;
-async function revision(db) {
+export async function revision(db) {
     // PostgreSQL row versions include edits, removals and quarantine transitions,
     // even for an administrative edit that doesn't update the timestamp.
     const [row] = await db.$queryRaw`SELECT md5(string_agg("id" || ':' || xmin::text, ',' ORDER BY "id")) AS version FROM "Event"`;
@@ -52,10 +52,9 @@ export async function publishCatalogue(db) {
             details:gzipSync(JSON.stringify(value)).toString('base64')};
         return db.systemLog.upsert({where:{id},create:{id,...row},update:row});
     });
-    // The GitHub publisher cannot directly purge Next's cache. Coalesce publications
-    // until the next normal version check. No external purge token or new cron.
+    // The final GitHub step coalesces all publications into one CDN refresh.
     const id = key('pending-refresh');
-    const pending = {source:'SYSTEM',level:'INFO',message:stamp('events',version),createdAt:new Date()};
+    const pending = {source:'SYSTEM',level:'INFO',message:stamp('events',version),details:null,createdAt:new Date()};
     writes.push(db.systemLog.upsert({where:{id},create:{id,...pending},update:pending}));
     if (version !== await revision(db)) throw Error('Catálogo alterado durante a publicação');
     await db.$transaction(writes);

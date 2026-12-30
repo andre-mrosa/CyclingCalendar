@@ -24,6 +24,7 @@ import { calendarResults, nextPersonalEvent, publishedLocationOptions } from '..
 import CalendarLoading from './CalendarLoading';
 import { saveOfflineCatalogue } from '../utils/offlineSnapshot';
 import {calendarMilestones,filterCalendarMilestones,milestoneText,milestoneLabel,milestoneCount} from '../utils/calendarMilestones';
+import {catalogue,publicRows} from '../utils/browserCatalogue';
 import { fetchJsonDeadline } from '../utils/fetchJsonDeadline';
 import { personalCalendarMonth, matchesPersonalFilter } from '../utils/personalCollection';
 import FavoriteEditionControls from './FavoriteEditionControls';
@@ -180,21 +181,25 @@ export default function CalendarView({
     const eventsUrl = `/api/events?view=trust-v1&years=${requestedYears}&sources=${effectiveSources.join(',')}`;
     const initialSourceEvents = useMemo(() => selectCalendarSources(initialEvents, effectiveSources), [initialEvents, effectiveSources]);
     const eventsCacheKey = `cycling_calendar_minimal_v5_${requestedYears}_${forceAmbito || 'Todos'}_${[...effectiveSources].sort().join(',')}`;
-    const syncVersion = useRef(null);
+    const [optionsLoaded,setOptionsLoaded]=useState(false);
+    const loadEvents=async(force=false)=>{
+        try{return publicRows(await catalogue.read(force),requestedYears,effectiveSources);}
+        catch{return fetcher(eventsUrl);}
+    };
     const { data: fetchedEvents, error, isLoading: loading, mutate } = useSWR(
         effectiveSources.length ? [eventsUrl, forceAmbito || 'Todos'] : null,
-        ([url]) => fetcher(url + (syncVersion.current ? '&sync=' + encodeURIComponent(syncVersion.current) : '')),
+        () => loadEvents(),
         {
             fallbackData: includeArchive ? undefined : initialSourceEvents,
-            revalidateOnMount: !!includeArchive || !initialSourceEvents,
+            revalidateOnMount: true,
             revalidateOnFocus: false, // The lightweight sync check refreshes only changed data.
-            revalidateIfStale: !!includeArchive,
+            revalidateIfStale: true,
             dedupingInterval: 120000 // Cache for 2 minutes in memory
         }
     );
 
     useEffect(() => {
-        const refresh = event => { syncVersion.current = event.detail; mutate().catch(() => {}); };
+        const refresh = event => { if(catalogue.expect(event.detail))mutate().catch(()=>{}); };
         window.addEventListener('calendar-data-updated', refresh);
         return () => window.removeEventListener('calendar-data-updated', refresh);
     }, [mutate]);
@@ -555,9 +560,9 @@ export default function CalendarView({
     const previewCollection = Planner ? {...collection,editParticipation} : collection;
     return (
         <div className={layout.page}>
-            {Planner && <Planner key={collection.accountId||'guest'} events={allPersonalEvents} collection={collection}
+            {Planner && <Planner key={collection.accountId||'guest'} events={allPersonalEvents} catalogue={events} collection={collection}
                 today={today} view={planView} setView={setPlanView} editId={editId} setEditId={setEditId}
-                loading={isInitialLoading||!urlReady} error={error} offline={isOffline} retry={()=>mutate()} />}
+                loading={isInitialLoading||!urlReady} error={error} offline={isOffline} retry={()=>mutate(loadEvents(true),{revalidate:false}).catch(()=>{})} />}
             {!useList && <FavoriteChanges events={events} favorites={favorites} ready={Array.isArray(fetchedEvents) && !error && !isOffline} onSelect={setSelectedEvent} />}
             {useList && <>
             <header className={Planner ? layout.savedTools : layout.top}>
@@ -812,7 +817,7 @@ export default function CalendarView({
                         <h3>{t('error_occurred')}</h3>
                         <p>{t('events_load_error')}</p>
                         <button
-                            onClick={() => mutate()}
+                            onClick={() => mutate(loadEvents(true),{revalidate:false}).catch(()=>{})}
                             className={styles.primaryButton}
                         >
                             {t('btn_try_again')}
@@ -902,9 +907,9 @@ export default function CalendarView({
             </div>
             </>}
             {personal && <>
-                <details className={styles.personalOptions}><summary>{trPersonal('options')}</summary>
-                    <FavoriteEditionControls preferences={editionPreferences} isSignedIn={isSignedIn} />
-                    <FavoriteChangeControls /><FavoriteSubscription />
+                <details className={styles.personalOptions} onToggle={e=>{if(e.currentTarget.open)setOptionsLoaded(true);}}><summary>{trPersonal('options')}</summary>
+                    {optionsLoaded&&<><FavoriteEditionControls preferences={editionPreferences} isSignedIn={isSignedIn} />
+                    <FavoriteChangeControls /><FavoriteSubscription /></>}
                     {isSignedIn&&<RegistrationReminderSettings />}
                     {!isInitialLoading && scopedEvents.length > 0 && <AgendaOverview events={scopedEvents.filter(event=>collection.planFor(event)?.role!=='backup')} onSelect={event=>{setPlanView('list');setSelectedEvent(event);}} />}
                 </details></>}
