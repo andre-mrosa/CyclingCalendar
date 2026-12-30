@@ -2,6 +2,7 @@ const copy={
  updated:['Última atualização: 2 de novembro de 2026','Last updated: 2 November 2026','Última actualización: 2 de noviembre de 2026','Dernière mise à jour : 2 novembre 2026'],
  synced:['Pesquisas sincronizadas na tua conta (até 20).','Searches synced to your account (up to 20).','Búsquedas sincronizadas en tu cuenta (hasta 20).','Recherches synchronisées dans votre compte (20 maximum).'],
  syncError:['Não foi possível sincronizar. As cópias neste navegador foram preservadas. Confirma a ligação e o limite de 20 pesquisas na conta.','Could not sync. Browser copies were preserved. Check your connection and the 20-search account limit.','No se pudo sincronizar. Se conservaron las copias del navegador. Revisa la conexión y el límite de 20 búsquedas.','Synchronisation impossible. Les copies du navigateur sont conservées. Vérifiez la connexion et la limite de 20 recherches.'],
+ googleSync:['A sincronizar o Google Calendar…','Syncing Google Calendar…','Sincronizando Google Calendar…','Synchronisation de Google Calendar…'],
  syncing:['A sincronizar com a conta…','Syncing with your account…','Sincronizando con tu cuenta…','Synchronisation du compte…'],
  personal:['O meu estado nesta prova','My status for this event','Mi estado en esta prueba','Mon statut pour cette épreuve'],
  none:['Sem estado','No status','Sin estado','Aucun statut'],

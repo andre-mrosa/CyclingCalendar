@@ -1,3 +1,4 @@
+import { platformEventUrl } from '../lib/publicEvent.js';
 import { eventDateDisplay } from './eventDateDisplay.js';
 import { eventsInPeriod } from './calendarPresentation.js';
 import { cleanLocation } from './eventLocation.js';
@@ -43,6 +44,8 @@ export function withCalendarAliases(event, catalogue) {
     if (!edition?._allIds?.length) return event;
     const dates = edition.date && edition.sortDate ? { date:edition.date, sortDate:edition.sortDate } : {};
     const result={ ...event, ...dates, _allIds: [...new Set([event.id, ...edition._allIds])] };
+    const platform = platformEventUrl(edition.link);
+    if (platform) result.link = platform;
     if(edition.raceFacts&&edition.raceFacts.day===eventDateDisplay(result).start&&
         (!result.raceFacts||Date.parse(edition.raceFacts.checkedAt)>Date.parse(result.raceFacts.checkedAt))){
         result.raceFacts=edition.raceFacts;

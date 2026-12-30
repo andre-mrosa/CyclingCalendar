@@ -12,9 +12,21 @@ if (process.argv.length !== 3 || !['weekly', 'fpc', 'organizers', 'stopandgo'].i
 } else {
     // Load Prisma only after setting the dedicated connection.
     process.env.POSTGRES_PRISMA_URL = scraperDatabase;
-    try {
+    const { stopAndGoSchedule, stopAndGoGate } = await import('../app/lib/scrapers/stopandgoSchedule.js');
+    let schedule;
+    async function collect() {
+        if (scope === 'stopandgo') {
+            const { prisma } = await import('../app/lib/db.js');
+            schedule = await stopAndGoSchedule(prisma, process.env.RECOVERY_ONLY === 'true');
+            if (schedule.skip) {
+                const message = 'Stop and Go ignorada · ' + schedule.reason + '. Sem pedidos à fonte.';
+                console.log(message);
+                if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, message + '\n');
+                return false;
+            }
+        }
         const { runScraperJob } = await import('../app/lib/scrapers/runScraperJob.js');
-        const result = await runScraperJob(scope);
+        const result = await runScraperJob(scope, {retryWaitBudgetMs: 10 * 60000});
         console.log(JSON.stringify(result));
         const runs = [result.initial, ...result.retries];
         const recovered = result.retries.length > 0 && runs.at(-1).success && !result.retryAt &&
@@ -32,6 +44,10 @@ if (process.argv.length !== 3 || !['weekly', 'fpc', 'organizers', 'stopandgo'].i
                 lines.push(`  - ${stage}${status}${cooldown}`);
             }
             for (const item of run.coverage) {
+                if (item.skippedUntil) {
+                    lines.push('  - Stop and Go ignorada até ' + item.skippedUntil);
+                    continue;
+                }
                 lines.push(`  - ${item.stage} · ${item.discovered ?? '—'} candidatas · ${item.saved ?? '—'} guardadas · ${item.deferred || 0} adiadas · ${item.cached || 0} em cache`);
                 if (item.created != null) {
                     lines.push('    - ' + (item.dateRevisions || 0) + ' datas revistas · ' + (item.unclassified || 0) + ' sem modalidade confirmada');
@@ -44,20 +60,33 @@ if (process.argv.length !== 3 || !['weekly', 'fpc', 'organizers', 'stopandgo'].i
         if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
         console.log(summary);
         if (deferred || partial) console.log('::warning::' + outcome + '. Consultar o resumo por fonte.');
-        if (scope !== 'stopandgo' || runs.some(run => run.coverage.some(item => item.saved > 0))) {
+        const publish = scope !== 'stopandgo' || runs.some(run => run.coverage.some(item => item.saved > 0));
+        if (publish) {
             const { publishCatalogue } = await import('../app/lib/publicCatalogue.js');
             const { prisma } = await import('../app/lib/db.js');
             console.log('Catálogo público', await publishCatalogue(prisma));
         }
         if (partial) process.exitCode = 1;
+        return publish;
+    }
+    try {
+        const publish = await collect();
+        if (!publish && process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, 'unchanged=true\n');
     } catch (error) {
         console.error('A recolha falhou:', error.code || error.name);
         process.exitCode = 1;
     } finally {
         const { prisma, pool } = await import('../app/lib/db.js').catch(() => ({}));
         try {
-            await prisma?.$disconnect();
+            if (prisma && process.env.GITHUB_OUTPUT && ['weekly','stopandgo'].includes(scope)) {
+                const gate = schedule?.skip ? null : await stopAndGoGate(prisma);
+                const wake = schedule?.skip ? schedule.wake : gate?.until || 0;
+                // Even a new refusal that ends the job as partial must leave a timer.
+                await appendFile(process.env.GITHUB_OUTPUT, 'wake=' + wake + '\n');
+                await appendFile('stopandgo-wake.txt', String(wake) + '\n');
+            }
         } finally {
+            await prisma?.$disconnect();
             await pool?.end();
         }
     }

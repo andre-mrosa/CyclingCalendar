@@ -1,8 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPreferredEventLink, isFpcUrl, originalEventUrl, toPublicEvent } from '../app/lib/publicEvent.js';
+import { withCalendarAliases } from '../app/utils/calendarInterface.js';
+import { buildIcsContent, generateGoogleCalendarUrl } from '../app/utils/calendarExport.js';
+import { platformEventUrl, evidenceUrl, getPreferredEventLink, isFpcUrl, originalEventUrl, toPublicEvent } from '../app/lib/publicEvent.js';
 import { mergeEventRecords, saveOrMergeEvent } from '../app/lib/merging/eventMerger.js';
 import { mergeEvents } from '../app/utils/mergeEvents.js';
+
+test('FPC remains listed and exports point to its internal detail until a platform lists it', () => {
+    const event = toPublicEvent({id:'fpc', title:'Passeio', date:'15 JUN 2027', sortDate:'2027-06-15',
+        source:'FPC', link:'https://www.fpciclismo.pt/calendario'});
+    assert.equal(event.source, 'FPC');
+    assert.equal(platformEventUrl(event.link), null);
+    assert.equal(evidenceUrl(event.link), null);
+    for (const text of [buildIcsContent(event), new URL(generateGoogleCalendarUrl(event)).searchParams.get('details')]) {
+        assert.ok(text.includes('https://www.cyclingcalendar.pt/provas/passeio~ZnBj'));
+        assert.doesNotMatch(text, /fpciclismo/);
+    }
+});
+
+test('public actions require an event page on a recognized platform', () => {
+    for (const url of ['https://stopandgo.net/', 'https://stopandgo.net/events', 'https://stopandgo.net/events/race/rules',
+        'https://login.stopandgo.net/sign-in', 'https://fpciclismo.pt/prova-inscrever/test', 'https://otherstopandgo.net/events/a',
+        'https://club.pt/eventos/10', 'https://lap2go.com/pt/home', 'https://apedalar.pt/eventos/info',
+        'https://inscricoes.cabreirasolutions.com/?evento=', 'https://www.cabreirasolutions.com/', 'javascript:alert(1)']) {
+        assert.equal(platformEventUrl(url), null, url);
+    }
+    for (const url of ['https://stopandgo.net/events/raid', 'https://www.apedalar.pt/eventos/info/123',
+        'https://apedalar.com/eventos/123/info', 'https://cabreirasolutions.com/evento/raid/',
+        'https://inscricoes.cabreirasolutions.com/?evento=abc', 'https://classificacoes.net/modalidades/ciclismo/raid',
+        'https://recordepessoal.pt/evento/raid', 'https://www.classificacoes.net/modalidades/btt/raid/543',
+        'https://lap2go.com/pt/event/raid-2027', 'https://www.bttmanager.com/Eventos/raid/1/Intro']) assert.equal(platformEventUrl(url), url);
+});
+
+test('merged edition upgrades old FPC bookmarks without changing their identity', () => {
+    const platform = 'https://stopandgo.net/events/raid';
+    const old = {id:'fpc', title:'Raid', link:'https://www.fpciclismo.pt/calendario'};
+    const link = getPreferredEventLink('https://club.pt/', [old.link, 'https://stopandgo.net/', platform]);
+    assert.equal(link, platform);
+    const catalogue = [{id:'sg', _allIds:['sg', old.id], link}];
+    const detail = withCalendarAliases(old, catalogue);
+    assert.equal(detail.id, old.id);
+    assert.equal(detail.link, platform);
+    assert.equal(withCalendarAliases({...old,id:'other'}, catalogue).link, old.link);
+});
 
 test('isFpcUrl identifies FPC domain and subdomains correctly', () => {
     assert.equal(isFpcUrl('https://www.fpciclismo.pt/calendario'), true);

@@ -35,6 +35,7 @@ export function editionIdentity(event) {
 export function editionMatches(events, seedIds, excludedKeys = []) {
     const seeds = new Set(safeFavoriteIds(seedIds));
     const excluded = new Set(safeFavoriteIds(excludedKeys));
+    if (!seeds.size) return [];
     const groups = new Map();
     const seedYears = new Map();
     for (const event of events || []) {
@@ -96,6 +97,7 @@ export function planEditionNotifications(events, manualIds, excludedKeys, previo
 }
 export function effectiveEditionIds(events, manualIds, excludedKeys, previous, follow) {
     const state = follow ? planFavoriteEditions(events, manualIds, excludedKeys, previous).state : editionState(previous);
+    if (!state.addedIds.length || !excludedKeys?.length) return state.addedIds;
     const excluded = new Set(safeFavoriteIds(excludedKeys));
     const byId = new Map((events || []).flatMap(event => [event.id, ...(event._allIds || [])].map(id => [id, event])));
     return state.addedIds.filter(id => !excluded.has(editionIdentity(byId.get(id))?.key));

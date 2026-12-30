@@ -3,7 +3,7 @@
 import CalendarView from '../components/CalendarView';
 import { useTranslation } from '../i18n/useTranslation';
 
-export default function NacionaisClient({ initialEvents, archiveYears }) {
+export default function NacionaisClient({ initialEvents, initialIndex, archiveYears }) {
     const { t } = useTranslation();
     return (
         <CalendarView 
@@ -11,7 +11,7 @@ export default function NacionaisClient({ initialEvents, archiveYears }) {
             pageSubtitle={t('page_nationals_subtitle')}
             forceAmbito="Campeonato Nacional"
             activeFilters={['search', 'year', 'month', 'escalao', 'distrito', 'modalidade']}
-            initialEvents={initialEvents} archiveYears={archiveYears}
+            initialEvents={initialEvents} initialIndex={initialIndex} archiveYears={archiveYears}
         />
     );
 }

@@ -3,7 +3,7 @@
 import CalendarView from '../components/CalendarView';
 import { useTranslation } from '../i18n/useTranslation';
 
-export default function TacasClient({ initialEvents, archiveYears }) {
+export default function TacasClient({ initialEvents, initialIndex, archiveYears }) {
     const { t } = useTranslation();
     return (
         <CalendarView 
@@ -11,7 +11,7 @@ export default function TacasClient({ initialEvents, archiveYears }) {
             pageSubtitle={t('page_cups_subtitle')}
             forceAmbito="Taça de Portugal"
             activeFilters={['search', 'year', 'month', 'escalao', 'distrito', 'modalidade']}
-            initialEvents={initialEvents} archiveYears={archiveYears}
+            initialEvents={initialEvents} initialIndex={initialIndex} archiveYears={archiveYears}
         />
     );
 }

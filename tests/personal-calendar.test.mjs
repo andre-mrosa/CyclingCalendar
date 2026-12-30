@@ -60,9 +60,11 @@ test('cancellation requires an explicit title and disappearance of that word doe
  const again=planFavoriteChanges([{...changed,lastVerifiedAt:'2026-11-03T00:00:00Z'}],cancel.state);assert.equal(again.notices.length,0);
  assert.equal(planFavoriteChanges([{...cancelled,lastVerifiedAt:'2026-11-04T00:00:00Z'}],again.state).notices.length,0);
 });
-test('change emails contain before/after, source and management in four languages',()=>{
+test('change emails link to the edition and only include an external link for a platform',()=>{
  const notices=planFavoriteChanges([changed],planFavoriteChanges([race]).state).notices;
- for(const language of ['pt','en','es','fr']){const mail=favoriteChangeEmail(notices,language);assert.match(mail.text,/15\/11\/2026 → 22\/11\/2026/);assert.match(mail.text,/fpciclismo.pt/);assert.match(mail.text,/cyclingcalendar.pt\/favoritos/);assert.ok(mail.subject);}
+ for(const language of ['pt','en','es','fr']){const mail=favoriteChangeEmail(notices,language);assert.match(mail.text,/15\/11\/2026 → 22\/11\/2026/);assert.doesNotMatch(mail.text,/fpciclismo.pt/);assert.match(mail.text,/cyclingcalendar.pt\/provas\//);assert.match(mail.text,/cyclingcalendar.pt\/favoritos/);assert.ok(mail.subject);}
+ const platform='https://stopandgo.net/events/prova';
+ assert.ok(favoriteChangeEmail([{...notices[0],sourceUrl:platform}]).text.includes(platform));
 });
 function fixture(){
  const row={userId:'user_a',enabled:true,revision:1,state:planFavoriteChanges([race]).state,pending:null,language:'pt'};

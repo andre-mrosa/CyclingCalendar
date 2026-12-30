@@ -44,7 +44,7 @@ function entityId(message) {
 
 function applySnapshot(target, snapshot) {
     if (!target || !snapshot || typeof snapshot !== 'object') return;
-    if (['idle', 'running', 'done', 'error'].includes(snapshot.status)) target.status = snapshot.status;
+    if (['idle', 'running', 'done', 'skipped', 'error'].includes(snapshot.status)) target.status = snapshot.status;
     if (Object.hasOwn(snapshot, 'count')) target.count = validCount(snapshot.count);
     if (typeof snapshot.duration === 'string') target.duration = snapshot.duration;
     if (typeof snapshot.message === 'string') target.message = snapshot.message;

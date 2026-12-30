@@ -4,7 +4,7 @@ import {eventDateDisplay} from '../utils/eventDateDisplay.js';
 import {isCancelled,lisbonWallClock} from '../utils/planning.js';
 import {safeFavoriteIds,effectiveEditionIds} from '../utils/favoriteEditions.js';
 import {eventPath} from './eventDiscovery.js';
-import {originalEventUrl} from './publicEvent.js';
+import {originalEventUrl,platformEventUrl} from './publicEvent.js';
 import {verifiedEmail} from '../utils/favoriteAlerts.js';
 import {monthlyRegistration} from '../utils/partialDates.js';
 const registrationValue=value=>value&&Number.isFinite(new Date(value).getTime())?new Date(value).toISOString():null;
@@ -46,7 +46,11 @@ export function favoriteChangeEmail(notices,language='pt'){
     const w=words||['Changes to your favorite events','Date','Location','Cancellation','Scheduled','Cancelled','Manage or disable','Confirm details at the source.'];
     const registrationLabels={pt:['Abertura de inscrições','Fecho de inscrições','Por confirmar'],en:['Registration opening','Registration deadline','Unconfirmed'],es:['Apertura de inscripciones','Cierre de inscripciones','Por confirmar'],fr:['Ouverture des inscriptions','Clôture des inscriptions','À confirmer']}[language]||['Registration opening','Registration deadline','Unconfirmed'];
     const format=(field,value)=>field==='cancelled'?(value?w[5]:w[4]):!value?registrationLabels[2]:field.startsWith('registration')?(/^20\d{2}-\d{2}$/.test(value)?value.slice(5)+'/'+value.slice(0,4)+' · '+registrationLabels[2]:value.slice(0,10).split('-').reverse().join('/')+(value.slice(11,16)!=='00:00'?' '+value.slice(11,16)+' (Europe/Lisbon)':'')):field==='date'?value.split('/').map(day=>day.split('-').reverse().join('/')).filter((v,i,a)=>!i||v!==a[0]).join(' – '):value;
-    return {subject:w[0],text:notices.map(n=>`${n.title}\n`+n.changes.map(c=>`${c.field==='registrationOpensAt'?registrationLabels[0]:c.field==='registrationClosesAt'?registrationLabels[1]:w[{date:1,location:2,cancelled:3}[c.field]]}: ${format(c.field,c.before)} → ${format(c.field,c.after)}`).join('\n')+`\nhttps://www.cyclingcalendar.pt${n.path}\n${n.sourceUrl}`).join('\n\n')+`\n\n${w[7]}\n${w[6]}: https://www.cyclingcalendar.pt/favoritos`};
+    const sourceLine = value => {
+        const url = platformEventUrl(value);
+        return url ? '\n' + url : '';
+    };
+    return {subject:w[0],text:notices.map(n=>`${n.title}\n`+n.changes.map(c=>`${c.field==='registrationOpensAt'?registrationLabels[0]:c.field==='registrationClosesAt'?registrationLabels[1]:w[{date:1,location:2,cancelled:3}[c.field]]}: ${format(c.field,c.before)} → ${format(c.field,c.after)}`).join('\n')+`\nhttps://www.cyclingcalendar.pt${n.path}${sourceLine(n.sourceUrl)}`).join('\n\n')+`\n\n${w[7]}\n${w[6]}: https://www.cyclingcalendar.pt/favoritos`};
 }
 export async function deliverFavoriteChanges({db,users,events,row,send,jsonNull,now=new Date()}){
     const leaseUntil=new Date(now.getTime()+10*60000);

@@ -1,3 +1,4 @@
+import {evidenceUrl} from '../lib/publicEvent';
 import {Mountain,Route,Ticket,X} from 'lucide-react';
 import {activeFacts} from '../utils/raceFacts';
 import {raceText} from '../i18n/raceFactsCopy';
@@ -35,7 +36,7 @@ export function RaceFacts({event,today,language,detail=false}){
         {next&&<p>{tr('next')} · {date(next.from,language)} · {money(next.cents,language)}</p>}
         {(fee||next)&&<p>{tr('confirm')}</p>}
         <div className={styles.sources}>
-            {[source.sourceUrl,source.secondUrl].filter(Boolean).map(href=>{
+            {[source.sourceUrl,source.secondUrl].map(evidenceUrl).filter(Boolean).map(href=>{
                 const {hostname,pathname}=new URL(href);
                 const label=hostname==='bikeservice.pt'&&pathname.includes('/regulamento-')?tr('rules'):
                     hostname==='bikeservice.pt'&&pathname.includes('/inicial-')?tr('overview'):hostname;

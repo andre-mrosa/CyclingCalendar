@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { scrapeFPC } from './fpc.js';
 import { scrapeCabreira } from './cabreira.js';
+import { stopAndGoGate } from './stopandgoSchedule.js';
 import { scrapeStopAndGo } from './stopandgo.js';
 import { scrapeRecordePessoal } from './recordepessoal.js';
 import { scrapeApedalar } from './apedalar.js';
@@ -148,9 +149,21 @@ async function runPipeline(triggeredBy, options, invalidateCalendar) {
                 case 'cabreira':
                     await stage('cabreira', 'Cabreira', true, saveOptions => scrapeCabreira(null, saveOptions));
                     break;
-                case 'stopandgo':
-                    await stage('stopandgo', 'Stop and Go', true, saveOptions => scrapeStopAndGo({years,...saveOptions,progress:options.sourceContinuation,batchMode:options.batchMode}));
+                case 'stopandgo': {
+                    const gate = await stopAndGoGate(prisma);
+                    if (gate?.blocked) {
+                        const message = 'Stop and Go: etapa ignorada até ' + gate.retryAt;
+                        const skipped = {status:'skipped', message, retryAt:gate.retryAt, httpStatus:gate.status};
+                        stats.sources.stopandgo = skipped;
+                        await logInfo('SCRAPER', message, {event:'stage-complete',sourceId:'stopandgo',...skipped});
+                        break;
+                    }
+                    await stage('stopandgo', 'Stop and Go', true, saveOptions => scrapeStopAndGo({
+                        years,...saveOptions,progress:options.sourceContinuation,batchMode:options.batchMode,
+                        recovering:Boolean(gate)
+                    }));
                     break;
+                }
                 case 'recordepessoal':
                     await stage('recordepessoal', 'Recorde Pessoal', true, saveOptions => scrapeRecordePessoal({ years, ...saveOptions }));
                     break;

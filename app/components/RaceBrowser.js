@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AlertTriangle, ArrowUpRight, CalendarDays, Check, ChevronRight, MapPin, X } from 'lucide-react';
 import { raceCover } from '../utils/raceCover';
 import { eventPath } from '../lib/eventDiscovery';
-import { originalEventUrl } from '../lib/publicEvent';
+import { platformEventUrl } from '../lib/publicEvent';
 import { formatEventLocation } from '../utils/eventLocation';
 import { eventDateDisplay } from '../utils/eventDateDisplay';
 import { formatCalendarDateRange, formatEventTitle } from '../utils/calendarPresentation';
@@ -129,7 +129,7 @@ function Cover({ event, language, dismiss, close }) {
 export function RacePreview({ event, collection, today, rememberReturn, dismiss }) {
     const { language, t } = useTranslation();
     const tr = key => calendarText(language, key);
-    const source = originalEventUrl(event.link);
+    const source = platformEventUrl(event.link);
     const marked = collection.isMarked(event.id, 'event', event._allIds || []);
     const dates = raceDate(event, language, myEventsText(language, 'dayPending'));
     const scope = event.ambito && !/definir|^outro$/i.test(event.ambito) && translateAmbito(event.ambito, language);

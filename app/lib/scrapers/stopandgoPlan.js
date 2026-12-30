@@ -23,10 +23,10 @@ export async function stopAndGoHistory(db, years, now = Date.now()) {
     return {
         // Only a weekly run (or a missing/stale queue) needs discovery. A
         // completed queue is distinct from a queue that was never initialized.
-        resume(mode) {
+        resume(mode, recovering = false) {
             if (!mode) return null;
             if (used >= DAILY_PAGES) return { urls:[], deferred:pending || [], cached:[] };
-            if (mode === 'refresh' || !pending || !refreshed || now - refreshed >= 8 * DAY) return null;
+            if (recovering || mode === 'refresh' || !pending || !refreshed || now - refreshed >= 8 * DAY) return null;
             return { urls:pending.slice(0, DAILY_PAGES-used), deferred:pending.slice(DAILY_PAGES-used), cached:[] };
         },
         plan(urls, listed, limit = 90, mode) {

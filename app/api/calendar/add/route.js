@@ -1,6 +1,7 @@
 import { auth, directory } from '@/app/lib/sessionServer';
 import { NextResponse } from 'next/server';
 import { detectRaceDate } from '@/app/utils/detectRaceDate';
+import { eventDestination } from '@/app/utils/eventDestination';
 import { calendarEntry } from '@/app/utils/calendarEntries';
 import {monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote} from '@/app/utils/partialDates';
 import {registrationReminders,calendarIdentifiers,registrationCalendarDate} from '@/app/utils/registrationReminders';
@@ -146,12 +147,12 @@ export async function POST(req) {
             endDt.setUTCDate(endDt.getUTCDate() + 1);
 
             gEvent.summary = event.title;
-            gEvent.description = `Mais informações: ${event.link || 'App CyclingCalendar'}\n\nModalidade: ${event.tag || '-'}\nÂmbito: ${event.ambito || '-'}`;
+            gEvent.description = `Mais informações: ${eventDestination(event)}\n\nModalidade: ${event.tag || '-'}\nÂmbito: ${event.ambito || '-'}`;
             gEvent.location = (event.distrito && event.distrito !== 'A definir') ? event.distrito + ', Portugal' : 'Portugal';
             gEvent.start = { date: startDateStr };
             gEvent.end = { date: endDt.toISOString().split('T')[0] };
         } else if (type === 'reg_open' && event.registrationOpensAt) {
-            gEvent.description='Mais informações: '+(event.link||'https://www.cyclingcalendar.pt');
+            gEvent.description='Mais informações: '+eventDestination(event);
             gEvent.extendedProperties.private.registrationPrecision=monthlyRegistration(event)?'month':'day';
             gEvent.summary = (monthlyRegistration(event)?expectedOpeningLabel('pt'):'Abertura Inscrições')+': '+event.title;
             const opening=registrationCalendarDate(event,type);
@@ -159,7 +160,7 @@ export async function POST(req) {
             gEvent.end = { dateTime: new Date(opening.getTime() + 3600000).toISOString().slice(0,19), timeZone:'Europe/Lisbon' };
             gEvent.reminders=registrationReminders();
             if(monthlyRegistration(event)) {
-                gEvent.description=monthlyOpeningNote+'\n'+(event.link||'');
+                gEvent.description=monthlyOpeningNote+'\n'+eventDestination(event);
                 gEvent.extendedProperties.private.registrationPrecision='month';
                 gEvent.reminders=registrationReminders();
             }

@@ -51,6 +51,48 @@ export function originalEventUrl(value) {
     } catch { return null; }
 }
 
+// An import reference is not necessarily a destination for a cyclist.
+// Match event routes, never a federation calendar, a login or a platform index.
+function isPlatformPage(href) {
+    const url = new URL(href);
+    const host = url.hostname.replace(/^www\./, '');
+    const path = url.pathname.replace(/\/$/, '').toLowerCase();
+    const param = name => /^[\w-]+$/.test(url.searchParams.get(name) || '');
+    if (!path) {
+        return ['inscricoes.cabreirasolutions.com', 'registerandgo.net'].includes(host) && param('evento');
+    }
+    if (/\/(?:home|login|sign-in|calendar|calendario|index\.php|eventos|events|rules|conditions|contactos|inscricoes)$/.test(path)
+        && host !== 'sportchip.net') return false;
+    switch (host) {
+        case 'stopandgo.net': return /^\/events\/[\w-]+$/.test(path);
+        case 'cabreirasolutions.com': return /^\/(?:evento?|ngps)\/[\w-]+$/.test(path);
+        case 'apedalar.pt':
+        case 'apedalar.com': return /^\/eventos\/(?:info\/\d+|\d+\/info|(?!info$)[\w-]+)$/.test(path);
+        case 'recordepessoal.pt': return /^\/(?:evento|inscricao)\/[\w-]+$/.test(path);
+        case 'classificacoes.net': return /^\/modalidades\/[\w-]+\/[\w-]+(?:\/\d+)?$/.test(path);
+        case 'bttmanager.com': return /^\/eventos\/[\w-]+(?:\/\d+(?:\/intro)?)?$/.test(path);
+        case 'sportchip.net': return path === '/index.php' && param('pg') && param('id');
+        case 'queroir.pt':
+        case 'sinctime.com': return /^\/evento\/[\w-]+$/.test(path);
+        case 'bestmove.pt': return /^\/eventos\/[\w-]+$/.test(path);
+        case 'racingtime.pt': return /^\/[\w-]+$/.test(path) && param('p');
+        case 'lap2go.com': return /^\/(?:(?:pt|en)\/(?:event\/)?)?[\w-]+-[\w-]+$/.test(path);
+        case 'start2win.pt': return /^\/[\w-]+-\d{4}$/.test(path);
+        case 'bikeservice.pt': return /^\/inicial-[\w-]+$/.test(path);
+        default: return false;
+    }
+}
+
+export function platformEventUrl(value) {
+    const href = originalEventUrl(value);
+    return href && isPlatformPage(href) ? href : null;
+}
+
+export function evidenceUrl(value) {
+    const href = originalEventUrl(value);
+    return href && !isFpcUrl(href) ? href : null;
+}
+
 export function getPreferredEventLink(primaryLink, extraLinks) {
     const parse = (links) => {
         if (!links) return [];
@@ -91,6 +133,10 @@ export function getPreferredEventLink(primaryLink, extraLinks) {
 
     // Prefer non-FPC links because FPC events have almost no info compared to other sources
     const nonFpc = validUrls.filter(url => !isFpcUrl(url));
+    if (nonFpc.length > 1) {
+        const platform = nonFpc.find(isPlatformPage);
+        if (platform) return platform;
+    }
     if (nonFpc.length > 0) {
         const bestNonFpc = nonFpc.find(url => !/(?:registrations\/create|\/rules$|\/conditions$|\/download\/|\/print\/)/i.test(url));
         return bestNonFpc || nonFpc[0];

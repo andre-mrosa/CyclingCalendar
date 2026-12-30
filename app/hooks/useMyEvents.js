@@ -53,7 +53,7 @@ export function useMyEvents(events) {
     return { ...saved, ...calendar, statusFor, setStatus, getDateConflict,
         planFor, savePlan:participation.save, weekends:participation.weekends, accountId:participation.user?.id,
         canEdit: saved.isLoaded && (!participation.user || Boolean(participation.data && !participation.error)),
-        personalLoading: !saved.isLoaded || Boolean(participation.user && ((!participation.data && !participation.error) || calendar.isLoading)),
+        personalLoading: !saved.isLoaded || Boolean(participation.user && !participation.data && !participation.error),
         planError: participation.error,
         personalError: participation.error || calendar.error,
         refreshPersonal: () => { participation.mutate(); calendar.refreshCalendar(); },

@@ -1,3 +1,4 @@
+import { stopAndGoGate } from '../app/lib/scrapers/stopandgoSchedule.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -335,7 +336,7 @@ test('scraper persistence drops descriptions, posters, routes, prices and other 
 async function pipelineFixture(overrides = {}) {
     return isolatedModule('../app/lib/scrapers/unifiedPipeline.js', {
         assertContentProcessingApproved: () => {},
-        randomUUID: () => 'fixture-run', withScraperLogContext, logInfo, logError,
+        stopAndGoGate, randomUUID: () => 'fixture-run', withScraperLogContext, logInfo, logError,
         revalidateTag: () => {},
         withScraperLock: work => work(),
         scrapeFPC: async (_year, { onResult }) => { await onResult({ action: 'updated' }); return 1; },
@@ -365,6 +366,21 @@ async function runPipelinePlan(pipeline, options = {}) {
     }
     throw new Error('O plano de teste não terminou');
 }
+
+test('an active cooldown skips only Stop and Go, retaining the retry time without a scraper failure',async t=>{
+    captureLogs(t);
+    const retryAt=new Date(Date.now()+3600000).toISOString();
+    const pipeline=await pipelineFixture({
+        prisma:{systemLog:{findUnique:async()=>({details:JSON.stringify({status:403,retryAt})})}},
+        scrapeStopAndGo:async()=>assert.fail('blocked source was contacted'),
+    });
+    const result=await pipeline.runUnifiedScrapingPipeline('TEST',{pipelineStage:'stopandgo',scope:'weekly'});
+    assert.equal(result.nextStage,'recordepessoal');
+    assert.equal(result.hadErrors,false);
+    assert.equal(result.stats.sources.stopandgo.status,'skipped');
+    assert.equal(result.stats.sources.stopandgo.retryAt,retryAt);
+    assert.equal(result.sourceRetryAt,null);
+});
 
 test('bounded Stop and Go blocks retain metrics, progress and quality scope until completion',async t=>{
     const logs=captureLogs(t);let invocation=0,qualityCalls=0,qualityStart;

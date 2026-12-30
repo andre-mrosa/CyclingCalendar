@@ -14,7 +14,7 @@ import { useMyEvents } from '../hooks/useMyEvents';
 import { useStoredString } from '../hooks/useBrowserState';
 import { calendarReturnPath } from '../utils/calendarInterface';
 import { eventPath, DISCIPLINES, REGIONS } from '../lib/eventDiscovery';
-import { originalEventUrl } from '../lib/publicEvent';
+import { evidenceUrl, platformEventUrl } from '../lib/publicEvent';
 import { eventDateDisplay } from '../utils/eventDateDisplay';
 import { formatEventTitle, formatCalendarDateRange } from '../utils/calendarPresentation';
 import { formatEventLocation, cleanLocation, normalizeLocation } from '../utils/eventLocation';
@@ -37,9 +37,9 @@ export default function EventDetail({ event, related = [] }) {
     const back = calendarReturnPath(storedReturn);
     const dates = eventDateDisplay(event);
     const location = formatEventLocation(event);
-    const sourceLink = originalEventUrl(event.link);
-    const startLink = originalEventUrl(event.startSource);
-    const reference = originalEventUrl(event.officialReference);
+    const sourceLink = platformEventUrl(event.link);
+    const startLink = evidenceUrl(event.startSource);
+    const reference = evidenceUrl(event.officialReference);
     const sourceHost = sourceLink ? new URL(sourceLink).hostname.replace(/^www\./, '') : '';
     const inCalendar = collection.isMarked(event.id, 'event', event._allIds || []);
     const status = collection.statusFor(event);
@@ -82,15 +82,15 @@ export default function EventDetail({ event, related = [] }) {
                 <Link href={'/organizador?event=' + encodeURIComponent(event.id)} className={styles.correctionLink}>{ui('correction')}<ArrowUpRight size={14} aria-hidden="true" /></Link>
             </div>
             <aside className={styles.detailActions} aria-label={personalText('status')}>
-                <h2>{ui('nextStart')}</h2><p>{ui('sourceIntro')}</p>
-                {sourceLink && <><a href={sourceLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>{sourceHost==='fpciclismo.pt' ? ui('federationCalendar') : ui('sourceAction')}<ArrowUpRight size={16} aria-hidden="true" /></a><small>{ui('source')} · {sourceHost}</small></>}
+                <h2>{ui('nextStart')}</h2>{sourceLink && <p>{ui('sourceIntro')}</p>}
+                {sourceLink && <><a href={sourceLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>{ui('sourceAction')}<ArrowUpRight size={16} aria-hidden="true" /></a><small>{ui('source')} · {sourceHost}</small></>}
                 {reference && <a className={styles.editionLink} href={reference} target="_blank" rel="noopener noreferrer">
                     <span>{ui('editionInfo')}<small>{new URL(reference).hostname.replace(/^www\./,'')}</small></span>
                     <ArrowUpRight size={16} aria-hidden="true" />
                 </a>}
                 {startLink && startLink !== event.raceFacts?.sourceUrl &&
                     <a href={startLink} target="_blank" rel="noopener noreferrer">{ui('source')} · {new URL(startLink).hostname} <ArrowUpRight size={14} aria-hidden="true" /></a>}
-                <hr />
+                {(sourceLink || reference || (startLink && startLink !== event.raceFacts?.sourceUrl)) && <hr />}
                 <RegistrationBadge collection={collection} event={event} />
                 {status && <p className={styles.detailStateLabel}>{ui('yourStatus')}</p>}
                 <EventParticipation event={event} collection={collection} />

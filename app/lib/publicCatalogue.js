@@ -1,6 +1,7 @@
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { queryCalendarList } from './calendarListQuery.js';
 import { CALENDAR_SOURCES, selectCalendarSources } from './calendarSources.js';
+import { buildEditionIndex } from '../utils/editionIndex.js';
 import { mergeEvents } from '../utils/mergeEvents.js';
 import { eventDateDisplay } from '../utils/eventDateDisplay.js';
 import { eventPath, availableCollections, DISCIPLINES, REGIONS, collectionPath } from './eventDiscovery.js';
@@ -12,7 +13,7 @@ import { PUBLIC_PAGES } from './seo.js';
 // public facts in private operational rows, excluded from the log viewer/cleanup.
 const key = name => 'operational-catalogue-v1-' + name;
 // Invalidate earlier projections without reviewed edition references.
-const stamp = (name, version) => 'public-links-v5:' + name + ':' + version;
+const stamp = (name, version) => 'public-links-v6:' + name + ':' + version;
 export async function revision(db) {
     // PostgreSQL row versions include edits, removals and quarantine transitions,
     // even for an administrative edit that doesn't update the timestamp.
@@ -44,7 +45,7 @@ export async function publishCatalogue(db) {
         const dates = eventDateDisplay(event);
         return (dates.end || dates.start || dates.periodEnd) >= today;
     });
-    const data = { events, discovery: projectDiscovery(editions), upcoming,
+    const data = { events:{events, index:buildEditionIndex(events, editions)}, discovery: projectDiscovery(editions), upcoming,
         sitemap: { month: today.slice(0,7), paths: sitemapPaths(editions) } };
     const writes = Object.entries(data).map(([name,value]) => {
         const id = key(name);
@@ -61,14 +62,18 @@ export async function publishCatalogue(db) {
     return { events: events.length, discovery: data.discovery.length, upcoming: upcoming.length };
 }
 
-export async function readCatalogue(db, name) {
+export async function readCatalogue(db, name, {version:knownVersion, download = false} = {}) {
     if (!db.$queryRaw) return null;
-    const version = await revision(db);
+    const version = knownVersion ?? await revision(db);
     if (!version) return null;
     const row = await db.systemLog.findUnique({where:{id:key(name)},select:{message:true,details:true}});
     if (row?.message !== stamp(name, version)) return null;
     try {
-        return JSON.parse(gunzipSync(Buffer.from(row.details,'base64'),{maxOutputLength:16*1024*1024}));
+        const data = JSON.parse(gunzipSync(Buffer.from(row.details,'base64'),{maxOutputLength:16*1024*1024}));
+        if (name !== 'events') return data;
+        const snapshot = Array.isArray(data) ? {events:data} : data;
+        if (!Array.isArray(snapshot.events)) return null;
+        return download ? snapshot : snapshot.events;
     } catch { return null; }
 }
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { detectRaceDate } from '../app/utils/detectRaceDate.js';
+import { eventDestination } from '../app/utils/eventDestination.js';
 import { calendarEntry } from '../app/utils/calendarEntries.js';
 import {monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote} from '../app/utils/partialDates.js';
 import {registrationReminders,calendarIdentifiers,registrationCalendarDate} from '../app/utils/registrationReminders.js';
@@ -9,7 +10,7 @@ import {registrationReminders,calendarIdentifiers,registrationCalendarDate} from
 async function calendarRoute(userId, token = 'mock-token') {
     let oauthCalls = 0;
     const deps = {
-        auth: async () => ({ userId }), detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate,
+        auth: async () => ({ userId }), detectRaceDate,calendarEntry,eventDestination,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate,
         NextResponse: { json: (data, options) => Response.json(data, options) },
         directory: async () => ({ users: { getUserOauthAccessToken: async () => {
             oauthCalls++;
@@ -20,7 +21,7 @@ async function calendarRoute(userId, token = 'mock-token') {
     globalThis[key] = deps;
     const source = (await readFile(new URL('../app/api/calendar/add/route.js', import.meta.url), 'utf8')).replace(/^import .*;\r?$/gm, '');
     try {
-        const route = await import('data:text/javascript;base64,' + Buffer.from(`const { auth, directory, NextResponse, detectRaceDate,calendarEntry,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate } = globalThis[${JSON.stringify(key)}];\n${source}`).toString('base64'));
+        const route = await import('data:text/javascript;base64,' + Buffer.from(`const { auth, directory, NextResponse, detectRaceDate,calendarEntry,eventDestination,monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote,registrationReminders,calendarIdentifiers,registrationCalendarDate } = globalThis[${JSON.stringify(key)}];\n${source}`).toString('base64'));
         return { route, oauthCalls: () => oauthCalls };
     } finally { delete globalThis[key]; }
 }
@@ -77,6 +78,8 @@ test('authenticated additions use validated multi-day dates and an exclusive cal
     const response = await route.POST(request({ event: { id: 'race', title: 'Prova', date: '30 DEZ 2026 a 02 JAN 2027', link: 'https://www.fpciclismo.pt/prova/test' } }));
     assert.equal(response.status, 200);
     assert.equal(writes.length, 1);
+    assert.ok(writes[0].description.includes('https://www.cyclingcalendar.pt/provas/prova~cmFjZQ'));
+    assert.doesNotMatch(writes[0].description, /fpciclismo/);
     assert.deepEqual(writes[0].start, { date: '2026-12-30' });
     assert.deepEqual(writes[0].end, { date: '2027-01-03' });
     const saved=await response.json();

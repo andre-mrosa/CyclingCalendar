@@ -1,4 +1,4 @@
-import { originalEventUrl } from '../lib/publicEvent.js';
+import { eventDestination } from './eventDestination.js';
 import { detectRaceDate } from './detectRaceDate.js';
 import {monthlyRegistration,expectedOpeningLabel,monthlyOpeningNote} from './partialDates.js';
 import {registrationAlarmLines,registrationCalendarDate} from './registrationReminders.js';
@@ -77,7 +77,7 @@ export function generateGoogleCalendarUrl(event, type = 'race') {
     const encTitle = encodeURIComponent(title);
     const encLocation = encodeURIComponent(event.distrito || '');
     const encDetails = encodeURIComponent(
-        'Prova: ' + (event.title || '') + '\nModalidade: ' + (event.tag || 'Ciclismo') + '\nMais detalhes e inscrições: ' + (originalEventUrl(event.link) || '')+(type==='reg_open'&&monthlyRegistration(event)?'\n'+monthlyOpeningNote:'')
+        'Prova: ' + (event.title || '') + '\nModalidade: ' + (event.tag || 'Ciclismo') + '\nMais detalhes e inscrições: ' + eventDestination(event)+(type==='reg_open'&&monthlyRegistration(event)?'\n'+monthlyOpeningNote:'')
     );
 
     const datesParam = '&dates=' + dates.start + '/' + dates.end;
@@ -90,7 +90,7 @@ export function buildIcsContent(event, origin = 'https://cyclingcalendar.pt') {
     if (!dates && ![event.registrationOpensAt,event.registrationClosesAt].some(value=>value&&Number.isFinite(new Date(value).getTime()))) return null;
     const nowStr = formatIcsDate(new Date());
 
-    const eventUrl = originalEventUrl(event.link) || '';
+    const eventUrl = eventDestination(event);
     const cleanTitle = escapeText(event.title || 'Prova de Ciclismo');
     const cleanLocation = escapeText(event.distrito || '');
     const cleanDescription = escapeText(`Prova: ${event.title || 'Prova de Ciclismo'}\nModalidade: ${event.tag || 'Ciclismo'}\nConsulta o programa oficial para confirmar os horários.\nDetalhes e inscrições: ${eventUrl}`);

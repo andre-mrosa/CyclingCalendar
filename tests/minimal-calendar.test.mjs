@@ -34,9 +34,12 @@ test('links allow source event pages but never executable URLs, files, credentia
     assert.equal(toPublicEvent({ ...historical, source: 'FPC, Quarentena' }), null);
 });
 
-test('exports contain original links and district, never historical descriptions or images', () => {
+test('exports contain the internal detail for FPC and district, never historical descriptions or images', () => {
     const content = buildIcsContent(historical).replace(/\r\n /g, '');
-    assert.match(content, /URL:https:\/\/www.fpciclismo.pt\/prova\/example/);
+    assert.match(content, /URL:https:\/\/www\.cyclingcalendar\.pt\/provas\//);
+    assert.doesNotMatch(content, /fpciclismo/);
+    const platform = 'https://stopandgo.net/events/prova';
+    assert.ok(buildIcsContent({...historical, link:platform}).includes('URL:' + platform));
     assert.match(content, /LOCATION:Braga/);
     assert.doesNotMatch(content, /PRIVATE_|cyclingcalendar.pt\/events\//);
     const google = new URL(generateGoogleCalendarUrl(historical));

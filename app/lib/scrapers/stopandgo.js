@@ -59,7 +59,7 @@ export const scrapeStopAndGo = async (options = {}) => {
     let processedCount = 0, continuation = null;
     let urlsToScrape;
     try {
-        const resumed = !progress && history.resume(options.batchMode);
+        const resumed = !progress && history.resume(options.batchMode, options.recovering);
         if(progress) {
             if(!Array.isArray(progress.urls)||!Number.isInteger(progress.nextIndex)||progress.nextIndex<0||progress.nextIndex>progress.urls.length)throw Error('Stop and Go: estado de continuação inválido');
             urlsToScrape=progress.urls;

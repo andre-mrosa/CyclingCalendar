@@ -44,7 +44,7 @@ export default function GoogleCalendarAction({ event, inCalendar, collection, ca
     const missingDay=!inCalendar&&raceMonth(event);
     const disabled = Boolean(missingDay || busy || (collection.isSignedIn && (collection.isLoading || collection.error || (inCalendar && !collection.canEdit))));
     const label = missingDay?({pt:'Dia por confirmar',en:'Day to be confirmed',es:'Día por confirmar',fr:'Jour à confirmer'})[language]:tr(inCalendar ? 'removeCalendar' : 'export');
-    const waiting = busy === 'removing' || (busy === 'adding' && !inCalendar);
+    const waiting = (collection.isSignedIn && collection.isLoading) || busy === 'removing' || (busy === 'adding' && !inCalendar);
     return <span className={styles.calendarActionWrap} aria-busy={waiting}>
         <button type="button" className={`${styles.eventExportBtn} ${styles.calendarAction}`} data-remove={inCalendar}
             aria-pressed={inCalendar} aria-label={`${label}: ${event.title}`} title={label} disabled={disabled} onClick={act}>

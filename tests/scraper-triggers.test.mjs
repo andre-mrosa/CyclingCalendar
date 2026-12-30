@@ -20,9 +20,13 @@ test('production has one weekly five-source sync and preserves the monthly organ
     const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
     assert.deepEqual(config.crons.filter(item=>item.path.startsWith('/api/cron/scrape')),[]);
     const actions=await readFile(new URL('../.github/workflows/scraper.yml',import.meta.url),'utf8');
-    assert.deepEqual([...actions.matchAll(/- cron: '([^']+)'/g)].map(x=>x[1]),['10 1 * * 3','10 1 * * 0-2,4-6','10 5 1 * *']);
-    const routing = "github.event.schedule == '10 5 1 * *' && 'organizers' || github.event.schedule == '10 1 * * 0-2,4-6' && 'stopandgo' || 'weekly'";
+    assert.deepEqual([...actions.matchAll(/- cron: '([^']+)'/g)].map(x=>x[1]),['10 1 * * 3','10 1 * * 0-2,4-6','10 5 1 * *','37 * * * *','12 22,23 * * *']);
+    const routing = "github.event.schedule == '10 5 1 * *' && 'organizers' || github.event.schedule == '10 1 * * 3' && 'weekly' || 'stopandgo'";
     assert.equal(actions.split(routing).length - 1, 2);
+    const clock=actions.split('  clock:')[1].split('  scrape:')[0];
+    assert.doesNotMatch(clock,/secrets\.|DATABASE_URL|npm ci/);
+    assert.match(clock,/actions\/artifacts/);
+    assert.match(actions,/RECOVERY_ONLY: .*needs.clock.outputs.due/);
     assert.ok(actions.includes("github.ref == 'refs/heads/master'"));
 });
 

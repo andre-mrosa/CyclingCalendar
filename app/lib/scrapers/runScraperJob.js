@@ -22,7 +22,7 @@ async function collect(scope, triggeredBy, now) {
                     for (const entry of Object.values(result.stats.sources)) {
                         const { discovered, saved, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears } = entry.coverage || {};
                         const { processed, created, updated, merged, quarantined, editionAliases, unclassified, dateRevisions } = entry.metrics || {};
-                        coverage.push({ stage, discovered, saved: saved ?? processed, created, updated, merged, quarantined,
+                        coverage.push({ stage, ...(entry.status === 'skipped' && {skippedUntil:entry.retryAt}), discovered, saved: saved ?? processed, created, updated, merged, quarantined,
                             editionAliases, unclassified, dateRevisions, unavailable, failed, unresolved, deferred, cached, past, nonCycling, outsideYears });
                     }
                     const incomplete = stages.find(entry => entry.status === 'error');

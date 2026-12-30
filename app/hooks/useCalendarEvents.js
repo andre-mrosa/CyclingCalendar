@@ -44,11 +44,14 @@ export function useCalendarEvents() {
     const data = useMemo(() => {
         if (!userId) return { markedEventIds: [], markedDates: {} };
         if (remoteData?.success) return remoteData;
-        if (!online || error) {
-            try { return JSON.parse(cached); } catch {}
+        if (isLoading || !online || error) {
+            try {
+                const prior = JSON.parse(cached);
+                if (prior?.success && Array.isArray(prior.markedEventIds)) return prior;
+            } catch {}
         }
         return remoteData || { markedEventIds: [], markedDates: {} };
-    }, [remoteData, userId, online, cached, error]);
+    }, [remoteData, userId, online, cached, error, isLoading]);
 
     const markedSet = useMemo(() => {
         return new Set(data?.markedEventIds || []);

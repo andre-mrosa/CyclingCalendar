@@ -29,7 +29,8 @@ import { fetchJsonDeadline } from '../utils/fetchJsonDeadline';
 import { personalCalendarMonth, matchesPersonalFilter } from '../utils/personalCollection';
 import FavoriteEditionControls from './FavoriteEditionControls';
 import { filterEvents } from '../utils/filterEvents';
-import { mergeEvents } from '../utils/mergeEvents';
+import { experienceText } from '../i18n/experienceCopy';
+import { calendarEditions, rememberEditions } from '../utils/editionIndex';
 import { chooseCalendarEvents, toCalendarListEvent, sortCalendarEvents, filterCalendarByDate } from '../utils/calendarList';
 import { exportEventsToICS } from '../utils/exportCalendar';
 import SavedSearches from './SavedSearches';
@@ -39,7 +40,7 @@ import RegistrationReminderSettings from './RegistrationReminderSettings';
 import {trustText} from '../i18n/trustCopy';
 import {SPECIFIC_CATEGORIES} from '../utils/categoryEvidence';
 import { decodeSearch, normalizeSearch, searchUrl } from '../utils/savedSearches';
-import { originalEventUrl } from '../lib/publicEvent';
+import { platformEventUrl } from '../lib/publicEvent';
 import EscalaoAssistant from './EscalaoAssistant';
 import { trackEvent } from './AnalyticsTracker';
 import { useTranslation } from '../i18n/useTranslation';
@@ -106,6 +107,7 @@ export default function CalendarView({
     activeFilters = ['search', 'year', 'month', 'escalao', 'ambito', 'licenca', 'regiao'],
     applyDefaultRegiao = false,
     initialEvents = null,
+    initialIndex = null,
     archiveYears = null,
     hero = false,
     defaultPastEventsFilter = 'futuros',
@@ -155,7 +157,7 @@ export default function CalendarView({
     const [pastEventsFilter, setPastEventsFilter] = useState(defaultPastEventsFilter);
     const [pagination, setPagination] = useState({ key: null, count: 100 });
     const setSelectedEvent = event => {
-        const url = originalEventUrl(event?.link);
+        const url = platformEventUrl(event?.link) || (event?.id && eventPath(event));
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
     };
     const isOffline = !useOnline();
@@ -180,7 +182,11 @@ export default function CalendarView({
         explicitYears?.some(y => Number(y) < currentYear || Number(y) > currentYear + 1) || (!explicitYears?.length && pastEventsFilter !== 'futuros');
     const requestedYears = includeArchive ? 'all' : [currentYear, currentYear + 1].join(',');
     const eventsUrl = `/api/events?view=trust-v1&years=${requestedYears}&sources=${effectiveSources.join(',')}`;
-    const initialSourceEvents = useMemo(() => selectCalendarSources(initialEvents, effectiveSources), [initialEvents, effectiveSources]);
+    const initialSourceEvents = useMemo(() => {
+        const rows = selectCalendarSources(initialEvents, effectiveSources);
+        if (rows && initialIndex) rememberEditions(rows, initialIndex);
+        return rows;
+    }, [initialEvents, initialIndex, effectiveSources]);
     const eventsCacheKey = `cycling_calendar_minimal_v5_${requestedYears}_${forceAmbito || 'Todos'}_${[...effectiveSources].sort().join(',')}`;
     const [optionsLoaded,setOptionsLoaded]=useState(false);
     const loadEvents=async(force=false)=>{
@@ -205,19 +211,26 @@ export default function CalendarView({
         return () => window.removeEventListener('calendar-data-updated', refresh);
     }, [mutate]);
     const mounted = useClientReady();
-    const cachedRaw = useStoredString(eventsCacheKey, '[]');
+    const cachedRaw = useStoredString(isOffline || error ? eventsCacheKey : 'cycling_unused_fallback', '[]');
     const localCachedEvents = useMemo(() => {
         if(!isOffline&&!error)return EMPTY_EVENTS;
         try { const parsed = JSON.parse(cachedRaw); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
     }, [cachedRaw,isOffline,error]);
 
     useEffect(() => {
-        if (Array.isArray(fetchedEvents)) writeStored(eventsCacheKey, JSON.stringify(fetchedEvents));
+        if (!Array.isArray(fetchedEvents)) return;
+        const save = () => writeStored(eventsCacheKey, JSON.stringify(fetchedEvents));
+        if (window.requestIdleCallback) {
+            const id = window.requestIdleCallback(save, {timeout:2000});
+            return () => window.cancelIdleCallback(id);
+        }
+        const timer = setTimeout(save, 100);
+        return () => clearTimeout(timer);
     }, [fetchedEvents, eventsCacheKey]);
     const events = useMemo(() => {
         if (!effectiveSources.length) return EMPTY_EVENTS;
         const records = chooseCalendarEvents(fetchedEvents, localCachedEvents, { offline: isOffline, failed: !!error });
-        return records.length ? mergeEvents(records.map(toCalendarListEvent).filter(Boolean)) : EMPTY_EVENTS;
+        return records.length ? calendarEditions(records, toCalendarListEvent) : EMPTY_EVENTS;
     }, [fetchedEvents, localCachedEvents, isOffline, error, effectiveSources.length]);
 
     const collection = useMyEvents(events);
@@ -304,7 +317,10 @@ export default function CalendarView({
         }, 350);
         return () => clearTimeout(timer);
     }, [serializedSearch, urlReady, personal, planView, editionIds.length]);
-    const isInitialLoading = (personal && collection.personalLoading) || (loading && events.length === 0) || (!initialEvents && !mounted && events.length === 0);
+    // A Google-only view must not flash an empty list during first sync.
+    const waitingForCalendar = collection.isLoading && (filterByAgenda || (personal && planView !== 'editions' &&
+        (personalFilter === 'calendar' || scopedEvents.length === 0)));
+    const isInitialLoading = waitingForCalendar || (personal && collection.personalLoading) || (loading && events.length === 0) || (!initialEvents && !mounted && events.length === 0);
     // Track search queries with debounce
 
     useEffect(() => {
@@ -572,6 +588,7 @@ export default function CalendarView({
     const previewCollection = Planner ? {...collection,editParticipation} : collection;
     return (
         <div className={layout.page}>
+            {personal && collection.isLoading && !isInitialLoading && <small role="status" className="text-muted">{experienceText(language, 'googleSync')}</small>}
             {Planner && <Planner key={collection.accountId||'guest'} events={allPersonalEvents} catalogue={events} collection={collection}
                 editionIds={editionIds} nextLink={nextRace && nextRaceDate && <Link prefetch={false} href={eventPath(nextRace)} onClick={rememberReturn} className={layout.nextLink}
                     title={[formatEventTitle(nextRace.title),formatEventLocation(nextRace)].filter(Boolean).join(' · ')}>

@@ -3,7 +3,7 @@
 import CalendarView from '../components/CalendarView';
 import { useTranslation } from '../i18n/useTranslation';
 
-export default function LazerClient({ initialEvents, archiveYears }) {
+export default function LazerClient({ initialEvents, initialIndex, archiveYears }) {
     const { t } = useTranslation();
     return (
         <CalendarView 
@@ -11,7 +11,7 @@ export default function LazerClient({ initialEvents, archiveYears }) {
             pageSubtitle={t('page_leisure_subtitle')}
             filterLeisure
             activeFilters={['search', 'year', 'month', 'distrito', 'modalidade']}
-            initialEvents={initialEvents} archiveYears={archiveYears}
+            initialEvents={initialEvents} initialIndex={initialIndex} archiveYears={archiveYears}
         />
     );
 }
